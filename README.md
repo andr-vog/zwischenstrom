@@ -1,38 +1,98 @@
 # ⚡ Ortinga Drive
 
-Ein kostenloser, datenschutzfreundlicher **Open-Source-EV-Routenplaner zum Selbst-Hosten** — mit echtem Physikmodell, Live-Wetter & Höhenprofil, dynamischer Ladeplanung, Live-Lade-Assistent, Ladekarten-Optimierung, OBD2/WiCAN-Telemetrie und optionaler **Android-Auto-App**.
+[![CI](https://github.com/punkueberfall/ortinga-drive/actions/workflows/ci.yml/badge.svg)](https://github.com/punkueberfall/ortinga-drive/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+[![Self-Hosted](https://img.shields.io/badge/Self--Hosted-Cloudflare%20%7C%20Docker-10b981.svg)](#-quick-start--self-hosting)
 
-> **Self-Host First (Single-User):** Jede Instanz gehört genau dir. Alle API-Keys, Favoriten, Fahrtenbücher und Fahrzeugdaten bleiben in deinem eigenen Cloudflare-Account (Free Tier) oder auf deinem eigenen Docker-/NAS-Server.
+**Free, privacy-first, open-source self-hosted EV route planner** — built with a real-world EV physics engine, live weather & elevation profiling, dynamic in-drive charging stop replanning, live charging assistant, charging-card cost comparison, live OBD2/WiCAN/Home Assistant/EVCC telemetry, and an optional native **Android Auto** companion app.
 
----
-
-## Features
-
-- **Echtes EV-Physikmodell:** Luftwiderstand (inkl. Luftdichte nach Temperatur & Höhe + Gegen-/Rückenwindvektor), Rollwiderstand, Höhenprofil inkl. Rekuperation, Wärmepumpen-COP im Winter, Batterie-Vorkonditionierung und Fahrradträger-Modus.
-- **Erweiterbarer EV-Fahrzeugkatalog (26+ Modelle):** VW ID.3/ID.4/ID.7, Škoda Enyaq/Elroq, Cupra Born, Tesla Model 3/Y (LFP & NMC), Hyundai IONIQ 5/6 & Kona, Kia EV6/EV3, BMW i4/iX1, Audi Q4 e-tron, Mercedes EQA, Renault Scenic/R5, Volvo EX30, Polestar 2, BYD Dolphin/Seal, MG4, Peugeot e-208, Dacia Spring — plus eigene Fahrzeuge & bearbeitbare DC-Ladekurven.
-- **Dynamische Ladeplanung & Live-Lade-Assistent:** Passt Ladestopps unterwegs im Hintergrund an, wenn Live-SoC (OBD2/WiCAN/Home Assistant/EVCC) oder Route vom Plan abweichen; warnt bei voll belegten Ladeparks mit 1-Tap-Alternative und zeigt beim Laden Live-Restzeit sowie „Genug geladen“-Signal.
-- **Lernendes Verbrauchsmodell:** Kalibriert dein Fahrzeug automatisch anhand echter Fahrten (inkl. Temperaturbereiche < 5 °C, 5–20 °C, > 20 °C und Segment-Regression).
-- **Sofort lauffähig ohne API-Key:** OSRM + Open-Meteo (Wetter & Höhenprofil) + OpenStreetMap Overpass funktionieren direkt ohne Registrierung.
-- **Optionale Live-APIs (Free Tier):**
-  - **TomTom Free Tier** (2.500 Req/Tag gratis) → Live-Verkehr & Live-Ladestations-Belegung („3/4 frei“).
-  - **E-Control Österreich** (gratis) → Gesetzliche Ad-hoc-Livepreise & Live-Status an österreichischen Ladern.
-  - **OpenChargeMap** (gratis) → Zusätzliche europäische Lader-Abdeckung.
-- **Navigation-Export & PWA:** 1-Klick-Übergabe inkl. aller Ladestopps an **Google Maps**, **Apple Maps** oder **GPX**, sowie installierbare Smartphone-PWA.
-- **Native Android-Auto-App (`android/`):** Direkt im Auto-Display mit Live-OBD2 (BLE WiCAN Pro / OBDLink CX), dynamischer Umplanung, Live-Lade-Assistent und optionalem **AAPS / Nightscout CGM-HUD**.
+> **English summary below** · [Zur deutschen Anleitung springen](#-deutsch--funktionen--self-hosting)
 
 ---
 
-## 1. Lokal starten
+## Screenshots
+
+| Route & Smart Charging Stops | Physics, Elevation & Live Weather | Built-in EV Catalog (31 Models) |
+| :---: | :---: | :---: |
+| ![Route overview with charging stops and SoC arrival range](docs/screenshots/route-overview.png) | ![Elevation, SoC profile, Open-Meteo weather and physics energy breakdown](docs/screenshots/physics-weather.png) | ![Searchable 31-model European EV catalog across 16 brands](docs/screenshots/vehicle-catalog.png) |
+
+---
+
+## Why Ortinga Drive?
+
+- **100% Self-Hosted & Free:** Runs on Cloudflare Workers Free Tier or a single Docker Compose container — no subscriptions, no tracking, your vehicle telemetry & favorites stay on your own server.
+- **Physics-Based Consumption Model:** Models aerodynamic drag (air density by temperature & altitude + real headwind/tailwind vector), rolling resistance, elevation gain & regen, heat-pump COP in winter, battery preconditioning, and bike-rack drag.
+- **31+ European EVs Out of the Box:** Searchable catalog across 16 brands (VW, Škoda, Cupra, Tesla, Hyundai, Kia, BMW, Audi, Mercedes-Benz, Renault, Volvo, Polestar, BYD, MG, Peugeot, Dacia) with realistic LFP/NMC DC charging curves + custom vehicle editor.
+- **Dynamic Charging Replanning & Live Charging Assistant:** Monitors live GPS + SoC (BLE WiCAN Pro / OBD2 / Home Assistant / EVCC) and automatically adapts charging stops on the fly when consumption drifts, suggests 1-tap alternatives if a station is full, and displays live time-to-continue while charging.
+- **Self-Calibrating Consumption:** Learns your real-world efficiency from recorded drives across temperature bands (`< 5 °C`, `5–20 °C`, `> 20 °C`) and segment-level drag/rolling/HVAC regression.
+- **Zero-Key Default + Optional Free Live APIs:** Works immediately with OSRM + Open-Meteo + OpenStreetMap Overpass. Optionally add free API keys for **TomTom** (live traffic & live stall availability), **E-Control Austria** (official ad-hoc prices), or **OpenChargeMap**.
+- **Export & Android Auto:** 1-click handoff to Google Maps, Apple Maps, GPX, installable PWA, plus a native Kotlin **Android Auto** app (`android/`) with live BLE OBD2, dynamic replanning, and optional AAPS/Nightscout CGM HUD.
+
+---
+
+## Quick Start & Self-Hosting
+
+### Option A — Local Development
 
 ```bash
+git clone https://github.com/punkueberfall/ortinga-drive.git
+cd ortinga-drive
 npm install
-cp .env.example .env   # optional — läuft auch komplett ohne .env
+cp .env.example .env   # optional — works out of the box without any keys
 npm run dev
 ```
 
-Danach `http://localhost:5173` öffnen.
+Open `http://localhost:5173`.
 
-CI-Prüfungen lokal ausführen:
+### Option B — Docker Compose / Portainer / NAS (with persistent storage)
+
+```bash
+cp .env.example .env
+# Optionally set API_TOKEN, TOMTOM_API_KEY, HA_URL, EVCC_URL in .env
+docker compose up -d --build
+```
+
+Available on `http://<your-host>:8787` (profiles, calibration, trip logs, active routes, and telemetry persist via `DATA_DIR=/data` on the `ortinga_data` Docker volume). Put behind HTTPS (reverse proxy / Cloudflare Tunnel) for mobile PWA & GPS.
+
+### Option C — Cloudflare Workers (Free Tier)
+
+```bash
+cp wrangler.example.jsonc wrangler.jsonc
+npx wrangler login
+npx wrangler kv namespace create TELEMETRY_KV
+# Paste the returned KV namespace id into wrangler.jsonc
+npm run deploy:cf
+```
+
+Set secrets via Wrangler (never commit keys to Git):
+
+```bash
+npx wrangler secret put API_TOKEN        # Strongly recommended if publicly reachable
+npx wrangler secret put TOMTOM_API_KEY   # Optional: live traffic & live stall availability
+npx wrangler secret put ECONTROL_API_KEY # Optional (Austria): official live ad-hoc prices
+npx wrangler secret put WEBHOOK_SECRET   # Optional: protects POST /api/telemetry/push
+```
+
+> **Tip:** Put your custom domain behind **Cloudflare Zero Trust Access** (free for up to 50 users) for zero-password login with email OTP / Passkey.
+
+---
+
+## 🇩🇪 Deutsch — Funktionen & Self-Hosting
+
+Ein kostenloser, datenschutzfreundlicher **Open-Source-EV-Routenplaner zum Selbst-Hosten** — mit echtem Physikmodell, Live-Wetter & Höhenprofil, dynamischer Ladeplanung, Live-Lade-Assistent, Ladekarten-Vergleich, OBD2/WiCAN-Telemetrie und optionaler **Android-Auto-App**.
+
+> **Self-Host First (Single-User):** Jede Instanz gehört genau dir. Alle API-Keys, Favoriten, Fahrtenbücher und Fahrzeugdaten bleiben in deinem eigenen Cloudflare-Account (Free Tier) oder auf deinem eigenen Docker-/NAS-Server.
+
+### Highlights
+
+- **Echtes EV-Physikmodell:** Luftwiderstand (inkl. Luftdichte nach Temperatur & Höhe + Gegen-/Rückenwindvektor), Rollwiderstand, Höhenprofil inkl. Rekuperation, Wärmepumpen-COP im Winter, Batterie-Vorkonditionierung und Fahrradträger-Modus.
+- **Erweiterbarer EV-Fahrzeugkatalog (31 Modelle / 16 Marken):** VW ID.3/ID.4/ID.7, Škoda Enyaq/Elroq, Cupra Born, Tesla Model 3/Y (LFP & NMC), Hyundai IONIQ 5/6 & Kona, Kia EV6/EV3, BMW i4/iX1, Audi Q4 e-tron, Mercedes EQA, Renault Scenic/R5, Volvo EX30, Polestar 2, BYD Dolphin/Seal, MG4, Peugeot e-208, Dacia Spring — plus eigene Fahrzeuge & bearbeitbare DC-Ladekurven.
+- **Dynamische Ladeplanung & Live-Lade-Assistent:** Passt Ladestopps unterwegs im Hintergrund an, wenn Live-SoC (OBD2/WiCAN/Home Assistant/EVCC) oder Route vom Plan abweichen; warnt bei voll belegten Ladeparks mit 1-Tap-Alternative und zeigt beim Laden Live-Restzeit sowie „Genug geladen“-Signal.
+- **Lernendes Verbrauchsmodell:** Kalibriert dein Fahrzeug automatisch anhand echter Fahrten (inkl. Temperaturbereiche < 5 °C, 5–20 °C, > 20 °C und Segment-Regression).
+- **Sofort lauffähig ohne API-Key:** OSRM + Open-Meteo (Wetter & Höhenprofil) + OpenStreetMap Overpass funktionieren direkt ohne Registrierung.
+- **Native Android-Auto-App (`android/`):** Direkt im Auto-Display mit Live-OBD2 (BLE WiCAN Pro / OBDLink CX), dynamischer Umplanung, Live-Lade-Assistent und optionalem **AAPS / Nightscout CGM-HUD** (siehe [`android/README.md`](android/README.md)).
+
+### CI-Checks lokal ausführen
 
 ```bash
 npm run typecheck && npm run lint && npm run format:check
@@ -42,53 +102,11 @@ npm run bench           # Optimizer-Benchmark (Kurz-, Mittel-, Langstrecke)
 
 ---
 
-## 2. Selbst-Hosten auf Cloudflare Workers (kostenloses Free Tier)
-
-1. Vorlage kopieren und eigenen Worker-Namen (sowie optional Custom Domain) eintragen:
-   ```bash
-   cp wrangler.example.jsonc wrangler.jsonc
-   ```
-2. Optional ein Cloudflare KV-Namespace für Profil-Sync, Kalibrierung, Fahrtenbuch & Android-Auto-Übergabe anlegen:
-   ```bash
-   npx wrangler login
-   npx wrangler kv namespace create TELEMETRY_KV
-   ```
-   Die zurückgegebene `id` in `wrangler.jsonc` unter `kv_namespaces` eintragen.
-3. Bauen & deployen:
-   ```bash
-   npm run deploy:cf
-   ```
-4. **API-Keys & Zugangsschutz als Cloudflare Secrets setzen** (niemals ins Git committen!):
-   ```bash
-   npx wrangler secret put API_TOKEN        # Empfohlen, falls ohne Cloudflare Access öffentlich erreichbar
-   npx wrangler secret put TOMTOM_API_KEY   # Optional: Live-Verkehr & Belegung
-   npx wrangler secret put ECONTROL_API_KEY # Optional (AT): E-Control Ad-hoc-Preise
-   npx wrangler secret put WEBHOOK_SECRET   # Optional: Schutz für /api/telemetry/push
-   ```
-
-> **Tipp:** Schütze deine Custom Domain zusätzlich kostenlos über **Cloudflare Zero Trust → Access** (E-Mail-OTP / Passkey). Dann brauchst du für dich selbst nicht einmal ein separates Passwort.
-
----
-
-## 3. Selbst-Hosten mit Docker / Portainer / Synology NAS
-
-Die `docker-compose.yml` nutzt ein persistentes Docker-Volume (`ortinga_data:/data`, Datei-KV via `DATA_DIR=/data`), sodass Profile, Kalibrierung, Fahrtenbuch und Telemetrie Container-Neustarts überleben.
-
-```bash
-cp .env.example .env
-# .env bei Bedarf mit API_TOKEN / TOMTOM_API_KEY / HA_URL / EVCC_URL ausfüllen
-docker compose up -d --build
-```
-
-Danach erreichbar unter `http://<server-ip>:8787` (für PWA & GPS auf dem Smartphone über Reverse Proxy oder Cloudflare Tunnel mit HTTPS ausliefern).
-
----
-
-## Sicherheit & Umgebungsvariablen
+## Sicherheit & Umgebungsvariablen / Security & Environment
 
 Alle Variablen sind in [`.env.example`](.env.example) dokumentiert. Ohne `API_TOKEN` ist die API offen — das ist im lokalen Heimnetz oder hinter Cloudflare Access in Ordnung. **Sobald der Server öffentlich im Internet erreichbar ist, setze zwingend `API_TOKEN` (und `WEBHOOK_SECRET` für Telemetrie-Push).**
 
-| Variable | Wirkung |
+| Variable | Wirkung / Purpose |
 | --- | --- |
 | `API_TOKEN` | Alle `/api/*`-Routen außer `/api/health` und `/api/telemetry/push` verlangen `Authorization: Bearer <Token>`. |
 | `WEBHOOK_SECRET` | Secret für `POST /api/telemetry/push` über Header `X-Webhook-Secret` (alternativ gilt `API_TOKEN`). |
@@ -103,23 +121,23 @@ Alle Variablen sind in [`.env.example`](.env.example) dokumentiert. Ohne `API_TO
 
 ---
 
-## Neues E-Auto zum Katalog beitragen
+## Contributing — Add a New EV Model
 
-Der Fahrzeugkatalog liegt als sauber typisierte Liste in [`shared/vehicleCatalog.ts`](shared/vehicleCatalog.ts).
+The vehicle catalog lives in [`shared/vehicleCatalog.ts`](shared/vehicleCatalog.ts).
 
-1. Neues Modell mit realistischen Werten (Netto-kWh, Zellchemie `LFP`/`NMC`, `cd`, `frontalAreaM2`, `curbWeightKg`, `referenceConsumption110Kwh100`, `chargingCurve`) ergänzen.
-2. `npm test` ausführen — `tests/vehicleCatalog.test.ts` validiert automatisch Physik-Plausibilität, Ladekurven-Sortierung und 10→80 %-Ladezeit.
-3. Pull Request öffnen!
-
----
-
-## ⚠️ Wichtiger Hinweis (Straßenverkehr & optionale CGM-/AAPS-Funktionen)
-
-- **Straßenverkehr:** Bediene Einstellungen, Neuplanungen und Auswertungen ausschließlich im Stand. Alle Verbrauchs-, Reichweiten- und Ankunfts-SoC-Werte sind Modellrechnungen ohne Gewähr — prüfe auf langen Etappen immer die tatsächliche Reichweite im Fahrzeug.
-- **Medizinischer Haftungsausschluss (Android-Auto-CGM / Bolus-Wizard):** Die optionale CGM-Anzeige (AAPS / xDrip+ / Nightscout) und der experimentelle Bolus-Wizard in `android/` sind ein **reines Open-Source-Community-/DIY-Werkzeug** und **kein zertifiziertes Medizinprodukt**. Die direkte Insulin-Abgabe ist standardmäßig **deaktiviert** (explizites Opt-in mit Sicherheits-Sperren). Therapie- und Dosierungsentscheidungen dürfen niemals blind auf Basis dieser Software getroffen werden. **Nutzung vollständig auf eigene Verantwortung** (siehe [`LICENSE`](LICENSE)).
+1. Add a new model entry with realistic specs (`batteryUsableKwh`, `chemistry`, `cd`, `frontalAreaM2`, `curbWeightKg`, `referenceConsumption110Kwh100`, `chargingCurve`).
+2. Run `npm test` — `tests/vehicleCatalog.test.ts` automatically validates physics bounds, monotonic charging curves, and realistic 10→80% charge times.
+3. Open a Pull Request!
 
 ---
 
-## Lizenz
+## ⚠️ Disclaimer (Road Safety & Optional CGM / AAPS Module)
 
-GNU Affero General Public License v3.0 (**AGPL-3.0**) — siehe [`LICENSE`](LICENSE).
+- **Road Safety:** Only operate settings, replanning, and trip reviews while parked. All consumption, range, and arrival SoC numbers are physics estimates without guarantee — always verify actual range and charging options in your vehicle.
+- **Medical Disclaimer (Android Auto CGM / Bolus Wizard):** The optional CGM display (AAPS / xDrip+ / Nightscout) and experimental Bolus Wizard in `android/` are a **community open-source DIY tool** and **not a certified medical device**. Direct insulin delivery is **disabled by default** (explicit opt-in with safety guards). Never make therapy or dosing decisions blindly based on this software. **Use entirely at your own risk** (see [`LICENSE`](LICENSE)).
+
+---
+
+## License / Lizenz
+
+GNU Affero General Public License v3.0 (**AGPL-3.0**) — see [`LICENSE`](LICENSE).
