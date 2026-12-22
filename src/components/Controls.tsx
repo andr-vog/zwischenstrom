@@ -149,7 +149,7 @@ export function Id3CarIllustration({
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       role="img"
-      aria-label="VW ID.3 Seitenansicht"
+      aria-label="Fahrzeug-Seitenansicht"
     >
       <defs>
         <linearGradient

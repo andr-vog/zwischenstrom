@@ -516,7 +516,7 @@ export function SettingsModal({
                     <div className="text-sm font-bold text-white">Dein Ladekarten-Wallet</div>
                     <p className="text-slate-400">
                       Aktivierte Karten werden an jedem Stopp automatisch verglichen (kWh- &amp;
-                      AT-Minutentarife anhand der echten ID.3-Ladezeit!).
+                      AT-Minutentarife anhand der echten Fahrzeug-Ladezeit!).
                     </p>
                   </div>
                   <button

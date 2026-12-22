@@ -54,19 +54,26 @@ export function VehicleCard({ planner }: { planner: Pick<Planner, 'activeVehicle
           >
             <Settings className="h-4 w-4" />
           </button>
-          {photo ? (
-            <img
-              src={photo}
-              alt={`Foto von ${activeVehicle.name}`}
-              className="-mt-2 h-[78px] w-44 object-contain object-right drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)]"
-            />
-          ) : (
-            <Id3CarIllustration
-              bodyColor={activeVehicle.colorHex}
-              bikeRackMounted={options.bikeRackMounted}
-              className="w-44 h-[70px] -mt-2"
-            />
-          )}
+          <button
+            type="button"
+            onClick={() => setShowVehicleModal(true)}
+            className="cursor-pointer focus:outline-none"
+            aria-label="Fahrzeug wechseln oder EV-Katalog öffnen"
+          >
+            {photo ? (
+              <img
+                src={photo}
+                alt={`Foto von ${activeVehicle.name}`}
+                className="-mt-2 h-[78px] w-44 object-contain object-right drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)]"
+              />
+            ) : (
+              <Id3CarIllustration
+                bodyColor={activeVehicle.colorHex}
+                bikeRackMounted={options.bikeRackMounted}
+                className="w-44 h-[70px] -mt-2"
+              />
+            )}
+          </button>
         </div>
       </div>
 

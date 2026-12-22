@@ -489,7 +489,7 @@ export function LiveDriveOverlay({
           <div className="rounded-2xl border border-orange-500/45 bg-orange-500/12 p-3 space-y-1 text-xs">
             <div className="flex items-center gap-1.5 font-extrabold text-orange-300">
               <Flame className="h-4 w-4 shrink-0" />
-              Jetzt im ID.3 Akku-Vorkonditionierung starten!
+              Jetzt im Fahrzeug Akku-Vorkonditionierung starten!
             </div>
             <div className="text-[11px] text-orange-100/90">
               Noch ca. <strong>{Math.round(kmToNextStop)} km</strong> bis{' '}

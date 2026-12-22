@@ -341,7 +341,7 @@ export function AndroidAutoDemoModal({
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-white">
-                VW ID.3 Android Auto &amp; AAPS 4.0 Bolus-Wizard Simulator
+                Android Auto &amp; AAPS 4.0 Bolus-Wizard Simulator
               </h2>
               <p className="text-[11px] text-slate-400">
                 12,9&quot; Coolwalk Split-Screen • AAPS/Nightscout HUD • ICR/ISF/IOB Bolus-Wizard
@@ -429,7 +429,7 @@ export function AndroidAutoDemoModal({
           {/* MIDDLE: 12.9" VW ID.3 Center Screen */}
           <div className="rounded-[26px] border-4 border-slate-700 bg-black p-2.5 shadow-2xl">
             <div className="mb-1.5 flex items-center justify-between px-2 text-[11px] text-slate-400">
-              <span>12,9&quot; VW ID.3 Infotainment • Android Auto Coolwalk</span>
+              <span>12,9&quot; Infotainment • Android Auto Coolwalk</span>
               <div className="flex items-center gap-3">
                 <span className="text-sky-300">AAPS 4.0.2 Remote gekoppelt</span>
                 <span>5G</span>

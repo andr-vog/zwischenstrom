@@ -52,7 +52,7 @@ export function useTelemetry() {
       }));
       if (typeof reading.lat === 'number' && typeof reading.lng === 'number') {
         setOrigin({
-          label: `ID.3 Position (${reading.source})`,
+          label: `Fahrzeug-Position (${reading.source})`,
           lat: reading.lat,
           lng: reading.lng,
         });
