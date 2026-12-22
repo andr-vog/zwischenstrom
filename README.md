@@ -122,4 +122,4 @@ Der Fahrzeugkatalog liegt als sauber typisierte Liste in [`shared/vehicleCatalog
 
 ## Lizenz
 
-MIT License — siehe [`LICENSE`](LICENSE).
+GNU Affero General Public License v3.0 (**AGPL-3.0**) — siehe [`LICENSE`](LICENSE).
