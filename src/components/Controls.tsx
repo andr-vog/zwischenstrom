@@ -68,12 +68,12 @@ export function PillSlider({
         </div>
       )}
       <div
-        className={`relative w-full select-none rounded-full bg-raised overflow-hidden ${
+        className={`relative w-full select-none touch-none rounded-full bg-raised overflow-hidden ${
           compact ? 'h-8' : 'h-9'
         }`}
       >
         <div
-          className={`pointer-events-none absolute inset-y-0 left-0 rounded-full transition-all duration-75 ${fillClass}`}
+          className={`pointer-events-none absolute inset-y-0 left-0 rounded-full ${fillClass}`}
           style={{ width: `max(34px, ${pct}%)` }}
         >
           <span
@@ -90,7 +90,7 @@ export function PillSlider({
           value={value}
           aria-label={label || 'Slider'}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          className="absolute inset-0 h-full w-full cursor-pointer touch-none opacity-0"
         />
       </div>
     </div>

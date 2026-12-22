@@ -2,9 +2,11 @@ import { BatteryCharging, Bike, ChevronDown, Settings } from 'lucide-react';
 import { PillSlider, Id3CarIllustration } from '../components/Controls';
 import { useVehiclePhoto } from '../lib/vehiclePhoto';
 import { useFields } from '../state/planner';
+import { useI18n } from '../lib/i18n';
 import { type Planner } from '../features/usePlanner';
 
 export function VehicleCard({ planner }: { planner: Pick<Planner, 'activeVehicle'> }) {
+  const { t } = useI18n();
   const { options, setOptions, setShowVehicleModal } = useFields(
     'options',
     'setOptions',
@@ -39,7 +41,7 @@ export function VehicleCard({ planner }: { planner: Pick<Planner, 'activeVehicle
             </span>
             {options.bikeRackMounted && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                <Bike className="h-3 w-3" /> Träger
+                <Bike className="h-3 w-3" /> {t('Träger', 'Rack')}
               </span>
             )}
           </div>

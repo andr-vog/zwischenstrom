@@ -18,6 +18,7 @@ import { useRef } from 'react';
 import { PlaceInput } from '../components/PlaceInput';
 import { isSameCoords } from '../lib/places';
 import { useFields } from '../state/planner';
+import { useI18n } from '../lib/i18n';
 import { type Planner } from '../features/usePlanner';
 import { VehicleCard } from './VehicleCard';
 
@@ -43,6 +44,7 @@ export function DestinationsPanel({
     | 'activeVehicle'
   >;
 }) {
+  const { t } = useI18n();
   const {
     options,
     setOptions,
@@ -133,7 +135,7 @@ export function DestinationsPanel({
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h2 className="text-base font-bold text-white">Ziele</h2>
+        <h2 className="text-base font-bold text-white">{t('Ziele', 'Destinations')}</h2>
         <button
           type="button"
           onClick={() => openOptions('routing')}
@@ -457,7 +459,7 @@ export function DestinationsPanel({
                   hour: '2-digit',
                   minute: '2-digit',
                 })
-              : 'Abfahrt: Jetzt'}
+              : t('Abfahrt: Jetzt', 'Departure: Now')}
           </span>
         </button>
       </div>
@@ -475,10 +477,10 @@ export function DestinationsPanel({
         {planning ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Berechne Route...
+            {t('Berechne Route...', 'Calculating route...')}
           </>
         ) : (
-          'Planen'
+          t('Planen', 'Plan route')
         )}
       </button>
     </>

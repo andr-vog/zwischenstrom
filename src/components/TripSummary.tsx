@@ -53,6 +53,7 @@ import {
 } from '../lib/exportRoute';
 import { ElevationSocChart } from './ElevationSocChart';
 import { apiFetch, readJson } from '../lib/apiClient';
+import { useI18n } from '../lib/i18n';
 
 interface TripSummaryProps {
   status: ReturnType<typeof routeStatus>;
@@ -117,6 +118,7 @@ export function TripSummary({
   onSaveStationNote,
   onApplyCalibration,
 }: TripSummaryProps) {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'timeline' | 'physics'>('timeline');
   const [shareCopied, setShareCopied] = useState(false);
   const [sendingToCar, setSendingToCar] = useState(false);
@@ -279,21 +281,29 @@ export function TripSummary({
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-300 num">
               {plan.chargingStops.length > 0 && (
-                <span>Fahrt {formatDuration(summary.drivingTimeMin)}</span>
+                <span>
+                  {t('Fahrt', 'Drive')} {formatDuration(summary.drivingTimeMin)}
+                </span>
               )}
               {summary.trafficDelayMin >= 2 && (
                 <span className="font-semibold text-amber-300">
-                  davon {Math.round(summary.trafficDelayMin)} min Stau
+                  {t(
+                    `davon ${Math.round(summary.trafficDelayMin)} min Stau`,
+                    `incl. ${Math.round(summary.trafficDelayMin)} min traffic`,
+                  )}
                 </span>
               )}
 
               {plan.chargingStops.length === 0 ? (
                 <span className={status === 'ready' ? 'text-emerald-300' : 'text-amber-200'}>
-                  {status === 'ready' ? 'Ohne Ladestopp' : 'Kein Ladestopp geplant'}
+                  {status === 'ready'
+                    ? t('Ohne Ladestopp', 'No charging stop')
+                    : t('Kein Ladestopp geplant', 'No charging stop planned')}
                 </span>
               ) : (
                 <span className="text-amber-300 font-medium">
-                  {plan.chargingStops.length}× Laden ({formatDuration(summary.chargingTimeMin)})
+                  {plan.chargingStops.length}× {t('Laden', 'Charging')} (
+                  {formatDuration(summary.chargingTimeMin)})
                 </span>
               )}
             </div>
@@ -305,7 +315,7 @@ export function TripSummary({
             )}`}
           >
             <span className="text-[10px] font-semibold uppercase tracking-wider opacity-80 max-[359px]:max-w-16 max-[359px]:text-right">
-              {canStart ? 'Ankunft ' + arrivalLabel : 'Ziel'}
+              {canStart ? `${t('Ankunft', 'Arrival')} ${arrivalLabel}` : t('Ziel', 'Arrival')}
             </span>
             <span className="text-base font-extrabold leading-tight">
               {summary.arrivalSocPct < 0 ? '—' : Math.round(summary.arrivalSocPct) + ' %'}
@@ -348,7 +358,9 @@ export function TripSummary({
             <span>{weather.avgTempC.toFixed(0)} °C</span>
             {Math.abs(weather.avgHeadwindKmh) >= 3 && (
               <span className={weather.avgHeadwindKmh > 0 ? 'text-amber-300' : 'text-emerald-300'}>
-                {weather.avgHeadwindKmh > 0 ? '↗ Gegenwind' : '↘ Rückenwind'}{' '}
+                {weather.avgHeadwindKmh > 0
+                  ? t('↗ Gegenwind', '↗ Headwind')
+                  : t('↘ Rückenwind', '↘ Tailwind')}{' '}
                 {Math.round(Math.abs(weather.avgHeadwindKmh))}
               </span>
             )}
@@ -359,7 +371,7 @@ export function TripSummary({
         {plan.warnings.length > 0 && (
           <details open={!missingChargers} className="space-y-1.5">
             <summary className="cursor-pointer text-sm text-amber-200">
-              Hinweise zur Route ({plan.warnings.length})
+              {t('Hinweise zur Route', 'Route notes')} ({plan.warnings.length})
             </summary>
             {plan.warnings.map((w, i) => (
               <div
@@ -416,7 +428,7 @@ export function TripSummary({
                   className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-fill px-3 text-xs sm:text-sm font-extrabold text-on-brand-fill shadow-lg shadow-brand/20 hover:bg-brand-fill-hover transition cursor-pointer"
                 >
                   <Play className="h-4 w-4 fill-current shrink-0" />
-                  Fahrt starten
+                  {t('Fahrt starten', 'Start drive')}
                 </button>
               )}
               {onSendToCar && (
@@ -442,10 +454,10 @@ export function TripSummary({
                   )}
                   <span>
                     {carHandoff?.status === 'stored_in_kv'
-                      ? 'Am Server bereit'
+                      ? t('Am Server bereit', 'Ready on server')
                       : carHandoff?.status === 'stored_in_memory'
-                        ? 'Nur lokal'
-                        : 'An Auto'}
+                        ? t('Nur lokal', 'Local only')
+                        : t('An Auto', 'Send to car')}
                   </span>
                 </button>
               )}
@@ -469,7 +481,7 @@ export function TripSummary({
             )}
             <details>
               <summary className="cursor-pointer text-center py-2 text-sm font-medium text-slate-300">
-                Karten, Teilen &amp; GPX
+                {t('Karten, Teilen & GPX', 'Maps, Share & GPX')}
               </summary>
               <div className="flex items-center gap-2">
                 {visits.length > 9 ? (
@@ -571,7 +583,7 @@ export function TripSummary({
       {canStart && onApplyCalibration && (
         <details open={reviewTrip || undefined} className="rounded-xl border border-slate-700">
           <summary className="cursor-pointer p-3 text-sm font-bold text-slate-200">
-            Verbrauch nach der Fahrt auswerten
+            {t('Verbrauch nach der Fahrt auswerten', 'Calibrate consumption after drive')}
           </summary>
           <TripReview
             plan={plan}
@@ -598,7 +610,8 @@ export function TripSummary({
           }`}
         >
           <RouteIcon className="h-3.5 w-3.5 text-emerald-400" />
-          Route &amp; Laden {plan.chargingStops.length > 0 ? `(${plan.chargingStops.length})` : ''}
+          {t('Route & Laden', 'Route & Charging')}{' '}
+          {plan.chargingStops.length > 0 ? `(${plan.chargingStops.length})` : ''}
         </button>
         <button
           type="button"
@@ -610,7 +623,7 @@ export function TripSummary({
           }`}
         >
           <Activity className="h-3.5 w-3.5 text-sky-400" />
-          Physik &amp; Wetter
+          {t('Physik & Wetter', 'Physics & Weather')}
         </button>
       </div>
 
@@ -624,7 +637,7 @@ export function TripSummary({
             </span>
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-white">{plan.origin.label}</div>
-              <div className="text-[11px] text-slate-400">Abfahrt</div>
+              <div className="text-[11px] text-slate-400">{t('Abfahrt', 'Departure')}</div>
             </div>
             <span
               className={`num shrink-0 rounded-lg border px-2 py-0.5 text-xs font-bold ${socBadgeClass(
@@ -1074,29 +1087,31 @@ export function TripSummary({
             <div className="flex items-center justify-between text-xs">
               <span className="flex items-center gap-1.5 font-bold text-slate-100">
                 <CloudSun className="h-4 w-4 text-sky-400" />
-                Wetter &amp; Wind entlang der Route
+                {t('Wetter & Wind entlang der Route', 'Weather & Wind Along Route')}
               </span>
               <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                {weather.source === 'open-meteo' ? 'Open-Meteo Stündlich' : 'Manuell simuliert'}
+                {weather.source === 'open-meteo'
+                  ? t('Open-Meteo Stündlich', 'Open-Meteo Hourly')
+                  : t('Manuell simuliert', 'Manual simulation')}
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-xs num">
               <div className="rounded-xl bg-slate-950/80 p-2.5">
                 <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                  <Thermometer className="h-3 w-3 text-rose-400" /> Temperatur
+                  <Thermometer className="h-3 w-3 text-rose-400" /> {t('Temperatur', 'Temperature')}
                 </div>
                 <div className="mt-0.5 font-bold text-white">
                   Ø {weather.avgTempC.toFixed(0)} °C
                 </div>
                 <div className="text-[10px] text-slate-400">
-                  {weather.minTempC.toFixed(0)}° bis {weather.maxTempC.toFixed(0)}°
+                  {weather.minTempC.toFixed(0)}° {t('bis', 'to')} {weather.maxTempC.toFixed(0)}°
                 </div>
               </div>
 
               <div className="rounded-xl bg-slate-950/80 p-2.5">
                 <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                  <Wind className="h-3 w-3 text-sky-400" /> Windvektor
+                  <Wind className="h-3 w-3 text-sky-400" /> {t('Windvektor', 'Wind vector')}
                 </div>
                 <div
                   className={`mt-0.5 font-bold ${
@@ -1108,26 +1123,26 @@ export function TripSummary({
                   }`}
                 >
                   {Math.abs(weather.avgHeadwindKmh) < 3
-                    ? 'Windstill'
+                    ? t('Windstill', 'Calm')
                     : weather.avgHeadwindKmh > 0
                       ? `+${Math.round(weather.avgHeadwindKmh)} km/h`
                       : `-${Math.round(Math.abs(weather.avgHeadwindKmh))} km/h`}
                 </div>
                 <div className="text-[10px] text-slate-400">
                   {weather.avgHeadwindKmh >= 3
-                    ? 'Gegenwind'
+                    ? t('Gegenwind', 'Headwind')
                     : weather.avgHeadwindKmh <= -3
-                      ? 'Rückenwind'
+                      ? t('Rückenwind', 'Tailwind')
                       : `Max ${Math.round(weather.maxWindKmh)} km/h`}
                 </div>
               </div>
 
               <div className="rounded-xl bg-slate-950/80 p-2.5">
                 <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                  <CloudRain className="h-3 w-3 text-indigo-400" /> Fahrbahn
+                  <CloudRain className="h-3 w-3 text-indigo-400" /> {t('Fahrbahn', 'Road')}
                 </div>
                 <div className="mt-0.5 font-bold text-white">
-                  {weather.precipitationMm > 0.2 ? 'Nass' : 'Trocken'}
+                  {weather.precipitationMm > 0.2 ? t('Nass', 'Wet') : t('Trocken', 'Dry')}
                 </div>
                 <div className="text-[10px] text-slate-400">
                   {weather.precipitationMm.toFixed(1)} mm/h
@@ -1141,10 +1156,11 @@ export function TripSummary({
             <div className="flex items-center justify-between text-xs num">
               <span className="flex items-center gap-1.5 font-bold text-slate-100">
                 <BatteryCharging className="h-4 w-4 text-emerald-400" />
-                Physik-Energiebilanz ({summary.totalEnergyConsumedKwh.toFixed(1)} kWh)
+                {t('Physik-Energiebilanz', 'Physics Energy Breakdown')} (
+                {summary.totalEnergyConsumedKwh.toFixed(1)} kWh)
               </span>
               <span className="text-emerald-400 font-semibold">
-                Reku -{energyBreakdown.regenRecoveredKwh.toFixed(1)} kWh
+                {t('Reku', 'Regen')} -{energyBreakdown.regenRecoveredKwh.toFixed(1)} kWh
               </span>
             </div>
 
@@ -1174,7 +1190,8 @@ export function TripSummary({
             <div className="grid grid-cols-2 gap-2 text-xs text-slate-300 num">
               <div className="flex items-center justify-between rounded-xl bg-slate-950/75 px-2.5 py-1.5">
                 <span className="flex items-center gap-1.5 text-slate-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-sky-500" /> Luft &amp; Wind
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />{' '}
+                  {t('Luft & Wind', 'Aero & Wind')}
                 </span>
                 <span className="font-bold">
                   {energyBreakdown.aerodynamicKwh.toFixed(1)} kWh
@@ -1192,13 +1209,15 @@ export function TripSummary({
               </div>
               <div className="flex items-center justify-between rounded-xl bg-slate-950/75 px-2.5 py-1.5">
                 <span className="flex items-center gap-1.5 text-slate-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-indigo-400" /> Rollwiderstand
+                  <span className="h-2.5 w-2.5 rounded-full bg-indigo-400" />{' '}
+                  {t('Rollwiderstand', 'Rolling')}
                 </span>
                 <span className="font-bold">{energyBreakdown.rollingKwh.toFixed(1)} kWh</span>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-slate-950/75 px-2.5 py-1.5">
                 <span className="flex items-center gap-1.5 text-slate-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Höhe (netto)
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />{' '}
+                  {t('Höhe (netto)', 'Elevation (net)')}
                 </span>
                 <span className="font-bold">
                   {energyBreakdown.elevationNetKwh >= 0 ? '+' : ''}
@@ -1207,7 +1226,8 @@ export function TripSummary({
               </div>
               <div className="flex items-center justify-between rounded-xl bg-slate-950/75 px-2.5 py-1.5">
                 <span className="flex items-center gap-1.5 text-slate-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> Wärmepumpe/Aux
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />{' '}
+                  {t('Wärmepumpe/Aux', 'HVAC / Aux')}
                 </span>
                 <span className="font-bold">{energyBreakdown.hvacAndAuxKwh.toFixed(1)} kWh</span>
               </div>

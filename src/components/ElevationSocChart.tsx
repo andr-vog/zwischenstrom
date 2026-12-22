@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 
 const pad = { top: 14, right: 42, bottom: 24, left: 36 };
 import type { RouteProfilePoint } from '../../shared/types';
@@ -9,6 +10,7 @@ interface ElevationSocChartProps {
 }
 
 export function ElevationSocChart({ profile, minChargerSoc }: ElevationSocChartProps) {
+  const { t } = useI18n();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const width = 680;
@@ -97,11 +99,11 @@ export function ElevationSocChart({ profile, minChargerSoc }: ElevationSocChartP
         <div className="flex items-center gap-3 font-medium text-slate-300">
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-3 rounded-sm bg-emerald-400" />
-            Akku-SoC (%)
+            {t('Akku-SoC (%)', 'Battery SoC (%)')}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-3 rounded-sm bg-sky-500/40 border border-sky-400/50" />
-            Höhenprofil ({stats.minElev}–{stats.maxElev} m)
+            {t('Höhenprofil', 'Elevation')} ({stats.minElev}–{stats.maxElev} m)
           </span>
         </div>
 
@@ -113,12 +115,14 @@ export function ElevationSocChart({ profile, minChargerSoc }: ElevationSocChartP
             <span>{hovered.tempC.toFixed(0)} °C</span>
             <span className={hovered.headwindKmh > 5 ? 'text-amber-300' : 'text-slate-400'}>
               {hovered.headwindKmh >= 0
-                ? `Gegenwind ${Math.round(hovered.headwindKmh)} km/h`
-                : `Rückenwind ${Math.round(Math.abs(hovered.headwindKmh))} km/h`}
+                ? `${t('Gegenwind', 'Headwind')} ${Math.round(hovered.headwindKmh)} km/h`
+                : `${t('Rückenwind', 'Tailwind')} ${Math.round(Math.abs(hovered.headwindKmh))} km/h`}
             </span>
           </div>
         ) : (
-          <span className="text-[11px] text-slate-500">Maus über Diagramm bewegen für Details</span>
+          <span className="text-[11px] text-slate-500">
+            {t('Maus über Diagramm bewegen für Details', 'Hover chart for details')}
+          </span>
         )}
       </div>
 

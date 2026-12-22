@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import type { RoutePlanResponse } from '../../shared/types';
 import { routeStatus } from '../../shared/journey';
 import { formatDuration } from '../lib/exportRoute';
+import { useI18n } from '../lib/i18n';
 
 const euro = new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' });
 
@@ -13,14 +14,15 @@ interface Props {
 }
 
 export function RouteComparison({ plan, select, ...limits }: Props) {
+  const { t } = useI18n();
   if (!plan.alternatives?.length) return null;
   const active = plan.summary;
   const ranked = [plan, ...plan.alternatives].filter((r) => routeStatus(r, limits) === 'ready');
   const fastest = Math.min(...ranked.map((r) => r.summary.totalTripTimeMin));
   const cheapest = Math.min(...ranked.map((r) => r.summary.estimatedChargingCostEur));
   return (
-    <section className="space-y-2" aria-label="Routenvergleich">
-      <h3 className="text-sm font-bold">Alternativen im Vergleich</h3>
+    <section className="space-y-2" aria-label={t('Routenvergleich', 'Route comparison')}>
+      <h3 className="text-sm font-bold">{t('Alternativen im Vergleich', 'Alternative routes')}</h3>
       {plan.alternatives.map((r) => {
         const s = r.summary;
         const minutes = Math.round(s.totalTripTimeMin - active.totalTripTimeMin);
@@ -29,14 +31,14 @@ export function RouteComparison({ plan, select, ...limits }: Props) {
         const state = routeStatus(r, limits);
         const detail =
           state === 'reserve'
-            ? 'Unter Reserve'
+            ? t('Unter Reserve', 'Below reserve')
             : state !== 'ready'
-              ? 'Prüfen'
+              ? t('Prüfen', 'Check')
               : s.totalTripTimeMin === fastest && fastest < active.totalTripTimeMin
-                ? 'Schnellste'
+                ? t('Schnellste', 'Fastest')
                 : s.estimatedChargingCostEur === cheapest &&
                     cheapest < active.estimatedChargingCostEur
-                  ? 'Günstigste'
+                  ? t('Günstigste', 'Cheapest')
                   : r.label;
         return (
           <button
@@ -61,25 +63,31 @@ export function RouteComparison({ plan, select, ...limits }: Props) {
             </span>
             <span className="mt-1 flex flex-wrap justify-between gap-1 text-xs text-slate-300">
               <span>
-                {r.chargingStops.length}× Laden · {Math.round(s.chargingTimeMin)} min
+                {r.chargingStops.length}× {t('Laden', 'Charging')} · {Math.round(s.chargingTimeMin)}{' '}
+                min
               </span>
               <span>{euro.format(s.estimatedChargingCostEur)}</span>
-              <span>Ziel {Math.round(s.arrivalSocPct)} %</span>
+              <span>
+                {t('Ziel', 'Arrival')} {Math.round(s.arrivalSocPct)} %
+              </span>
             </span>
             <span className="mt-2 block border-t border-slate-700 pt-2 text-sm font-medium">
               {minutes === 0
-                ? 'Gleiche Dauer'
-                : Math.abs(minutes) + ' min ' + (minutes < 0 ? 'schneller' : 'länger')}
+                ? t('Gleiche Dauer', 'Same duration')
+                : `${Math.abs(minutes)} min ${minutes < 0 ? t('schneller', 'faster') : t('länger', 'longer')}`}
               {' · '}
               {cost === 0
-                ? 'gleiche Ladekosten'
-                : euro.format(Math.abs(cost)) + (cost < 0 ? ' günstiger' : ' teurer')}
+                ? t('gleiche Ladekosten', 'same charging cost')
+                : `${euro.format(Math.abs(cost))} ${cost < 0 ? t('günstiger', 'cheaper') : t('teurer', 'more')}`}
             </span>
           </button>
         );
       })}
       <p className="px-1 text-xs text-slate-400">
-        Preise für Ladestopps unterwegs, ohne Maut und Startladung.
+        {t(
+          'Preise für Ladestopps unterwegs, ohne Maut und Startladung.',
+          'En-route fast charging estimates, excluding tolls and starting charge.',
+        )}
       </p>
     </section>
   );

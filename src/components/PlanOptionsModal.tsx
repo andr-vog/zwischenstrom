@@ -24,6 +24,7 @@ import { CHARGING_NETWORKS } from '../../shared/networks';
 import type { ChargeStopStrategy, TripOptions, WeatherMode } from '../../shared/types';
 import { PillSlider, Switch } from './Controls';
 import { useDialog } from '../lib/useDialog';
+import { useI18n } from '../lib/i18n';
 
 interface PlanOptionsModalProps {
   initialSection?: 'routing' | 'charging';
@@ -77,6 +78,7 @@ export function PlanOptionsModal({
   onClose,
 }: PlanOptionsModalProps) {
   const dialogRef = useDialog(onClose);
+  const { t } = useI18n();
   const [section, setSection] = useState<'routing' | 'charging'>(initialSection);
   const [draft, setDraft] = useState<TripOptions>({
     ...options,
@@ -122,7 +124,7 @@ export function PlanOptionsModal({
           </button>
 
           <h2 className="text-lg font-bold text-white tracking-tight">
-            {section === 'routing' ? 'Routing' : 'Laden'}
+            {section === 'routing' ? 'Routing' : t('Laden', 'Charging')}
           </h2>
 
           <button
@@ -148,7 +150,7 @@ export function PlanOptionsModal({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Routing &amp; Wetter
+              {t('Routing & Wetter', 'Routing & Weather')}
             </button>
             <button
               type="button"
@@ -159,7 +161,7 @@ export function PlanOptionsModal({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Laden &amp; Akku
+              {t('Laden & Akku', 'Charging & Battery')}
             </button>
           </div>
         </div>

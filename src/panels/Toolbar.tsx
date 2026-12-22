@@ -1,6 +1,7 @@
 import { Sun, Moon, Monitor } from 'lucide-react';
 import { Cloud, CloudOff, Loader2, MonitorSmartphone, Radio, Settings, Zap } from 'lucide-react';
 import { useDevMode } from '../lib/devMode';
+import { useI18n } from '../lib/i18n';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
 
@@ -13,6 +14,7 @@ export function Toolbar({
   >;
 }) {
   const devMode = useDevMode();
+  const { t } = useI18n();
   const {
     cloudSyncStatus,
     cloudSyncError,
@@ -38,10 +40,14 @@ export function Toolbar({
         <button
           type="button"
           onClick={cycle}
-          aria-label="Darstellung wechseln"
+          aria-label={t('Darstellung wechseln', 'Switch appearance')}
           title={
-            'Darstellung wechseln · ' +
-            (mode === 'system' ? 'Automatisch' : mode === 'dark' ? 'Dunkel' : 'Hell')
+            t('Darstellung wechseln · ', 'Switch appearance · ') +
+            (mode === 'system'
+              ? t('Automatisch', 'Auto')
+              : mode === 'dark'
+                ? t('Dunkel', 'Dark')
+                : t('Hell', 'Light'))
           }
           className="pointer-events-auto flex h-10 items-center gap-2 rounded-full border border-white/10 bg-surface/95 px-3 text-xs shadow-lg"
         >
@@ -53,7 +59,11 @@ export function Toolbar({
             <Moon size={17} />
           )}
           <span className="hidden sm:inline">
-            {mode === 'system' ? 'System' : mode === 'light' ? 'Hell' : 'Dunkel'}
+            {mode === 'system'
+              ? 'System'
+              : mode === 'light'
+                ? t('Hell', 'Light')
+                : t('Dunkel', 'Dark')}
           </span>
         </button>
         {cloudSyncStatus === 'error' ? (
@@ -97,8 +107,8 @@ export function Toolbar({
                 : cloudSyncStatus === 'saving'
                   ? 'Sync...'
                   : cloudSyncStatus === 'pending'
-                    ? 'Ausstehend'
-                    : 'Lokal'}
+                    ? t('Ausstehend', 'Pending')
+                    : t('Lokal', 'Local')}
             </span>
           </span>
         )}
@@ -126,10 +136,13 @@ export function Toolbar({
           type="button"
           onClick={() => openOptions('charging')}
           className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-full border border-white/10 bg-surface/90 px-3.5 text-xs font-semibold text-slate-200 shadow-xl backdrop-blur-xl hover:bg-field transition cursor-pointer"
-          title="Ladepräferenzen, Stalls & Max-Ladelimit"
+          title={t(
+            'Ladepräferenzen, Stalls & Max-Ladelimit',
+            'Charging preferences, stalls & max limit',
+          )}
         >
           <Zap className="h-3.5 w-3.5 text-amber-400" />
-          <span className="hidden md:inline">Laden</span>
+          <span className="hidden md:inline">{t('Laden', 'Charging')}</span>
         </button>
 
         {devMode && (
@@ -151,7 +164,10 @@ export function Toolbar({
             setShowSettingsModal(true);
           }}
           className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-surface/90 text-slate-200 shadow-xl backdrop-blur-xl hover:bg-field transition cursor-pointer"
-          title="API-Keys, Ladekarten & Live-SoC Einstellungen"
+          title={t(
+            'Sprache, API-Keys, Ladekarten & Live-SoC Einstellungen',
+            'Language, API keys, charging cards & Live SoC settings',
+          )}
         >
           <Settings className="h-4 w-4 text-slate-200" />
         </button>

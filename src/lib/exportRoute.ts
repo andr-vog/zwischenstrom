@@ -1,5 +1,6 @@
 import { itinerary } from '../../shared/journey';
 import type { RoutePlanResponse } from '../../shared/types';
+import { getLanguage } from './i18n';
 
 function buildSortedIntermediateCoords(plan: RoutePlanResponse): string[] {
   return itinerary(plan).map(({ place }) => place.lat.toFixed(6) + ',' + place.lng.toFixed(6));
@@ -169,6 +170,10 @@ export function formatDuration(minutes: number): string {
   const totalMin = Math.max(0, Math.round(minutes));
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
+  if (getLanguage() === 'en') {
+    if (h === 0) return `${m} min`;
+    return `${h}h ${m.toString().padStart(2, '0')}m`;
+  }
   if (h === 0) return `${m} Min`;
   return `${h} Std ${m.toString().padStart(2, '0')} Min`;
 }

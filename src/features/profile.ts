@@ -109,7 +109,8 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
   const uploadSeqRef = useRef(0);
 
   useEffect(() => {
-    saveTripOptions(options);
+    const timer = window.setTimeout(() => saveTripOptions(options), 150);
+    return () => window.clearTimeout(timer);
   }, [options]);
 
   // Stable while only trip draft fields change, so a new start SoC or departure time

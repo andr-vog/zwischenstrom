@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   CreditCard,
+  Globe,
   KeyRound,
   Loader2,
   Plus,
@@ -12,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import { CHARGING_NETWORKS } from '../../shared/networks';
 import type {
   ChargingCard,
@@ -207,6 +209,7 @@ export function SettingsModal({
     });
   };
 
+  const { lang, setLang, t } = useI18n();
   const originUrl =
     typeof window !== 'undefined' ? window.location.origin : 'https://drive.example.com';
 
@@ -216,7 +219,7 @@ export function SettingsModal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Einstellungen"
+        aria-label={t('Einstellungen', 'Settings')}
         tabIndex={-1}
         className="max-h-[calc(92dvh-env(safe-area-inset-top))] w-full max-w-2xl overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border border-white/10 bg-surface shadow-2xl"
       >
@@ -227,7 +230,9 @@ export function SettingsModal({
               <Settings className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Einstellungen &amp; Live-APIs</h2>
+              <h2 className="text-base font-bold text-white">
+                {t('Einstellungen & Live-APIs', 'Settings & Live APIs')}
+              </h2>
               <p className="text-xs text-slate-400">Web-Build {import.meta.env.VITE_APP_BUILD}</p>
             </div>
           </div>
@@ -235,7 +240,7 @@ export function SettingsModal({
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-card text-slate-300 hover:bg-card-hover hover:text-white cursor-pointer"
-            aria-label="Schließen"
+            aria-label={t('Schließen', 'Close')}
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -244,24 +249,32 @@ export function SettingsModal({
         {/* Tabs */}
         <div className="flex border-b border-white/8 px-5 pt-2 gap-1">
           {[
-            { id: 'tomtom', label: 'Live-APIs (TomTom & E-Control)', icon: KeyRound },
-            { id: 'networks', label: 'Ladekarten & Netze', icon: CreditCard },
+            {
+              id: 'tomtom',
+              label: t('Live-APIs (TomTom & E-Control)', 'Live APIs (TomTom & E-Control)'),
+              icon: KeyRound,
+            },
+            {
+              id: 'networks',
+              label: t('Ladekarten & Netze', 'Charging Cards & Networks'),
+              icon: CreditCard,
+            },
             { id: 'livesoc', label: 'Live-SoC', icon: Radio },
-          ].map((t) => {
-            const Icon = t.icon;
+          ].map((item) => {
+            const Icon = item.icon;
             return (
               <button
-                key={t.id}
+                key={item.id}
                 type="button"
-                onClick={() => setTab(t.id as typeof tab)}
+                onClick={() => setTab(item.id as typeof tab)}
                 className={`flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition cursor-pointer ${
-                  tab === t.id
+                  tab === item.id
                     ? 'border-brand text-brand'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
-                {t.label}
+                {item.label}
               </button>
             );
           })}
@@ -270,6 +283,54 @@ export function SettingsModal({
         <div className="p-5 space-y-5">
           {tab === 'tomtom' && (
             <div className="space-y-5 text-xs">
+              {/* Language Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4">
+                <div className="flex items-center gap-2.5">
+                  <Globe className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                  <div>
+                    <div className="text-sm font-bold text-white">
+                      {t('Sprache / Language', 'Language / Sprache')}
+                    </div>
+                    <p className="text-slate-400">
+                      {t(
+                        'Oberfläche zwischen Deutsch und Englisch umschalten.',
+                        'Switch the app interface between English and German.',
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  role="group"
+                  aria-label={t('Sprache auswählen', 'Select language')}
+                  className="grid shrink-0 grid-cols-2 rounded-xl border border-white/10 bg-field p-1 text-xs"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={lang === 'de'}
+                    onClick={() => setLang('de')}
+                    className={`rounded-lg px-3 py-1.5 font-semibold transition cursor-pointer ${
+                      lang === 'de'
+                        ? 'bg-brand-fill text-on-brand-fill'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Deutsch
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={lang === 'en'}
+                    onClick={() => setLang('en')}
+                    className={`rounded-lg px-3 py-1.5 font-semibold transition cursor-pointer ${
+                      lang === 'en'
+                        ? 'bg-brand-fill text-on-brand-fill'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    English
+                  </button>
+                </div>
+              </div>
+
               <ServerAccessSection />
               <DevModeSwitch />
               {/* 1. TomTom Section */}

@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { saveRecentPlaces } from '../lib/storage';
+import { useI18n } from '../lib/i18n';
 import { toSelectedPlace, QUICK_ROUTES } from '../lib/places';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
@@ -34,6 +35,7 @@ export function HomePanel({
     | 'activeAvoidCount'
   >;
 }) {
+  const { t } = useI18n();
   const {
     options,
     homePlace,
@@ -94,7 +96,7 @@ export function HomePanel({
             <Zap className="h-4 w-4 fill-current" />
           </span>
           <span className="truncate text-sm font-medium text-slate-300">
-            Wohin möchtest du fahren?
+            {t('Wohin möchtest du fahren?', 'Where would you like to drive?')}
           </span>
           <Search className="ml-auto h-4 w-4 text-slate-400" />
         </button>
@@ -146,9 +148,11 @@ export function HomePanel({
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-fill/15 text-brand">
               <Home className="h-3.5 w-3.5" />
             </span>
-            <span className="text-xs font-bold text-white">Zuhause</span>
+            <span className="text-xs font-bold text-white">{t('Zuhause', 'Home')}</span>
             <span className="w-full truncate text-[10px] text-slate-400">
-              {homePlace ? (homePlace.address || homePlace.label).split(',')[0] : 'Festlegen'}
+              {homePlace
+                ? (homePlace.address || homePlace.label).split(',')[0]
+                : t('Festlegen', 'Set address')}
             </span>
           </button>
           {homePlace && (
@@ -187,9 +191,11 @@ export function HomePanel({
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-400/15 text-sky-400">
               <Briefcase className="h-3.5 w-3.5" />
             </span>
-            <span className="text-xs font-bold text-white">Arbeit</span>
+            <span className="text-xs font-bold text-white">{t('Arbeit', 'Work')}</span>
             <span className="w-full truncate text-[10px] text-slate-400">
-              {workPlace ? (workPlace.address || workPlace.label).split(',')[0] : 'Festlegen'}
+              {workPlace
+                ? (workPlace.address || workPlace.label).split(',')[0]
+                : t('Festlegen', 'Set address')}
             </span>
           </button>
           {workPlace && (
@@ -217,11 +223,11 @@ export function HomePanel({
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/15 text-amber-400">
             <Star className="h-3.5 w-3.5 fill-current" />
           </span>
-          <span className="text-xs font-bold text-white">Favoriten</span>
+          <span className="text-xs font-bold text-white">{t('Favoriten', 'Favorites')}</span>
           <span className="w-full truncate text-[10px] text-slate-400">
             {favorites.length > 0
-              ? `${favorites.length} ${favorites.length === 1 ? 'Ort' : 'Orte'}`
-              : 'Verwalten'}
+              ? `${favorites.length} ${favorites.length === 1 ? t('Ort', 'place') : t('Orte', 'places')}`
+              : t('Verwalten', 'Manage')}
           </span>
         </button>
       </div>
@@ -242,13 +248,15 @@ export function HomePanel({
       {recentPlaces.length > 0 ? (
         <div className="space-y-2 pt-0.5">
           <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
-            <span className="font-semibold uppercase tracking-wider">Letzte Ziele</span>
+            <span className="font-semibold uppercase tracking-wider">
+              {t('Letzte Ziele', 'Recent destinations')}
+            </span>
             <button
               type="button"
               onClick={() => openPlacesView('home')}
               className="font-semibold text-brand hover:underline cursor-pointer"
             >
-              Alle ({recentPlaces.length})
+              {t('Alle', 'All')} ({recentPlaces.length})
             </button>
           </div>
           <div className="divide-y divide-white/5 rounded-[20px] bg-card border border-white/5 overflow-hidden">
@@ -286,8 +294,12 @@ export function HomePanel({
       ) : (
         <div className="space-y-2 pt-0.5">
           <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
-            <span className="font-semibold uppercase tracking-wider">Schnellstart</span>
-            <span>{hasTomTom ? 'TomTom Live aktiv' : 'OSRM / Open-Meteo'}</span>
+            <span className="font-semibold uppercase tracking-wider">
+              {t('Schnellstart', 'Quick start')}
+            </span>
+            <span>
+              {hasTomTom ? t('TomTom Live aktiv', 'TomTom Live active') : 'OSRM / Open-Meteo'}
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {QUICK_ROUTES.map((qr) => {
@@ -329,7 +341,10 @@ export function HomePanel({
         className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-card text-sm font-semibold text-white hover:bg-card-hover transition cursor-pointer"
       >
         <Heart className="h-4 w-4 text-slate-300" />
-        <span>Gespeicherte Routen {savedPlans.length > 0 ? `(${savedPlans.length})` : ''}</span>
+        <span>
+          {t('Gespeicherte Routen', 'Saved routes')}{' '}
+          {savedPlans.length > 0 ? `(${savedPlans.length})` : ''}
+        </span>
       </button>
     </>
   );

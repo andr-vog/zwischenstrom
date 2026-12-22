@@ -12,9 +12,11 @@
 
 ## Screenshots
 
-| Route & Smart Charging Stops | Physics, Elevation & Live Weather | Built-in EV Catalog (31 Models) |
-| :---: | :---: | :---: |
-| ![Route overview with charging stops and SoC arrival range](docs/screenshots/route-overview.png) | ![Elevation, SoC profile, Open-Meteo weather and physics energy breakdown](docs/screenshots/physics-weather.png) | ![Searchable 31-model European EV catalog across 16 brands](docs/screenshots/vehicle-catalog.png) |
+![Ortinga Drive — Route overview with smart charging stops, alternative comparison, live weather and arrival SoC range](docs/screenshots/route-overview.png)
+
+| Physics, Elevation & Live Weather | Built-in EV Catalog (31 Models / 16 Brands) |
+| :---: | :---: |
+| ![Elevation, SoC profile, Open-Meteo weather and physics energy breakdown](docs/screenshots/physics-weather.png) | ![Searchable 31-model European EV catalog across 16 brands](docs/screenshots/vehicle-catalog.png) |
 
 ---
 
