@@ -46,6 +46,29 @@ export function isSameCoords(
   return Math.abs(a.lat - b.lat) < 0.002 && Math.abs(a.lng - b.lng) < 0.002;
 }
 
+/**
+ * Removes redundant `Foo (Foo...)` suffixes and avoids repeating the label inside parentheses.
+ */
+export function cleanPlaceLabel(label: string, address?: string): string {
+  const trimmed = label.trim();
+  const base = trimmed.replace(/\s*\(([^)]*)\)\s*$/, (_, inner: string) => {
+    const cleanBase = trimmed.slice(0, trimmed.lastIndexOf('(')).trim().toLowerCase();
+    const cleanInner = inner.trim().toLowerCase();
+    return cleanInner && (cleanBase.startsWith(cleanInner) || cleanInner.startsWith(cleanBase))
+      ? ''
+      : ` (${inner.trim()})`;
+  });
+  if (!address) return base;
+  const firstPart = address.split(',')[0].trim();
+  if (!firstPart) return base;
+  const baseLower = base.toLowerCase();
+  const partLower = firstPart.toLowerCase();
+  if (baseLower === partLower || baseLower.includes(partLower) || partLower.includes(baseLower)) {
+    return base;
+  }
+  return `${base} (${firstPart})`;
+}
+
 export function toSelectedPlace(place: {
   label: string;
   address?: string;
@@ -53,7 +76,7 @@ export function toSelectedPlace(place: {
   lng: number;
 }): SelectedPlace {
   return {
-    label: place.address ? `${place.label} (${place.address.split(',')[0].trim()})` : place.label,
+    label: cleanPlaceLabel(place.label, place.address),
     lat: place.lat,
     lng: place.lng,
   };

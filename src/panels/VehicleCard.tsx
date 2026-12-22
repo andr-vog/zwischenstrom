@@ -63,11 +63,13 @@ export function VehicleCard({ planner }: { planner: Pick<Planner, 'activeVehicle
             aria-label="Fahrzeug wechseln oder EV-Katalog öffnen"
           >
             {photo ? (
-              <img
-                src={photo}
-                alt={`Foto von ${activeVehicle.name}`}
-                className="-mt-2 h-[78px] w-44 object-contain object-right drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)]"
-              />
+              <div className="-mt-1 h-[74px] w-[144px] overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-md">
+                <img
+                  src={photo}
+                  alt={`Foto von ${activeVehicle.name}`}
+                  className="h-full w-full object-cover object-center"
+                />
+              </div>
             ) : (
               <Id3CarIllustration
                 bodyColor={activeVehicle.colorHex}

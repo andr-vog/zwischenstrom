@@ -394,13 +394,34 @@ export function saveWorkPlace(place: SavedPlace | null): void {
   }
 }
 
+function normalizePlaceKey(label: string): string {
+  return label.split('(')[0].split(',')[0].trim().toLowerCase();
+}
+
+function dedupeRecentPlaces(list: RecentPlace[]): RecentPlace[] {
+  const out: RecentPlace[] = [];
+  for (const item of list) {
+    const baseLabel = item.label.split('(')[0].split(',')[0].trim() || item.label.trim();
+    const key = normalizePlaceKey(baseLabel);
+    const dup = out.some(
+      (p) =>
+        (Math.abs(p.lat - item.lat) < 0.004 && Math.abs(p.lng - item.lng) < 0.004) ||
+        (key.length >= 3 && normalizePlaceKey(p.label) === key),
+    );
+    if (!dup) {
+      out.push({ ...item, label: baseLabel });
+    }
+  }
+  return out.slice(0, 10);
+}
+
 export function loadRecentPlaces(): RecentPlace[] {
   const saved = safeRead<RecentPlace[]>(KEYS.RECENT_PLACES, []);
-  return Array.isArray(saved) ? saved : [];
+  return Array.isArray(saved) ? dedupeRecentPlaces(saved) : [];
 }
 
 export function saveRecentPlaces(places: RecentPlace[]): void {
-  safeWrite(KEYS.RECENT_PLACES, JSON.stringify(places.slice(0, 10)));
+  safeWrite(KEYS.RECENT_PLACES, JSON.stringify(dedupeRecentPlaces(places)));
 }
 
 export function pushRecentPlace(
@@ -409,20 +430,18 @@ export function pushRecentPlace(
 ): RecentPlace[] {
   const cleanLabel = place.label.trim();
   if (!cleanLabel) return existing;
-  const filtered = existing.filter(
-    (p) => !(Math.abs(p.lat - place.lat) < 0.003 && Math.abs(p.lng - place.lng) < 0.003),
-  );
-  const next: RecentPlace[] = [
+  const baseLabel = cleanLabel.split('(')[0].split(',')[0].trim() || cleanLabel;
+  const next = dedupeRecentPlaces([
     {
       id: `rec-${Date.now()}`,
-      label: cleanLabel.split(',')[0].trim(),
+      label: baseLabel,
       address: place.address || (cleanLabel.includes(',') ? cleanLabel : undefined),
       lat: place.lat,
       lng: place.lng,
       usedAt: new Date().toISOString(),
     },
-    ...filtered,
-  ].slice(0, 10);
+    ...existing,
+  ]);
   saveRecentPlaces(next);
   return next;
 }

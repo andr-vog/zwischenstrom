@@ -395,27 +395,35 @@ export function DestinationsPanel({
             </button>
           ))}
 
-          {/* Recent destinations (deduplicated against Home/Work/Favorites) */}
+          {/* Recent destinations (deduplicated against Home/Work/Favorites & duplicate labels) */}
           {recentPlaces
             .filter(
-              (rp) =>
+              (rp, idx, arr) =>
                 !isSameCoords(rp, homePlace) &&
                 !isSameCoords(rp, workPlace) &&
-                !favorites.some((f) => isSameCoords(f, rp)),
+                !favorites.some((f) => isSameCoords(f, rp)) &&
+                arr.findIndex(
+                  (o) =>
+                    o.label.split('(')[0].trim().toLowerCase() ===
+                    rp.label.split('(')[0].trim().toLowerCase(),
+                ) === idx,
             )
             .slice(0, 4)
-            .map((rp) => (
-              <button
-                key={rp.id}
-                type="button"
-                onClick={() => applyPlaceAs(rp, quickPickTarget)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-card px-3 text-xs font-medium text-slate-200 hover:bg-card-hover transition cursor-pointer"
-                title={rp.address || rp.label}
-              >
-                <Clock className="h-3 w-3 text-slate-400" />
-                <span className="max-w-[140px] truncate">{rp.label}</span>
-              </button>
-            ))}
+            .map((rp) => {
+              const shortLabel = rp.label.split('(')[0].trim() || rp.label;
+              return (
+                <button
+                  key={rp.id}
+                  type="button"
+                  onClick={() => applyPlaceAs(rp, quickPickTarget)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-card px-3 text-xs font-medium text-slate-200 hover:bg-card-hover transition cursor-pointer"
+                  title={rp.address || shortLabel}
+                >
+                  <Clock className="h-3 w-3 text-slate-400" />
+                  <span className="max-w-[140px] truncate">{shortLabel}</span>
+                </button>
+              );
+            })}
         </div>
       </div>
 
@@ -484,22 +492,24 @@ export function DestinationsPanel({
       {/* Signature Vehicle Card */}
       <VehicleCard planner={planner} />
 
-      {/* Full-Width Primary "Planen" Pill Button */}
-      <button
-        type="button"
-        disabled={planning || !origin || !destination || waypoints.includes(null)}
-        onClick={() => runPlan()}
-        className="sticky bottom-0 z-10 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-inverse px-5 text-sm font-bold text-on-inverse shadow-lg hover:bg-inverse-hover disabled:opacity-50 transition cursor-pointer"
-      >
-        {planning ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t('Berechne Route...', 'Calculating route...')}
-          </>
-        ) : (
-          t('Planen', 'Plan route')
-        )}
-      </button>
+      {/* Opaque Sticky Footer Bar — prevents CTA button from bleeding over VehicleCard */}
+      <div className="sticky -bottom-4 -mx-4 mt-1 z-10 border-t border-white/10 bg-surface/96 px-4 pb-4 pt-3 backdrop-blur-xl">
+        <button
+          type="button"
+          disabled={planning || !origin || !destination || waypoints.includes(null)}
+          onClick={() => runPlan()}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-inverse px-5 text-sm font-bold text-on-inverse shadow-md hover:bg-inverse-hover disabled:bg-raised disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed transition cursor-pointer"
+        >
+          {planning ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t('Berechne Route...', 'Calculating route...')}
+            </>
+          ) : (
+            t('Planen', 'Plan route')
+          )}
+        </button>
+      </div>
     </>
   );
 }

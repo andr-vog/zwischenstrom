@@ -20,7 +20,7 @@ export function Switch({ checked, onChange, ariaLabel }: SwitchProps) {
     >
       <span
         className={`inline-block h-5 w-5 rounded-full shadow-md transition-transform ${
-          checked ? 'translate-x-6 bg-surface' : 'translate-x-1 bg-raised'
+          checked ? 'translate-x-6 bg-surface' : 'translate-x-1 bg-surface/90'
         }`}
       />
     </button>
@@ -77,7 +77,7 @@ export function PillSlider({
           style={{ width: `max(34px, ${pct}%)` }}
         >
           <span
-            className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-card shadow ${
+            className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-surface shadow-sm ${
               compact ? 'h-5 w-5' : 'h-6 w-6'
             }`}
           />

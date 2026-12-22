@@ -2,7 +2,7 @@ import { Briefcase, Clock, Home, Loader2, LocateFixed, MapPin, Star, X } from 'l
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PlaceSuggestion } from '../../shared/types';
 
-import type { SelectedPlace, LocalPlaceOption } from '../lib/places';
+import { cleanPlaceLabel, type SelectedPlace, type LocalPlaceOption } from '../lib/places';
 import { apiFetch, readJson } from '../lib/apiClient';
 import { getLanguage, useI18n } from '../lib/i18n';
 export type { SelectedPlace, LocalPlaceOption } from '../lib/places';
@@ -142,10 +142,7 @@ export function PlaceInput({
 
   const handleSelectLocal = (lp: LocalPlaceOption) => {
     skipSearchRef.current = true;
-    const displayLabel =
-      lp.address && lp.address !== lp.label
-        ? `${lp.label} (${lp.address.split(',')[0].trim()})`
-        : lp.label;
+    const displayLabel = cleanPlaceLabel(lp.label, lp.address);
     setQuery(displayLabel);
     setOpen(false);
     setSuggestions([]);

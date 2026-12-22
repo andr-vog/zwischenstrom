@@ -1,5 +1,5 @@
 import { PlacesPanel } from './components/PlacesPanel';
-import { ChevronDown, ChevronRight, ChevronUp, Zap } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Loader2, Zap } from 'lucide-react';
 import { formatDuration } from './lib/exportRoute';
 import { recordProfileDeletion, recordRecentCleared, saveRecentPlaces } from './lib/storage';
 import { useFields } from './state/planner';
@@ -167,7 +167,15 @@ export default function App() {
               </button>
             </div>
           )}
-          {planning && cardView !== 'result' && <div role="status">Route wird berechnet …</div>}
+          {planning && cardView !== 'result' && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-2xl bg-brand-fill/12 px-3.5 py-2 text-xs font-semibold text-brand"
+            >
+              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              <span>Route wird berechnet …</span>
+            </div>
+          )}
 
           {cardView === 'home' && <HomePanel planner={planner} />}
           {cardView === 'destinations' && <DestinationsPanel planner={planner} />}
