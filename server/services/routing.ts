@@ -69,28 +69,44 @@ async function fetchTomTomRoutes(
   avoid?: RouteAvoidOptions,
   useLiveTraffic = true,
   maxAlternatives = 0,
+  scenic = false,
 ): Promise<RawRouteResult[]> {
   const locations = points.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join(':');
-  const params = new URLSearchParams({
-    key: apiKey,
-    traffic: useLiveTraffic ? 'true' : 'false',
-    travelMode: 'car',
-    routeType: 'fastest',
-    sectionType: 'motorway',
-    computeTravelTimeFor: 'all',
-  });
-  if (maxAlternatives > 0 && points.length === 2) {
-    params.set('maxAlternatives', String(Math.min(2, maxAlternatives)));
+  const buildParams = (useThrilling: boolean) => {
+    const params = new URLSearchParams({
+      key: apiKey,
+      traffic: useLiveTraffic ? 'true' : 'false',
+      travelMode: 'car',
+      routeType: useThrilling ? 'thrilling' : 'fastest',
+      sectionType: 'motorway',
+      computeTravelTimeFor: 'all',
+    });
+    if (useThrilling) {
+      params.set('hilliness', 'normal');
+      params.set('windingness', 'normal');
+    } else if (maxAlternatives > 0 && points.length === 2) {
+      params.set('maxAlternatives', String(Math.min(2, maxAlternatives)));
+    }
+    if (avoid?.tolls) params.append('avoid', 'tollRoads');
+    if (avoid?.highways || scenic) params.append('avoid', 'motorways');
+    if (avoid?.ferriesAndCarTrains) {
+      params.append('avoid', 'ferries');
+      params.append('avoid', 'carTrains');
+    }
+    if (avoid?.borders) params.append('avoid', 'borderCrossings');
+    return params;
+  };
+
+  let res = await fetchWithTimeout(
+    `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${buildParams(scenic).toString()}`,
+  );
+  // TomTom rejects `routeType=thrilling` on very long trips (> ~900 km); fall back gracefully to
+  // motorway-avoiding scenic routing before dropping to OSRM.
+  if (!res.ok && scenic) {
+    res = await fetchWithTimeout(
+      `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${buildParams(false).toString()}`,
+    );
   }
-  if (avoid?.tolls) params.append('avoid', 'tollRoads');
-  if (avoid?.highways) params.append('avoid', 'motorways');
-  if (avoid?.ferriesAndCarTrains) {
-    params.append('avoid', 'ferries');
-    params.append('avoid', 'carTrains');
-  }
-  if (avoid?.borders) params.append('avoid', 'borderCrossings');
-  const url = `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${params.toString()}`;
-  const res = await fetchWithTimeout(url);
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
     throw new Error(`TomTom Routing HTTP ${res.status}: ${txt.slice(0, 140)}`);
@@ -181,11 +197,12 @@ async function fetchOsrmRoutes(
   points: LatLng[],
   avoid?: RouteAvoidOptions,
   includeAlternatives = false,
+  scenic = false,
 ): Promise<RawRouteResult[]> {
   const coords = points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
   const excludes: string[] = [];
   if (avoid?.tolls) excludes.push('toll');
-  if (avoid?.highways) excludes.push('motorway');
+  if (avoid?.highways || scenic) excludes.push('motorway');
   if (avoid?.ferriesAndCarTrains) excludes.push('ferry');
   const excludeParam = excludes.length > 0 ? `&exclude=${excludes.join(',')}` : '';
   const altParam = includeAlternatives && points.length === 2 ? '&alternatives=true' : '';
@@ -287,8 +304,16 @@ export async function calculateRawRoute(
   tomtomApiKey?: string,
   avoid?: RouteAvoidOptions,
   useLiveTraffic = true,
+  scenic = false,
 ): Promise<RawRouteResult> {
-  const routes = await calculateRouteAlternatives(points, tomtomApiKey, avoid, useLiveTraffic, 0);
+  const routes = await calculateRouteAlternatives(
+    points,
+    tomtomApiKey,
+    avoid,
+    useLiveTraffic,
+    0,
+    scenic,
+  );
   return routes[0];
 }
 
@@ -298,12 +323,20 @@ export async function calculateRouteAlternatives(
   avoid?: RouteAvoidOptions,
   useLiveTraffic = true,
   maxAlternatives = 2,
+  scenic = false,
 ): Promise<RawRouteResult[]> {
   const warnings: string[] = [];
 
   if (tomtomApiKey) {
     try {
-      return await fetchTomTomRoutes(points, tomtomApiKey, avoid, useLiveTraffic, maxAlternatives);
+      return await fetchTomTomRoutes(
+        points,
+        tomtomApiKey,
+        avoid,
+        useLiveTraffic,
+        maxAlternatives,
+        scenic,
+      );
     } catch (err) {
       warnings.push(
         `TomTom-Routing fehlgeschlagen (${err instanceof Error ? err.message : 'Unbekannter Fehler'}) — Fallback auf OSRM aktiv.`,
@@ -316,7 +349,7 @@ export async function calculateRouteAlternatives(
       'Hinweis: „Grenzen vermeiden“ wird nur mit aktivem TomTom-Key exakt unterstützt (OSRM ignoriert Grenzfilter).',
     );
   }
-  const osrmRoutes = await fetchOsrmRoutes(points, avoid, maxAlternatives > 0);
+  const osrmRoutes = await fetchOsrmRoutes(points, avoid, maxAlternatives > 0, scenic);
   if (osrmRoutes[0]) {
     osrmRoutes[0].warnings.push(...warnings);
   }

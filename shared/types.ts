@@ -114,7 +114,7 @@ export interface RecentPlace {
 }
 
 export type ChargeStopStrategy = 'optimal' | 'fewer' | 'fewest';
-export type RouteOptimizationGoal = 'fastest' | 'cheapest';
+export type RouteOptimizationGoal = 'fastest' | 'cheapest' | 'scenic';
 export type WeatherMode = 'realtime' | 'seasonal' | 'manual';
 
 export interface CalibrationEntry {

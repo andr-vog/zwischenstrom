@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Heart, Trash2 } from 'lucide-react';
 import { recordProfileDeletion, saveActiveVehicleId, saveSavedPlans } from '../lib/storage';
 import { futureDepartureOrUndefined } from '../lib/tripOptions';
+import { useI18n } from '../lib/i18n';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
 
@@ -10,6 +11,7 @@ export function SavedPanel({
 }: {
   planner: Pick<Planner, 'activeVehicle' | 'plan' | 'setPlan' | 'cancel' | 'stale' | 'runPlan'>;
 }) {
+  const { t } = useI18n();
   // Deleting needs a second tap on the same button within a few seconds.
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   useEffect(() => {
@@ -62,7 +64,9 @@ export function SavedPanel({
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h2 className="text-base font-bold text-white">Gespeicherte Routen</h2>
+        <h2 className="text-base font-bold text-white">
+          {t('Gespeicherte Routen', 'Saved routes')}
+        </h2>
         <div className="w-10" />
       </div>
 
@@ -70,8 +74,10 @@ export function SavedPanel({
         <div className="rounded-2xl bg-card p-6 text-center text-xs text-slate-400 space-y-2">
           <Heart className="mx-auto h-6 w-6 text-slate-500" />
           <p>
-            Noch keine Routen gespeichert. Plane eine Strecke und tippe oben rechts auf das{' '}
-            <strong className="text-white">Herz-Symbol</strong>, um sie hier abzulegen!
+            {t(
+              'Noch keine Routen gespeichert. Plane eine Strecke und tippe oben rechts auf das Herz-Symbol, um sie hier abzulegen!',
+              'No saved routes yet. Plan a trip and tap the heart icon in the top bar to save it here.',
+            )}
           </p>
         </div>
       ) : (
@@ -111,8 +117,10 @@ export function SavedPanel({
               >
                 <div className="truncate text-sm font-semibold text-white">{sp.name}</div>
                 <div className="text-[11px] text-slate-400">
-                  {sp.waypoints.length > 0 ? `${sp.waypoints.length} Zwischenstopp(s) • ` : ''}
-                  Tippen zum Laden
+                  {sp.waypoints.length > 0
+                    ? `${sp.waypoints.length} ${t('Zwischenstopp(s)', 'stop(s)')} • `
+                    : ''}
+                  {t('Tippen zum Laden', 'Tap to load')}
                 </div>
               </button>
               <button
@@ -140,7 +148,7 @@ export function SavedPanel({
                 }`}
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
-                {confirmDeleteId === sp.id && <span>Löschen?</span>}
+                {confirmDeleteId === sp.id && <span>{t('Löschen?', 'Delete?')}</span>}
               </button>
             </div>
           ))}

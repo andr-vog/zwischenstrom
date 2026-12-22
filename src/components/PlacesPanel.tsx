@@ -1,6 +1,7 @@
 import { ArrowLeft, Briefcase, Clock, Home, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { RecentPlace, SavedPlace } from '../../shared/types';
+import { useI18n } from '../lib/i18n';
 import type { PlaceEditorMode } from './PlaceEditorModal';
 
 interface Props {
@@ -28,6 +29,7 @@ export function PlacesPanel({
   direct,
   select,
 }: Props) {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [confirm, setConfirm] = useState('');
   const matches = (p: SavedPlace) =>
@@ -37,7 +39,8 @@ export function PlacesPanel({
       .includes(query.trim().toLocaleLowerCase('de-AT'));
   function row(kind: PlaceEditorMode | 'recent', place: SavedPlace | null) {
     const Icon = { home: Home, work: Briefcase, favorite: Star, recent: Clock }[kind];
-    const label = kind === 'home' ? 'Zuhause' : kind === 'work' ? 'Arbeit' : place?.label;
+    const label =
+      kind === 'home' ? t('Zuhause', 'Home') : kind === 'work' ? t('Arbeit', 'Work') : place?.label;
     const secondary = place?.address || place?.label;
     const key = kind + '-' + place?.id;
     const isRecent = kind === 'recent';
@@ -72,7 +75,7 @@ export function PlacesPanel({
               <Pencil size={16} />
             ) : (
               <>
-                <Plus size={16} /> Festlegen
+                <Plus size={16} /> {t('Festlegen', 'Set')}
               </>
             )}
           </button>
@@ -99,10 +102,10 @@ export function PlacesPanel({
                   setConfirm('');
                 }}
               >
-                Entfernen
+                {t('Entfernen', 'Remove')}
               </button>
               <button type="button" className="flex-1 p-2" onClick={() => setConfirm('')}>
-                Abbrechen
+                {t('Abbrechen', 'Cancel')}
               </button>
             </div>
           ) : (
@@ -112,21 +115,21 @@ export function PlacesPanel({
                 onClick={() => direct(place)}
                 className="rounded-xl bg-brand-fill p-2 font-semibold text-on-brand-fill"
               >
-                Planen
+                {t('Planen', 'Route')}
               </button>
               <button
                 type="button"
                 onClick={() => select(place, 'origin')}
                 className="rounded-xl bg-slate-800 p-2"
               >
-                Als Start
+                {t('Als Start', 'Set start')}
               </button>
               <button
                 type="button"
                 onClick={() => select(place, 'destination')}
                 className="rounded-xl bg-slate-800 p-2"
               >
-                Als Ziel
+                {t('Als Ziel', 'Set dest.')}
               </button>
             </div>
           ))}
@@ -146,11 +149,11 @@ export function PlacesPanel({
         >
           <ArrowLeft size={18} />
         </button>
-        <h2 className="font-bold">Orte &amp; Favoriten</h2>
+        <h2 className="font-bold">{t('Orte & Favoriten', 'Places & Favorites')}</h2>
         <button
           type="button"
           className="grid size-10 place-items-center rounded-full bg-card"
-          aria-label="Neuer Favorit"
+          aria-label={t('Neuer Favorit', 'New favorite')}
           onClick={() => edit('favorite', null)}
         >
           <Plus size={18} />
@@ -159,16 +162,24 @@ export function PlacesPanel({
       <input
         type="search"
         className="w-full rounded-xl bg-card p-3"
-        aria-label="Gespeicherte Orte durchsuchen"
-        placeholder="Name oder Adresse suchen"
+        aria-label={t('Gespeicherte Orte durchsuchen', 'Search saved places')}
+        placeholder={t('Name oder Adresse suchen', 'Search name or address')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {(!query || 'zuhause'.includes(query.toLowerCase()) || (home && matches(home))) &&
+      {(!query ||
+        'zuhause'.includes(query.toLowerCase()) ||
+        'home'.includes(query.toLowerCase()) ||
+        (home && matches(home))) &&
         row('home', home)}
-      {(!query || 'arbeit'.includes(query.toLowerCase()) || (work && matches(work))) &&
+      {(!query ||
+        'arbeit'.includes(query.toLowerCase()) ||
+        'work'.includes(query.toLowerCase()) ||
+        (work && matches(work))) &&
         row('work', work)}
-      <h3 className="text-sm font-bold">Favoriten ({favs.length})</h3>
+      <h3 className="text-sm font-bold">
+        {t('Favoriten', 'Favorites')} ({favs.length})
+      </h3>
       {favs.map((p) => row('favorite', p))}
       {!favs.length && (
         <button
@@ -176,18 +187,20 @@ export function PlacesPanel({
           onClick={() => edit('favorite', null)}
           className="p-2 text-sm text-emerald-300"
         >
-          Favorit anlegen
+          {t('Favorit anlegen', 'Add favorite')}
         </button>
       )}
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold">Letzte Ziele ({recents.length})</h3>
+        <h3 className="text-sm font-bold">
+          {t('Letzte Ziele', 'Recent destinations')} ({recents.length})
+        </h3>
         {!!recent.length && !query && (
           <button
             type="button"
             className="p-2 text-sm text-rose-300"
             onClick={() => setConfirm('all')}
           >
-            Verlauf leeren
+            {t('Verlauf leeren', 'Clear history')}
           </button>
         )}
       </div>
@@ -201,10 +214,10 @@ export function PlacesPanel({
               setConfirm('');
             }}
           >
-            Alle Ziele entfernen
+            {t('Alle Ziele entfernen', 'Remove all recent')}
           </button>
           <button type="button" className="p-2" onClick={() => setConfirm('')}>
-            Abbrechen
+            {t('Abbrechen', 'Cancel')}
           </button>
         </div>
       )}
@@ -212,8 +225,11 @@ export function PlacesPanel({
       {!recents.length && (
         <p className="text-sm text-slate-400">
           {query
-            ? 'Keine passenden letzten Ziele.'
-            : 'Hier erscheinen deine zuletzt geplanten Ziele.'}
+            ? t('Keine passenden letzten Ziele.', 'No matching recent destinations.')
+            : t(
+                'Hier erscheinen deine zuletzt geplanten Ziele.',
+                'Your recently planned destinations appear here.',
+              )}
         </p>
       )}
     </>

@@ -34,6 +34,7 @@ import type {
 } from '../../shared/types';
 import { buildGoogleMapsUrl } from '../lib/exportRoute';
 import { apiFetch, readJson } from '../lib/apiClient';
+import { useI18n } from '../lib/i18n';
 
 interface LiveDriveOverlayProps {
   plan: RoutePlanResponse;
@@ -75,6 +76,7 @@ export function LiveDriveOverlay({
   model,
   onClose,
 }: LiveDriveOverlayProps) {
+  const { t } = useI18n();
   const {
     gpsPos,
     gpsError,
@@ -275,9 +277,11 @@ export function LiveDriveOverlay({
             <Navigation className="h-4 w-4" />
           </span>
           <div>
-            <div className="text-sm font-extrabold text-white">Live-Fahrtmodus</div>
+            <div className="text-sm font-extrabold text-white">
+              {t('Live-Fahrtmodus', 'Live Drive Mode')}
+            </div>
             <div className="text-[11px] text-slate-400 truncate max-w-[230px]">
-              Ziel: {end.label}
+              {t('Ziel:', 'Dest:')} {end.label}
             </div>
           </div>
         </div>
@@ -290,17 +294,20 @@ export function LiveDriveOverlay({
                 ? 'bg-brand-fill/20 text-brand border border-brand/35'
                 : 'bg-card text-slate-400 border border-white/10'
             }`}
-            title="Automatische Hintergrund-Umplanung bei SoC-Abweichung oder Umweg"
+            title={t(
+              'Automatische Hintergrund-Umplanung bei SoC-Abweichung oder Umweg',
+              'Automatic background replanning on SoC drift or detour',
+            )}
           >
             <Sparkles className="h-3 w-3" />
-            {autoDynamic ? 'Auto' : 'Manuell'}
+            {autoDynamic ? 'Auto' : t('Manuell', 'Manual')}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="flex h-9 items-center gap-1 rounded-full bg-rose-500/15 px-3 text-xs font-bold text-rose-300 hover:bg-rose-500/25 transition cursor-pointer"
           >
-            <X className="h-3.5 w-3.5" /> Beenden
+            <X className="h-3.5 w-3.5" /> {t('Beenden', 'End')}
           </button>
         </div>
       </div>
@@ -324,8 +331,8 @@ export function LiveDriveOverlay({
               )}
               <span>
                 {liveCharging.readyToContinue
-                  ? 'Genug geladen — Weiterfahren!'
-                  : 'Live-Lade-Assistent'}
+                  ? t('Genug geladen — Weiterfahren!', 'Ready to continue!')
+                  : t('Live-Lade-Assistent', 'Live Charging Assistant')}
               </span>
             </div>
             {liveCharging.livePowerKw !== null && (
@@ -345,12 +352,15 @@ export function LiveDriveOverlay({
           </div>
           <div className="flex items-center justify-between text-xs font-bold num">
             <span className="text-white">
-              {liveCharging.currentSocPct}% → Ziel {liveCharging.targetSocPct}%
+              {liveCharging.currentSocPct}% → {t('Ziel', 'Target')} {liveCharging.targetSocPct}%
             </span>
             <span className={liveCharging.readyToContinue ? 'text-emerald-300' : 'text-amber-200'}>
               {liveCharging.readyToContinue
-                ? 'Ziel-SoC erreicht'
-                : `noch ~${liveCharging.estimatedRemainingMin} Min (+${liveCharging.remainingEnergyKwh} kWh)`}
+                ? t('Ziel-SoC erreicht', 'Target SoC reached')
+                : t(
+                    `noch ~${liveCharging.estimatedRemainingMin} Min (+${liveCharging.remainingEnergyKwh} kWh)`,
+                    `~${liveCharging.estimatedRemainingMin} min left (+${liveCharging.remainingEnergyKwh} kWh)`,
+                  )}
             </span>
           </div>
           {liveCharging.slowChargerWarning && (
@@ -415,17 +425,17 @@ export function LiveDriveOverlay({
       <div className="grid grid-cols-3 gap-2 num">
         <div className="rounded-2xl bg-card p-3">
           <div className="flex items-center gap-1 text-[10px] text-slate-400">
-            <LocateFixed className="h-3 w-3 text-brand" /> Reststrecke
+            <LocateFixed className="h-3 w-3 text-brand" /> {t('Reststrecke', 'Remaining')}
           </div>
           <div className="mt-1 text-lg font-extrabold text-white">{remainingKm.toFixed(0)} km</div>
           <div className="text-[10px] text-slate-400">
-            von {plan.summary.totalDistanceKm.toFixed(0)} km
+            {t('von', 'of')} {plan.summary.totalDistanceKm.toFixed(0)} km
           </div>
         </div>
 
         <div className="rounded-2xl bg-card p-3">
           <div className="flex items-center gap-1 text-[10px] text-slate-400">
-            <Gauge className="h-3 w-3 text-sky-400" /> Tempo
+            <Gauge className="h-3 w-3 text-sky-400" /> {t('Tempo', 'Speed')}
           </div>
           <div className="mt-1 text-lg font-extrabold text-white">
             {gpsPos?.speedKmh != null
@@ -435,16 +445,18 @@ export function LiveDriveOverlay({
                 : '—'}
           </div>
           <div className="text-[10px] text-slate-400">
-            {gpsPos ? 'GPS aktiv' : gpsError || 'Suche GPS…'}
+            {gpsPos ? t('GPS aktiv', 'GPS active') : gpsError || t('Suche GPS…', 'Searching GPS…')}
           </div>
           <div className="text-[10px] text-slate-400" title="Fahrtaufzeichnung zum Lernen">
-            Aufzeichnung · {recorder.samples} Punkte, {recorder.readings} Akkuwerte
+            {t('Aufzeichnung', 'Log')} · {recorder.samples} {t('Punkte', 'pts')},{' '}
+            {recorder.readings} {t('Akkuwerte', 'SoC')}
           </div>
         </div>
 
         <div className="rounded-2xl bg-card p-3">
           <div className="flex items-center gap-1 text-[10px] text-slate-400">
-            <BatteryCharging className="h-3 w-3 text-amber-400" /> Ist / Soll
+            <BatteryCharging className="h-3 w-3 text-amber-400" />{' '}
+            {t('Ist / Soll', 'Actual / Plan')}
           </div>
           <div className="mt-1 text-lg font-extrabold text-white">
             {typeof actualSoc === 'number' ? `${actualSoc}%` : '—'}
@@ -462,9 +474,9 @@ export function LiveDriveOverlay({
           >
             {socDelta === null
               ? expected === undefined
-                ? 'Kein Vergleich'
-                : `Soll ${Math.round(expected)}%`
-              : `${socDelta >= 0 ? '+' : ''}${socDelta}% vs. Plan`}
+                ? t('Kein Vergleich', 'No baseline')
+                : `${t('Soll', 'Plan')} ${Math.round(expected)}%`
+              : `${socDelta >= 0 ? '+' : ''}${socDelta}% ${t('vs. Plan', 'vs. plan')}`}
           </div>
         </div>
       </div>
@@ -474,13 +486,13 @@ export function LiveDriveOverlay({
         <div className="flex items-center justify-between rounded-xl bg-field px-3 py-2 text-xs text-slate-300 num">
           <span className="flex items-center gap-1.5">
             <Thermometer className="h-3.5 w-3.5 text-sky-400" />
-            HV-Akkutemperatur (Live)
+            {t('HV-Akkutemperatur (Live)', 'HV battery temperature (live)')}
           </span>
           <span className="font-bold text-white">{reading.batteryTempC} °C</span>
         </div>
       )}
 
-      {/* LFP Winter Battery Preconditioning Reminder */}
+      {/* Battery Preconditioning Reminder */}
       {nextStop &&
         kmToNextStop !== null &&
         kmToNextStop <= 75 &&
@@ -489,40 +501,58 @@ export function LiveDriveOverlay({
           <div className="rounded-2xl border border-orange-500/45 bg-orange-500/12 p-3 space-y-1 text-xs">
             <div className="flex items-center gap-1.5 font-extrabold text-orange-300">
               <Flame className="h-4 w-4 shrink-0" />
-              Jetzt im Fahrzeug Akku-Vorkonditionierung starten!
+              {t(
+                'Jetzt im Fahrzeug Akku-Vorkonditionierung starten!',
+                'Start battery preconditioning in your EV now!',
+              )}
             </div>
             <div className="text-[11px] text-orange-100/90">
-              Noch ca. <strong>{Math.round(kmToNextStop)} km</strong> bis{' '}
-              <strong>{nextStop.station.name}</strong> — dein 50-kWh-LFP-Akku braucht bei Kälte ca.{' '}
-              {nextStop.preconditioningRecommendedMinBefore || 30} Min Vorlauf für volle DC-Power.
+              {t('Noch ca.', 'About')} <strong>{Math.round(kmToNextStop)} km</strong>{' '}
+              {t('bis', 'to')} <strong>{nextStop.station.name}</strong> —{' '}
+              {t(
+                `dein Akku braucht bei Kälte ca. ${nextStop.preconditioningRecommendedMinBefore || 30} Min Vorlauf für volle DC-Power.`,
+                `your battery needs ~${nextStop.preconditioningRecommendedMinBefore || 30} min of preheating in cold weather for full DC speed.`,
+              )}
             </div>
           </div>
         )}
 
       {arrived ? (
         <div role="status" className="rounded-2xl bg-emerald-500/10 p-4 text-sm">
-          <strong>Ziel in der Nähe</strong>
-          <p>Nach dem Parken kannst du die Fahrt mit dem tatsächlichen Akkustand auswerten.</p>
+          <strong>{t('Ziel in der Nähe', 'Approaching destination')}</strong>
+          <p>
+            {t(
+              'Nach dem Parken kannst du die Fahrt mit dem tatsächlichen Akkustand auswerten.',
+              'After parking you can review the trip with your actual arrival SoC.',
+            )}
+          </p>
           <button type="button" className="mt-2 py-2 font-semibold underline" onClick={onClose}>
-            Fahrt beenden und auswerten
+            {t('Fahrt beenden und auswerten', 'End drive & review')}
           </button>
         </div>
       ) : (
         <div className="space-y-2 rounded-2xl bg-card p-3 text-sm">
           {offRoute && (
             <p role="alert" className="text-amber-300">
-              Du bist abseits der geplanten Strecke. Der letzte bestätigte Fortschritt bleibt
-              erhalten.
+              {t(
+                'Du bist abseits der geplanten Strecke. Der letzte bestätigte Fortschritt bleibt erhalten.',
+                'You are off the planned route. Your last confirmed progress is kept.',
+              )}
             </p>
           )}
           {socDelta !== null && socDelta <= -4 && (
             <p role="alert" className="text-amber-300">
-              Akku liegt {Math.abs(socDelta)} Prozentpunkte unter Plan.
+              {t(
+                `Akku liegt ${Math.abs(socDelta)} Prozentpunkte unter Plan.`,
+                `Battery is ${Math.abs(socDelta)} percentage points below plan.`,
+              )}
             </p>
           )}
           {actualSoc === undefined && (
             <label className="flex items-center justify-between gap-2">
-              {liveSocReading ? 'Veralteter Messwert. Akku jetzt (%)' : 'Aktueller Akku (%)'}
+              {liveSocReading
+                ? t('Veralteter Messwert. Akku jetzt (%)', 'Stale reading. Battery now (%)')
+                : t('Aktueller Akku (%)', 'Current battery (%)')}
               <input
                 className="w-20 rounded-lg bg-slate-950 p-2 text-center"
                 inputMode="numeric"
@@ -542,7 +572,11 @@ export function LiveDriveOverlay({
             onClick={() => replan()}
             className="w-full rounded-xl bg-brand-fill p-3 font-bold text-on-brand-fill disabled:opacity-50"
           >
-            {pending ? 'Berechne …' : !gpsPos ? 'Warte auf GPS' : 'Ab hier neu planen'}
+            {pending
+              ? t('Berechne …', 'Calculating…')
+              : !gpsPos
+                ? t('Warte auf GPS', 'Waiting for GPS')
+                : t('Ab hier neu planen', 'Replan from here')}
           </button>
         </div>
       )}
@@ -557,21 +591,23 @@ export function LiveDriveOverlay({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                <Zap className="h-3.5 w-3.5" /> Nächster Ladestopp (in{' '}
+                <Zap className="h-3.5 w-3.5" />{' '}
+                {t('Nächster Ladestopp (in', 'Next charging stop (in')}{' '}
                 {Math.round(kmToNextStop ?? 0)} km)
               </div>
               <div className="mt-0.5 truncate text-sm font-bold text-white">
                 {nextStop.station.name}
               </div>
               <div className="text-xs text-slate-400 num">
-                {nextStop.station.operator} • {nextStop.station.maxPowerKw} kW • Laden{' '}
+                {nextStop.station.operator} • {nextStop.station.maxPowerKw} kW •{' '}
+                {t('Laden', 'Charge')}{' '}
                 {projectedNextStopArrivalSoc !== null &&
                 socDelta !== null &&
                 Math.abs(socDelta) >= 2
                   ? `≈${projectedNextStopArrivalSoc}%`
                   : `${Math.round(nextStop.arrivalSocPct)}%`}{' '}
                 → {Math.round(nextStop.departureSocPct)}% (~{Math.round(nextStop.chargeTimeMin)}{' '}
-                Min)
+                {t('Min', 'min')})
               </div>
             </div>
 
@@ -580,16 +616,16 @@ export function LiveDriveOverlay({
               onClick={checkNextStopAvailability}
               disabled={checkingAvail || !nextStop.station.availabilityId}
               className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-white/8 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/15 disabled:opacity-40 cursor-pointer"
-              title="Live-Belegung jetzt aktualisieren"
+              title={t('Live-Belegung jetzt aktualisieren', 'Refresh live availability now')}
             >
               <RefreshCw className={`h-3 w-3 ${checkingAvail ? 'animate-spin' : ''}`} />
-              Belegung
+              {t('Belegung', 'Status')}
             </button>
           </div>
 
           {availabilityError && (
             <p role="status" className="text-sm text-amber-200">
-              Belegung derzeit unbekannt.
+              {t('Belegung derzeit unbekannt.', 'Availability currently unknown.')}
             </p>
           )}
           {currentAvail && currentAvail.total > 0 && (
@@ -600,11 +636,16 @@ export function LiveDriveOverlay({
             >
               <span>
                 {nextStopFull
-                  ? '⚠️ Alle Säulen aktuell belegt!'
-                  : `✓ ${currentAvail.available} von ${currentAvail.total} CCS-Plätzen frei`}
+                  ? t('⚠️ Alle Säulen aktuell belegt!', '⚠️ All stalls currently occupied!')
+                  : t(
+                      `✓ ${currentAvail.available} von ${currentAvail.total} CCS-Plätzen frei`,
+                      `✓ ${currentAvail.available} of ${currentAvail.total} CCS stalls free`,
+                    )}
               </span>
               {currentAvail.occupied > 0 && (
-                <span className="text-[10px] opacity-80">{currentAvail.occupied} belegt</span>
+                <span className="text-[10px] opacity-80">
+                  {currentAvail.occupied} {t('belegt', 'busy')}
+                </span>
               )}
             </div>
           )}
@@ -612,7 +653,7 @@ export function LiveDriveOverlay({
           {nextStopFull && nextStop.alternatives.length > 0 && (
             <div className="space-y-1.5">
               <div className="text-[11px] font-semibold text-rose-200">
-                Schnelle Ausweich-Stationen:
+                {t('Schnelle Ausweich-Stationen:', 'Quick backup stations:')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {nextStop.alternatives.slice(0, 2).map((alt) => (
@@ -623,7 +664,7 @@ export function LiveDriveOverlay({
                     onClick={() => replan([nextStop.station.id, alt.id])}
                     className="rounded-xl bg-inverse px-3 py-1.5 text-xs font-bold text-on-inverse hover:bg-inverse-hover cursor-pointer"
                   >
-                    Wechseln → {alt.operator} ({alt.maxPowerKw} kW)
+                    {t('Wechseln', 'Switch')} → {alt.operator} ({alt.maxPowerKw} kW)
                   </button>
                 ))}
               </div>
@@ -632,8 +673,10 @@ export function LiveDriveOverlay({
         </div>
       ) : (
         <div className="rounded-2xl bg-card p-3.5 text-xs text-slate-300">
-          {socDelta !== null && Math.abs(socDelta) >= 2 ? 'Prognose' : 'Geplanter Akkustand'} bei{' '}
-          <strong>{end.label}</strong> ·{' '}
+          {socDelta !== null && Math.abs(socDelta) >= 2
+            ? t('Prognose', 'Projected SoC')
+            : t('Geplanter Akkustand', 'Planned arrival SoC')}{' '}
+          {t('bei', 'at')} <strong>{end.label}</strong> ·{' '}
           <strong
             className={
               projectedDestArrivalSoc < tripOptions.minDestinationSocPct
@@ -654,7 +697,9 @@ export function LiveDriveOverlay({
           className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-card text-xs font-semibold text-slate-200 hover:bg-card-hover transition cursor-pointer"
         >
           <Radio className="h-3.5 w-3.5 text-brand" />
-          {connected ? 'Live-SoC aktualisieren' : 'Live-SoC einrichten'}
+          {connected
+            ? t('Live-SoC aktualisieren', 'Refresh Live SoC')
+            : t('Live-SoC einrichten', 'Set up Live SoC')}
         </button>
         {visits.length <= 9 && gpsPos && (
           <a

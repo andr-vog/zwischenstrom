@@ -4,6 +4,7 @@ import type { PlaceSuggestion } from '../../shared/types';
 
 import type { SelectedPlace, LocalPlaceOption } from '../lib/places';
 import { apiFetch, readJson } from '../lib/apiClient';
+import { getLanguage, useI18n } from '../lib/i18n';
 export type { SelectedPlace, LocalPlaceOption } from '../lib/places';
 interface PlaceInputProps {
   placeholder: string;
@@ -28,6 +29,7 @@ export function PlaceInput({
   localPlaces = [],
   autoFocus = false,
 }: PlaceInputProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState(value?.label ?? '');
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -107,7 +109,13 @@ export function PlaceInput({
       } catch (e) {
         if (!controller.signal.aborted) {
           setSuggestions([]);
-          setSearchError(e instanceof Error ? e.message : 'Ortssuche nicht verfügbar.');
+          setSearchError(
+            e instanceof Error
+              ? e.message
+              : getLanguage() === 'en'
+                ? 'Search unavailable.'
+                : 'Ortssuche nicht verfügbar.',
+          );
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -199,9 +207,10 @@ export function PlaceInput({
       (pos) => {
         setGpsLoading(false);
         skipSearchRef.current = true;
-        setQuery('Mein Standort');
+        const myLoc = t('Mein Standort', 'My location');
+        setQuery(myLoc);
         onChange({
-          label: 'Mein Standort',
+          label: myLoc,
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         });
@@ -268,7 +277,7 @@ export function PlaceInput({
               if (localPlaces.length > 0) setOpen(true);
             }}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition"
-            title="Eingabe leeren"
+            title={t('Eingabe leeren', 'Clear input')}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -279,7 +288,7 @@ export function PlaceInput({
             onClick={handleGps}
             disabled={gpsLoading}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-emerald-400 transition"
-            title="Aktuellen GPS-Standort verwenden"
+            title={t('Aktuellen GPS-Standort verwenden', 'Use current GPS location')}
           >
             {gpsLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -292,7 +301,7 @@ export function PlaceInput({
 
       {searchError && query.trim().length > 0 && !loading && (
         <p role="alert" className="mt-1 px-1 text-[11px] text-red-400">
-          Ortssuche fehlgeschlagen: {searchError}
+          {t('Ortssuche fehlgeschlagen:', 'Search failed:')} {searchError}
         </p>
       )}
 
@@ -300,7 +309,7 @@ export function PlaceInput({
         <ul
           id={listId}
           role="listbox"
-          aria-label="Vorschläge"
+          aria-label={t('Vorschläge', 'Suggestions')}
           onMouseDown={(e) => e.preventDefault()}
           className="absolute z-50 mt-1.5 max-h-72 w-full overflow-y-auto rounded-2xl border border-white/10 bg-field/98 p-1.5 shadow-2xl backdrop-blur-xl"
         >
@@ -310,7 +319,7 @@ export function PlaceInput({
                 role="presentation"
                 className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400"
               >
-                Deine Orte &amp; Favoriten
+                {t('Deine Orte & Favoriten', 'Your places & favorites')}
               </li>
               {matchingLocalPlaces.map((lp, i) => (
                 <li
@@ -348,12 +357,12 @@ export function PlaceInput({
                       <span className="truncate text-sm font-semibold text-white">{lp.label}</span>
                       <span className="shrink-0 rounded-full bg-white/8 px-1.5 py-0.5 text-[9px] font-semibold text-slate-300">
                         {lp.kind === 'home'
-                          ? 'Zuhause'
+                          ? t('Zuhause', 'Home')
                           : lp.kind === 'work'
-                            ? 'Arbeit'
+                            ? t('Arbeit', 'Work')
                             : lp.kind === 'favorite'
-                              ? 'Favorit'
-                              : 'Zuletzt'}
+                              ? t('Favorit', 'Favorite')
+                              : t('Zuletzt', 'Recent')}
                       </span>
                     </div>
                     {lp.address && lp.address !== lp.label && (
@@ -372,7 +381,7 @@ export function PlaceInput({
                   role="presentation"
                   className="mt-1 border-t border-white/8 px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400"
                 >
-                  Adresssuche
+                  {t('Adresssuche', 'Address search')}
                 </li>
               )}
               {suggestions.map((s, j) => {

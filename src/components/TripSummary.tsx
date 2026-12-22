@@ -233,28 +233,40 @@ export function TripSummary({
       <div className="rounded-2xl border border-slate-700/70 bg-slate-900/90 p-4 space-y-3 shadow-lg">
         {outdated ? (
           <p role="status" className="text-sm text-amber-200">
-            Bisheriger Plan • noch nicht aktualisiert
+            {t('Bisheriger Plan • noch nicht aktualisiert', 'Previous plan • not yet updated')}
           </p>
         ) : (
           status !== 'ready' && (
             <div role="alert" className={status === 'reserve' ? 'text-amber-200' : 'text-rose-200'}>
               <h2 className="font-bold text-lg">
                 {missingChargers
-                  ? 'Ladestopp erforderlich'
+                  ? t('Ladestopp erforderlich', 'Charging stop required')
                   : status === 'reserve'
-                    ? 'Reserve unterschritten'
+                    ? t('Reserve unterschritten', 'Below reserve target')
                     : status === 'unreachable'
-                      ? 'Ziel nicht erreichbar'
-                      : 'Route unvollständig'}
+                      ? t('Ziel nicht erreichbar', 'Destination unreachable')
+                      : t('Route unvollständig', 'Route incomplete')}
               </h2>
               <p className="text-sm">
                 {missingChargers
-                  ? 'Die Reichweite reicht nicht bis zum Ziel. Für diese Strecke liegen keine passenden Ladestationen vor.'
+                  ? t(
+                      'Die Reichweite reicht nicht bis zum Ziel. Für diese Strecke liegen keine passenden Ladestationen vor.',
+                      'Range is not sufficient to reach the destination. No matching chargers were found along this route.',
+                    )
                   : status === 'unreachable'
-                    ? 'Der Akku reicht für mindestens eine Etappe nicht aus. Prüfe Startladung, Tempo oder Ladefilter.'
+                    ? t(
+                        'Der Akku reicht für mindestens eine Etappe nicht aus. Prüfe Startladung, Tempo oder Ladefilter.',
+                        'Battery is not sufficient for at least one leg. Check start SoC, speed, or charger filters.',
+                      )
                     : status === 'reserve'
-                      ? 'Der berechnete Ladestand fällt unter deine Vorgabe.'
-                      : 'Strecke, Zufahrt oder ein festgelegter Ladestopp konnte nicht bestätigt werden.'}
+                      ? t(
+                          'Der berechnete Ladestand fällt unter deine Vorgabe.',
+                          'Projected arrival SoC falls below your configured minimum.',
+                        )
+                      : t(
+                          'Strecke, Zufahrt oder ein festgelegter Ladestopp konnte nicht bestätigt werden.',
+                          'Route, approach, or a pinned charging stop could not be confirmed.',
+                        )}
               </p>
               {missingChargers && (
                 <button
@@ -262,7 +274,7 @@ export function TripSummary({
                   className="mt-3 min-h-11 w-full rounded-xl bg-brand-fill px-3 py-2 font-bold text-on-brand-fill"
                   onClick={onRetry}
                 >
-                  Ladestationen erneut suchen
+                  {t('Ladestationen erneut suchen', 'Search chargers again')}
                 </button>
               )}
             </div>
@@ -654,10 +666,12 @@ export function TripSummary({
             if (idx < 0)
               return (
                 <div key={'via-' + i} className="space-y-2">
-                  <div className="text-xs text-slate-400">↓ {Math.round(legKm)} km fahren</div>
+                  <div className="text-xs text-slate-400">
+                    ↓ {Math.round(legKm)} km {t('fahren', 'drive')}
+                  </div>
                   <div className="rounded-xl border border-violet-400/30 bg-violet-400/10 px-3 py-2 text-sm">
                     <div className="text-xs text-violet-200">
-                      Zwischenziel · km {Math.round(km)}
+                      {t('Zwischenziel', 'Waypoint')} · km {Math.round(km)}
                     </div>
                     <strong>{place.label}</strong>
                   </div>
@@ -671,18 +685,18 @@ export function TripSummary({
             const am = stop.nearbyAmenities;
             const amenityPills = am
               ? [
-                  am.restroom ? '🚻 WC' : null,
-                  am.restaurant ? '🍽️ Essen' : null,
-                  am.fastFood && !am.restaurant ? '🍔 Imbiss' : null,
-                  am.cafe ? '☕ Kaffee' : null,
-                  am.supermarket ? '🛒 Markt' : null,
-                  am.shelter ? '⛱️ Dach' : null,
+                  am.restroom ? t('🚻 WC', '🚻 Restroom') : null,
+                  am.restaurant ? t('🍽️ Essen', '🍽️ Food') : null,
+                  am.fastFood && !am.restaurant ? t('🍔 Imbiss', '🍔 Fast food') : null,
+                  am.cafe ? t('☕ Kaffee', '☕ Coffee') : null,
+                  am.supermarket ? t('🛒 Markt', '🛒 Market') : null,
+                  am.shelter ? t('⛱️ Dach', '⛱️ Canopy') : null,
                 ].filter((x): x is string => Boolean(x))
               : [];
             return (
               <div key={i} className="space-y-2">
                 <div className="pl-1 text-[11px] font-medium text-slate-400 num">
-                  ↓ {legKm.toFixed(0)} km fahren
+                  ↓ {legKm.toFixed(0)} km {t('fahren', 'drive')}
                 </div>
 
                 <div className="relative rounded-2xl border border-amber-500/25 bg-slate-900/95 p-3.5 space-y-2.5 shadow">
@@ -706,12 +720,12 @@ export function TripSummary({
                         )}
                         {stop.isMealBreakStop && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                            <Utensils className="h-2.5 w-2.5" /> Pause
+                            <Utensils className="h-2.5 w-2.5" /> {t('Pause', 'Break')}
                           </span>
                         )}
                         {stNote?.rating === 'favorite' && (
                           <span className="rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                            ★ Favorit
+                            ★ {t('Favorit', 'Favorite')}
                           </span>
                         )}
                       </div>
@@ -731,14 +745,17 @@ export function TripSummary({
                               : 'bg-rose-500/15 text-rose-300 border border-rose-500/35'
                           }`}
                         >
-                          {avail.available}/{avail.total} frei
+                          {avail.available}/{avail.total} {t('frei', 'free')}
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={() => onExcludeCharger(stop.station.id)}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 text-slate-400 hover:border-rose-500/50 hover:text-rose-300 transition cursor-pointer"
-                        title="Diesen Lader ausschließen & neu planen"
+                        title={t(
+                          'Diesen Lader ausschließen & neu planen',
+                          'Exclude this charger & replan',
+                        )}
                       >
                         <Ban className="h-3.5 w-3.5" />
                       </button>
@@ -810,7 +827,7 @@ export function TripSummary({
                     <div className="flex flex-wrap items-center gap-1.5">
                       {stop.bestCardQuote && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 font-semibold text-emerald-200">
-                          Beste Karte: {stop.bestCardQuote.cardName} (
+                          {t('Beste Karte:', 'Best card:')} {stop.bestCardQuote.cardName} (
                           {stop.bestCardQuote.billingLabel})
                         </span>
                       )}
@@ -857,7 +874,8 @@ export function TripSummary({
 
                   <details>
                     <summary className="cursor-pointer py-2 text-sm text-slate-200">
-                      Notizen &amp; alternative Lader ({stop.alternatives.length})
+                      {t('Notizen & alternative Lader', 'Notes & backup chargers')} (
+                      {stop.alternatives.length})
                     </summary>
                     {/* Personal Station Note / Favorite / Permanent Blacklist */}
                     {onSaveStationNote && (
@@ -921,7 +939,9 @@ export function TripSummary({
                               }`}
                             >
                               <ThumbsUp className="h-3 w-3" />
-                              {stNote?.rating === 'favorite' ? 'Lieblingslader' : 'Merken'}
+                              {stNote?.rating === 'favorite'
+                                ? t('Lieblingslader', 'Favorite')
+                                : t('Merken', 'Save')}
                             </button>
                             <button
                               type="button"
@@ -932,7 +952,7 @@ export function TripSummary({
                               className="inline-flex items-center gap-1 rounded-lg bg-slate-800/70 px-2 py-1 text-slate-300 hover:text-white transition cursor-pointer"
                             >
                               <MessageSquare className="h-3 w-3" />
-                              {stNote?.note ? 'Notiz ändern' : 'Notiz'}
+                              {stNote?.note ? t('Notiz ändern', 'Edit note') : t('Notiz', 'Note')}
                             </button>
                             <button
                               type="button"
@@ -942,7 +962,9 @@ export function TripSummary({
                                     stationId: stop.station.id,
                                     name: stop.station.name,
                                     rating: 'avoid',
-                                    note: stNote?.note || 'Dauerhaft gemieden',
+                                    note:
+                                      stNote?.note ||
+                                      t('Dauerhaft gemieden', 'Permanently avoided'),
                                     updatedAt: new Date().toISOString(),
                                   },
                                   stop.station.id,
@@ -950,9 +972,12 @@ export function TripSummary({
                                 onExcludeCharger(stop.station.id);
                               }}
                               className="inline-flex items-center gap-1 rounded-lg bg-slate-800/70 px-2 py-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300 transition cursor-pointer"
-                              title="Dauerhaft auf deine Blacklist setzen (über alle Geräte synchronisiert)"
+                              title={t(
+                                'Dauerhaft auf deine Blacklist setzen (über alle Geräte synchronisiert)',
+                                'Permanently blacklist this charger (synced across devices)',
+                              )}
                             >
-                              <Ban className="h-3 w-3" /> Nie wieder
+                              <Ban className="h-3 w-3" /> {t('Nie wieder', 'Never again')}
                             </button>
                           </div>
                         )}
@@ -963,7 +988,7 @@ export function TripSummary({
                     {stop.alternatives.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span className="flex items-center gap-1 text-slate-400">
-                          <RefreshCw className="h-3 w-3" /> Tauschen:
+                          <RefreshCw className="h-3 w-3" /> {t('Tauschen:', 'Swap:')}
                         </span>
                         {stop.alternatives.slice(0, 3).map((alt) => (
                           <button
@@ -985,7 +1010,7 @@ export function TripSummary({
 
           {/* Final Leg & Destination Node */}
           <div className="pl-1 text-[11px] font-medium text-slate-400 num">
-            ↓ {finalLegKm.toFixed(0)} km fahren
+            ↓ {finalLegKm.toFixed(0)} km {t('fahren', 'drive')}
           </div>
           <div className="relative rounded-xl border border-slate-800/90 bg-slate-900/70 px-3.5 py-2.5 space-y-2.5">
             <span className="absolute -left-5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-sky-400 text-[10px] font-black text-slate-950">
@@ -995,11 +1020,12 @@ export function TripSummary({
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold text-white">
                   {plan.roundTrip
-                    ? `${plan.origin.label} (über ${plan.destination.label})`
+                    ? `${plan.origin.label} (${t('über', 'via')} ${plan.destination.label})`
                     : plan.destination.label}
                 </div>
                 <div className="text-[11px] text-slate-400 num">
-                  Gesamt {summary.totalEnergyConsumedKwh.toFixed(1)} kWh verbraucht
+                  {t('Gesamt', 'Total')} {summary.totalEnergyConsumedKwh.toFixed(1)} kWh{' '}
+                  {t('verbraucht', 'used')}
                 </div>
               </div>
               <span
@@ -1025,8 +1051,14 @@ export function TripSummary({
               )}
               <span>
                 {destChargers !== null
-                  ? `Lader am Ziel ausblenden (${destChargers.length})`
-                  : 'Lader am Ziel suchen (AC & DC im 1,5-km-Radius)'}
+                  ? t(
+                      `Lader am Ziel ausblenden (${destChargers.length})`,
+                      `Hide destination chargers (${destChargers.length})`,
+                    )
+                  : t(
+                      'Lader am Ziel suchen (AC & DC im 1,5-km-Radius)',
+                      'Find chargers at destination (AC & DC within 1.5 km)',
+                    )}
               </span>
             </button>
 
@@ -1039,8 +1071,10 @@ export function TripSummary({
               <div className="space-y-1.5 pt-1">
                 {destChargers.length === 0 ? (
                   <div className="text-[11px] text-slate-400 text-center py-1">
-                    Keine öffentlichen Lader im 1,5-km-Radius gefunden — plane ggf. 40 % Ziel-SoC
-                    ein!
+                    {t(
+                      'Keine öffentlichen Lader im 1,5-km-Radius gefunden — plane ggf. 40 % Ziel-SoC ein!',
+                      'No public chargers found within 1.5 km — consider setting a higher destination SoC.',
+                    )}
                   </div>
                 ) : (
                   destChargers.slice(0, 6).map((ch) => (
@@ -1240,20 +1274,20 @@ export function TripSummary({
               Routing: {plan.routingProvider === 'tomtom' ? 'TomTom Live-Traffic' : 'OSRM'}
             </span>
             <span className="rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 text-slate-300">
-              Lader:{' '}
+              {t('Lader:', 'Chargers:')}{' '}
               {plan.chargerProvider === 'mixed'
-                ? 'Mehrere Quellen'
+                ? t('Mehrere Quellen', 'Multiple sources')
                 : plan.chargerProvider === 'tomtom'
-                  ? 'TomTom Live-Belegung'
+                  ? t('TomTom Live-Belegung', 'TomTom live status')
                   : plan.chargerProvider === 'none'
-                    ? 'Keine Daten'
+                    ? t('Keine Daten', 'No data')
                     : plan.chargerProvider === 'ocm'
                       ? 'Open Charge Map'
                       : 'OpenStreetMap'}
             </span>
             {plan.reroutedThroughChargers && (
               <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-300">
-                Re-Routing inkl. Lader aktiv
+                {t('Re-Routing inkl. Lader aktiv', 'Charger-aware routing active')}
               </span>
             )}
           </div>

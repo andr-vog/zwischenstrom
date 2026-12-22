@@ -168,3 +168,161 @@ export async function geocodePlaces(
     return [];
   }
 }
+
+export interface ReverseGeocodeResult {
+  label: string;
+  address?: string;
+  lat: number;
+  lng: number;
+  source: 'tomtom' | 'photon' | 'nominatim' | 'coords';
+}
+
+async function reverseTomTom(
+  lat: number,
+  lng: number,
+  apiKey: string,
+): Promise<ReverseGeocodeResult | null> {
+  const params = new URLSearchParams({
+    key: apiKey,
+    language: 'de-AT',
+    returnSpeedLimit: 'false',
+  });
+  const url = `https://api.tomtom.com/search/2/reverseGeocode/${lat.toFixed(6)},${lng.toFixed(6)}.json?${params.toString()}`;
+  const res = await fetchWithTimeout(url);
+  if (!res.ok) throw new Error(`TomTom Reverse HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    addresses?: Array<{
+      address?: {
+        freeformAddress?: string;
+        streetNameAndNumber?: string;
+        streetName?: string;
+        municipality?: string;
+        municipalitySubdivision?: string;
+        countryCode?: string;
+      };
+    }>;
+  };
+  const addr = data.addresses?.[0]?.address;
+  if (!addr) return null;
+  const primary =
+    addr.streetNameAndNumber ||
+    addr.streetName ||
+    addr.municipalitySubdivision ||
+    addr.municipality;
+  const label =
+    primary && addr.municipality && primary !== addr.municipality
+      ? `${primary}, ${addr.municipality}`
+      : addr.freeformAddress || primary || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  return {
+    label,
+    address: addr.freeformAddress || label,
+    lat,
+    lng,
+    source: 'tomtom',
+  };
+}
+
+async function reversePhoton(lat: number, lng: number): Promise<ReverseGeocodeResult | null> {
+  const url = `https://photon.komoot.io/reverse?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
+  const res = await fetchWithTimeout(url, {
+    headers: { 'User-Agent': 'OrtingaDrive/1.0' },
+  });
+  if (!res.ok) throw new Error(`Photon Reverse HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    features?: Array<{
+      properties?: {
+        name?: string;
+        street?: string;
+        housenumber?: string;
+        city?: string;
+        town?: string;
+        village?: string;
+        state?: string;
+        country?: string;
+      };
+    }>;
+  };
+  const p = data.features?.[0]?.properties;
+  if (!p) return null;
+  const streetPart = [p.street, p.housenumber].filter(Boolean).join(' ');
+  const place = p.city || p.town || p.village || p.state;
+  const primary = p.name || streetPart || place;
+  if (!primary) return null;
+  const label = place && primary !== place ? `${primary}, ${place}` : primary;
+  const address = [primary, place, p.country]
+    .filter((v, i, a) => v && a.indexOf(v) === i)
+    .join(', ');
+  return { label, address, lat, lng, source: 'photon' };
+}
+
+async function reverseNominatim(lat: number, lng: number): Promise<ReverseGeocodeResult | null> {
+  const params = new URLSearchParams({
+    lat: lat.toFixed(6),
+    lon: lng.toFixed(6),
+    format: 'jsonv2',
+    zoom: '16',
+    'accept-language': 'de',
+  });
+  const url = `https://nominatim.openstreetmap.org/reverse?${params.toString()}`;
+  const res = await fetchWithTimeout(url, {
+    headers: { 'User-Agent': 'OrtingaDrive/1.0 (open-source-ev-planner)' },
+  });
+  if (!res.ok) throw new Error(`Nominatim Reverse HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    name?: string;
+    display_name?: string;
+    address?: {
+      road?: string;
+      house_number?: string;
+      city?: string;
+      town?: string;
+      village?: string;
+      municipality?: string;
+    };
+  };
+  const a = data.address;
+  const streetPart = [a?.road, a?.house_number].filter(Boolean).join(' ');
+  const city = a?.city || a?.town || a?.village || a?.municipality;
+  const primary = data.name || streetPart || city || data.display_name?.split(',')[0]?.trim();
+  if (!primary) return null;
+  const label = city && primary !== city ? `${primary}, ${city}` : primary;
+  return {
+    label,
+    address: data.display_name || label,
+    lat,
+    lng,
+    source: 'nominatim',
+  };
+}
+
+export async function reverseGeocode(
+  lat: number,
+  lng: number,
+  tomtomApiKey?: string,
+): Promise<ReverseGeocodeResult> {
+  if (tomtomApiKey) {
+    try {
+      const hit = await reverseTomTom(lat, lng, tomtomApiKey);
+      if (hit) return hit;
+    } catch {
+      // Fall through to Photon
+    }
+  }
+
+  try {
+    const hit = await reversePhoton(lat, lng);
+    if (hit) return hit;
+  } catch {
+    // Fall through to Nominatim
+  }
+
+  try {
+    const hit = await reverseNominatim(lat, lng);
+    if (hit) return hit;
+  } catch {
+    // Fall through to coordinate string
+  }
+
+  const coords = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  return { label: coords, address: coords, lat, lng, source: 'coords' };
+}

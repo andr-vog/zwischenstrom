@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { fetchTomTomAvailability, findNearbyDestinationChargers } from '../services/chargers.js';
 import { enrichChargersWithEControl, testEControlKey } from '../services/econtrol.js';
-import { geocodePlaces } from '../services/geocoding.js';
+import { geocodePlaces, reverseGeocode } from '../services/geocoding.js';
 import type { AppEnv } from '../environment.js';
 import { providerFetch } from '../lib/http.js';
 export function registerStations(app: Hono, getEnv: () => AppEnv) {
@@ -60,6 +60,25 @@ export function registerStations(app: Hono, getEnv: () => AppEnv) {
     const tomtomKey = clientKey || getEnv().TOMTOM_API_KEY || undefined;
     const results = await geocodePlaces(q, tomtomKey);
     return c.json({ results });
+  });
+
+  app.get('/api/reverse-geocode', async (c) => {
+    const lat = Number(c.req.query('lat'));
+    const lng = Number(c.req.query('lng'));
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return c.json({ ok: false, error: 'Gültige Koordinaten erforderlich.' }, 400);
+    }
+    const clientKey = c.req.header('x-tomtom-key') || undefined;
+    const tomtomKey = clientKey || getEnv().TOMTOM_API_KEY || undefined;
+    const place = await reverseGeocode(lat, lng, tomtomKey);
+    return c.json({ ok: true, place });
   });
 
   app.post('/api/test-tomtom', async (c) => {

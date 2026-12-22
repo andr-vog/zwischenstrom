@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import {
   assessTrip,
   BAND_LABELS,
@@ -21,24 +22,30 @@ const factor = (n: number) => '×' + n.toLocaleString('de-AT', { minimumFraction
 
 /** What the app has learned from recorded drives, or how much is still missing. */
 export function LearnedModel({ fit }: { fit: SegmentFit }) {
+  const { t } = useI18n();
   if (fit.factors) {
     return (
       <div className="rounded-xl bg-slate-800 p-3 text-xs text-slate-300">
-        <strong className="block text-sm text-white">Gelerntes Verbrauchsmodell</strong>
-        Luftwiderstand {factor(fit.factors.aero)} · Rollwiderstand {factor(fit.factors.rolling)} ·
-        Heizung/Klima {factor(fit.factors.hvac)}
+        <strong className="block text-sm text-white">
+          {t('Gelerntes Verbrauchsmodell', 'Learned consumption model')}
+        </strong>
+        {t('Luftwiderstand', 'Aero')} {factor(fit.factors.aero)} · {t('Rollwiderstand', 'Rolling')}{' '}
+        {factor(fit.factors.rolling)} · {t('Heizung/Klima', 'HVAC')} {factor(fit.factors.hvac)}
         <span className="block">
-          Aus {fit.segments} Abschnitten, {Math.round(fit.km)} km, {fit.trips} Fahrten. Fehler pro
-          Abschnitt {decimal(fit.errorBeforePct)} % → {decimal(fit.errorAfterPct)} %. Ersetzt die
-          Prozent-Korrektur.
+          {t(
+            `Aus ${fit.segments} Abschnitten, ${Math.round(fit.km)} km, ${fit.trips} Fahrten. Fehler pro Abschnitt ${decimal(fit.errorBeforePct)} % → ${decimal(fit.errorAfterPct)} %. Ersetzt die Prozent-Korrektur.`,
+            `From ${fit.segments} segments, ${Math.round(fit.km)} km, ${fit.trips} trips. Error per segment ${decimal(fit.errorBeforePct)}% → ${decimal(fit.errorAfterPct)}%. Replaces flat % correction.`,
+          )}
         </span>
       </div>
     );
   }
   return (
     <p className="text-xs text-slate-400">
-      Lernt aus aufgezeichneten Fahrten mit Akkuwerten: {fit.segments}/{MIN_FIT_SEGMENTS}{' '}
-      Abschnitte, {Math.round(fit.km)}/{MIN_FIT_KM} km, {fit.trips}/{MIN_FIT_TRIPS} Fahrten.
+      {t(
+        `Lernt aus aufgezeichneten Fahrten mit Akkuwerten: ${fit.segments}/${MIN_FIT_SEGMENTS} Abschnitte, ${Math.round(fit.km)}/${MIN_FIT_KM} km, ${fit.trips}/${MIN_FIT_TRIPS} Fahrten.`,
+        `Learning from recorded trips with SoC readings: ${fit.segments}/${MIN_FIT_SEGMENTS} segments, ${Math.round(fit.km)}/${MIN_FIT_KM} km, ${fit.trips}/${MIN_FIT_TRIPS} trips.`,
+      )}
     </p>
   );
 }
@@ -68,6 +75,7 @@ export function TripReview({
   calibration,
   save,
 }: Props) {
+  const { t } = useI18n();
   // Battery levels recorded during the drive (live readings or typed in on the way).
   const [recorded] = useState(() => {
     const log = loadTripLog();
@@ -133,40 +141,53 @@ export function TripReview({
   return (
     <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-900 p-4 text-sm">
       <p className="text-slate-300">
-        {rack ? 'Mit Fahrradträger' : 'Ohne Fahrradträger'} · Korrektur{bandLabel}{' '}
-        {decimal(adjustment)} %
+        {rack ? t('Mit Fahrradträger', 'With bike rack') : t('Ohne Fahrradträger', 'No bike rack')}{' '}
+        · {t('Korrektur', 'Correction')}
+        {bandLabel} {decimal(adjustment)} %
       </p>
       {calibration?.learned && <LearnedModel fit={calibration.learned} />}
       {entries.length > 0 && (
         <p className="text-xs text-slate-300">
-          Mittlerer absoluter Verbrauchsfehler aus {entries.length}{' '}
-          {entries.length === 1 ? 'Fahrt' : 'Fahrten'} ·{' '}
-          {decimal(entries.reduce((sum, e) => sum + Math.abs(e.errorPct!), 0) / entries.length)} %
+          {t(
+            `Mittlerer absoluter Verbrauchsfehler aus ${entries.length} ${entries.length === 1 ? 'Fahrt' : 'Fahrten'}`,
+            `Mean absolute error across ${entries.length} ${entries.length === 1 ? 'trip' : 'trips'}`,
+          )}{' '}
+          · {decimal(entries.reduce((sum, e) => sum + Math.abs(e.errorPct!), 0) / entries.length)} %
         </p>
       )}
       {saved ? (
         <p role="status" className="text-emerald-300">
-          Gespeichert. Neue Korrektur{bandLabel} für die nächste Planung mit diesem Fahrzeug und
-          Trägerstatus ·{' '}
-          {decimal(history.find((e) => e.tripId === plan.computedAt)!.appliedAdjustmentPct)} %
+          {t(
+            `Gespeichert. Neue Korrektur${bandLabel} für die nächste Planung mit diesem Fahrzeug und Trägerstatus`,
+            `Saved. New correction${bandLabel} for future trips with this vehicle`,
+          )}{' '}
+          · {decimal(history.find((e) => e.tripId === plan.computedAt)!.appliedAdjustmentPct)} %
         </p>
       ) : (
         <>
           <p className="text-slate-300">
-            Verwende die Akkustände aus dem Auto. Bei Umwegen oder ungeplanten Ladungen diese Fahrt
-            auslassen.
+            {t(
+              'Verwende die Akkustände aus dem Auto. Bei Umwegen oder ungeplanten Ladungen diese Fahrt auslassen.',
+              'Use the battery percentages from your car. Skip this trip if you took major detours or unplanned stops.',
+            )}
           </p>
           {recorded && (
             <p role="status" className="text-xs text-emerald-300">
-              Aus der Aufzeichnung übernommen ({recorded.readings} Akkuwerte)
+              {t(
+                `Aus der Aufzeichnung übernommen (${recorded.readings} Akkuwerte)`,
+                `Pre-filled from drive log (${recorded.readings} SoC readings)`,
+              )}
               {recordedStops
-                ? '. Bitte prüfen.'
-                : `. ${recorded.charges.length} statt ${plan.chargingStops.length} Ladungen erkannt, Ladestopps bitte eintragen.`}
+                ? t('. Bitte prüfen.', '. Please verify.')
+                : t(
+                    `. ${recorded.charges.length} statt ${plan.chargingStops.length} Ladungen erkannt, Ladestopps bitte eintragen.`,
+                    `. Detected ${recorded.charges.length} of ${plan.chargingStops.length} charges — please enter stops.`,
+                  )}
             </p>
           )}
           <div className="flex gap-2">
-            {field('Start (%)', start, setStart)}
-            {field('Ziel (%)', arrival, setArrival)}
+            {field(t('Start (%)', 'Start (%)'), start, setStart)}
+            {field(t('Ziel (%)', 'Arrival (%)'), arrival, setArrival)}
           </div>
           {live && !live.isCharging && (
             <button
@@ -181,7 +202,7 @@ export function TripReview({
                 setNow(Date.now());
               }}
             >
-              Als Zielwert übernehmen · {live.socPct} %
+              {t('Als Zielwert übernehmen', 'Use as arrival SoC')} · {live.socPct} %
             </button>
           )}
           {plan.chargingStops.map((s, i) => (
@@ -190,7 +211,10 @@ export function TripReview({
                 {i + 1}. {s.station.name}
               </legend>
               <div className="flex gap-2">
-                {['Vor Laden (%)', 'Nach Laden (%)'].map((label, j) => (
+                {[
+                  t('Vor Laden (%)', 'Before charge (%)'),
+                  t('Nach Laden (%)', 'After charge (%)'),
+                ].map((label, j) => (
                   <div className="flex-1" key={j}>
                     {field(label, charges[i][j], (val) =>
                       setCharges((prev) =>
@@ -208,17 +232,19 @@ export function TripReview({
             <p className="text-xs text-amber-200">{proposal.error}</p>
           ) : calibration?.learned?.factors ? (
             <div className="rounded-xl bg-slate-800 p-3">
-              Plan {decimal(proposal.planned)} kWh · gemessen ca. {decimal(proposal.measured)} kWh
+              {t('Plan', 'Planned')} {decimal(proposal.planned)} kWh ·{' '}
+              {t('gemessen ca.', 'measured ~')} {decimal(proposal.measured)} kWh
             </div>
           ) : (
             <>
               <div className="rounded-xl bg-slate-800 p-3">
                 <div>
-                  Plan {decimal(proposal.planned)} kWh · gemessen ca. {decimal(proposal.measured)}{' '}
-                  kWh
+                  {t('Plan', 'Planned')} {decimal(proposal.planned)} kWh ·{' '}
+                  {t('gemessen ca.', 'measured ~')} {decimal(proposal.measured)} kWh
                 </div>
                 <strong>
-                  Neue Korrektur{bandLabel} {decimal(proposal.next)} %
+                  {t('Neue Korrektur', 'New correction')}
+                  {bandLabel} {decimal(proposal.next)} %
                 </strong>
               </div>
               <label className="flex items-center gap-3">
@@ -228,7 +254,10 @@ export function TripReview({
                   checked={confirmed}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                Strecke und Ladestopps wie geplant gefahren
+                {t(
+                  'Strecke und Ladestopps wie geplant gefahren',
+                  'Drove route and charging stops as planned',
+                )}
               </label>
               <button
                 type="button"
@@ -236,7 +265,7 @@ export function TripReview({
                 onClick={() => save(measurement)}
                 className="w-full rounded-xl bg-brand-fill p-3 font-bold text-on-brand-fill disabled:opacity-50"
               >
-                Korrektur übernehmen
+                {t('Korrektur übernehmen', 'Save calibration')}
               </button>
             </>
           )}

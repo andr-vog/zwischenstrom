@@ -352,7 +352,7 @@ export function VehicleModal({
               {/* Editable Vehicle Name & Subtitle */}
               <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                 <label className="space-y-1">
-                  <span className="text-slate-400">Fahrzeugname</span>
+                  <span className="text-slate-400">{t('Fahrzeugname', 'Vehicle name')}</span>
                   <input
                     type="text"
                     value={draft.name}
@@ -361,7 +361,7 @@ export function VehicleModal({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-400">Kurzbeschreibung</span>
+                  <span className="text-slate-400">{t('Kurzbeschreibung', 'Subtitle')}</span>
                   <input
                     type="text"
                     value={draft.subtitle}
@@ -374,7 +374,9 @@ export function VehicleModal({
               {/* Core Specs Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <label className="space-y-1">
-                  <span className="text-slate-400">Akku netto (kWh)</span>
+                  <span className="text-slate-400">
+                    {t('Akku netto (kWh)', 'Usable battery (kWh)')}
+                  </span>
                   <input
                     type="number"
                     step="0.5"
@@ -387,7 +389,9 @@ export function VehicleModal({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-slate-400">Max. DC-Ladeleistung (kW)</span>
+                  <span className="text-slate-400">
+                    {t('Max. DC-Ladeleistung (kW)', 'Max DC charge power (kW)')}
+                  </span>
                   <input
                     type="number"
                     step="5"
@@ -400,7 +404,9 @@ export function VehicleModal({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-slate-400">Leergewicht (kg)</span>
+                  <span className="text-slate-400">
+                    {t('Leergewicht (kg)', 'Curb weight (kg)')}
+                  </span>
                   <input
                     type="number"
                     step="10"
@@ -413,7 +419,9 @@ export function VehicleModal({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-slate-400">cw-Wert (Luftwiderstand)</span>
+                  <span className="text-slate-400">
+                    {t('cw-Wert (Luftwiderstand)', 'Drag coefficient (Cd)')}
+                  </span>
                   <input
                     type="number"
                     step="0.005"
@@ -424,7 +432,9 @@ export function VehicleModal({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-slate-400">Fahrradträger-Aufschlag (%)</span>
+                  <span className="text-slate-400">
+                    {t('Fahrradträger-Aufschlag (%)', 'Bike rack drag (%)')}
+                  </span>
                   <input
                     type="number"
                     step="1"
@@ -437,7 +447,7 @@ export function VehicleModal({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-slate-400">Zellchemie</span>
+                  <span className="text-slate-400">{t('Zellchemie', 'Battery chemistry')}</span>
                   <select
                     value={draft.chemistry}
                     onChange={(e) =>
@@ -445,7 +455,9 @@ export function VehicleModal({
                     }
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-slate-100"
                   >
-                    <option value="LFP">LFP (100% alltagstauglich)</option>
+                    <option value="LFP">
+                      {t('LFP (100% alltagstauglich)', 'LFP (100% daily-friendly)')}
+                    </option>
                     <option value="NMC">NMC</option>
                   </select>
                 </label>
@@ -456,7 +468,7 @@ export function VehicleModal({
                 <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2.5 cursor-pointer">
                   <span className="flex items-center gap-2 text-slate-200">
                     <Snowflake className="h-4 w-4 text-sky-400" />
-                    Wärmepumpe verbaut
+                    {t('Wärmepumpe verbaut', 'Heat pump installed')}
                   </span>
                   <input
                     type="checkbox"
@@ -468,7 +480,7 @@ export function VehicleModal({
                 <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2.5 cursor-pointer">
                   <span className="flex items-center gap-2 text-slate-200">
                     <Flame className="h-4 w-4 text-amber-400" />
-                    Akku-Vorkonditionierung
+                    {t('Akku-Vorkonditionierung', 'Battery preconditioning')}
                   </span>
                   <input
                     type="checkbox"
@@ -485,7 +497,7 @@ export function VehicleModal({
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-200">
-                    Persönliche Verbrauchs-Kalibrierung
+                    {t('Persönliche Verbrauchs-Kalibrierung', 'Personal Consumption Calibration')}
                   </span>
                   <span className="font-semibold text-emerald-400">
                     {draft.consumptionAdjustmentPct > 0 ? '+' : ''}
@@ -504,17 +516,21 @@ export function VehicleModal({
                   className="w-full accent-emerald-500"
                 />
                 <p className="text-[11px] text-slate-500">
-                  Falls dein Fahrzeug im Alltag z. B. 4 % sparsamer oder durstiger ist als das
-                  Physikmodell, kannst du hier feinjustieren.
+                  {t(
+                    'Falls dein Fahrzeug im Alltag z. B. 4 % sparsamer oder durstiger ist als das Physikmodell, kannst du hier feinjustieren.',
+                    'Fine-tune if your real-world consumption is e.g. 4% lower or higher than the physics model.',
+                  )}
                 </p>
               </div>
 
               {/* DC Charging Curve Visual + Quick Editor */}
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-200">DC-Ladekurve</span>
+                  <span className="font-semibold text-slate-200">
+                    {t('DC-Ladekurve', 'DC Charging Curve')}
+                  </span>
                   <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                    10 → 80 % in ~{Math.round(sim10to80.chargeTimeMin)} Min (Ø{' '}
+                    10 → 80 % in ~{Math.round(sim10to80.chargeTimeMin)} {t('Min', 'min')} (Ø{' '}
                     {Math.round(sim10to80.avgPowerKw)} kW)
                   </span>
                 </div>
@@ -631,6 +647,7 @@ export function VehicleModal({
 }
 
 function VehiclePhotoSection({ vehicle }: { vehicle: VehicleProfile }) {
+  const { t } = useI18n();
   const photo = useVehiclePhoto(vehicle.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -642,10 +659,15 @@ function VehiclePhotoSection({ vehicle }: { vehicle: VehicleProfile }) {
     try {
       const dataUrl = await prepareVehiclePhoto(file);
       if (!saveVehiclePhoto(vehicle.id, dataUrl)) {
-        setError('Speicher des Browsers ist voll. Bitte ein kleineres Bild wählen.');
+        setError(
+          t(
+            'Speicher des Browsers ist voll. Bitte ein kleineres Bild wählen.',
+            'Browser storage is full. Please choose a smaller image.',
+          ),
+        );
       }
     } catch {
-      setError('Das Bild konnte nicht gelesen werden.');
+      setError(t('Das Bild konnte nicht gelesen werden.', 'Could not read image.'));
     } finally {
       setBusy(false);
     }
@@ -657,7 +679,7 @@ function VehiclePhotoSection({ vehicle }: { vehicle: VehicleProfile }) {
         {photo ? (
           <img
             src={photo}
-            alt={`Foto von ${vehicle.name}`}
+            alt={t(`Foto von ${vehicle.name}`, `Photo of ${vehicle.name}`)}
             className="max-h-20 max-w-40 object-contain"
           />
         ) : (
@@ -666,15 +688,21 @@ function VehiclePhotoSection({ vehicle }: { vehicle: VehicleProfile }) {
       </div>
       <div className="min-w-0 flex-1 space-y-2 text-xs">
         <p className="text-slate-400">
-          Eigenes Foto für die Fahrzeugkarte. Ein heller, einfarbiger Hintergrund wird automatisch
-          entfernt. Bleibt nur auf diesem Gerät.
+          {t(
+            'Eigenes Foto für die Fahrzeugkarte. Ein heller, einfarbiger Hintergrund wird automatisch entfernt. Bleibt nur auf diesem Gerät.',
+            'Custom photo for the vehicle card. Solid light backgrounds are removed automatically. Stored only on this device.',
+          )}
         </p>
         <div className="flex flex-wrap gap-2">
           <label
             className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-slate-800 px-3 font-semibold text-slate-100 hover:bg-slate-700 focus-within:outline focus-within:outline-2 focus-within:outline-sky-500 ${busy ? 'opacity-60' : ''}`}
           >
             <ImagePlus className="h-4 w-4" aria-hidden="true" />
-            {busy ? 'Wird bearbeitet …' : photo ? 'Foto ersetzen' : 'Foto wählen'}
+            {busy
+              ? t('Wird bearbeitet …', 'Processing…')
+              : photo
+                ? t('Foto ersetzen', 'Replace photo')
+                : t('Foto wählen', 'Choose photo')}
             <input
               type="file"
               accept="image/*"

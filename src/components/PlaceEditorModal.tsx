@@ -4,6 +4,7 @@ import type { SavedPlace } from '../../shared/types';
 import { PlaceInput, type SelectedPlace } from './PlaceInput';
 
 import type { PlaceEditorMode } from '../lib/places';
+import { useI18n } from '../lib/i18n';
 import { useDialog } from '../lib/useDialog';
 export type { PlaceEditorMode } from '../lib/places';
 interface PlaceEditorModalProps {
@@ -24,6 +25,7 @@ export function PlaceEditorModal({
   onClose,
 }: PlaceEditorModalProps) {
   const dialogRef = useDialog(onClose);
+  const { t } = useI18n();
   const defaultName =
     mode === 'home' ? 'Zuhause' : mode === 'work' ? 'Arbeit' : (initialPlace?.label ?? '');
 
@@ -42,15 +44,15 @@ export function PlaceEditorModal({
   const title =
     mode === 'home'
       ? isEditing
-        ? 'Zuhause bearbeiten'
-        : 'Zuhause festlegen'
+        ? t('Zuhause bearbeiten', 'Edit Home')
+        : t('Zuhause festlegen', 'Set Home')
       : mode === 'work'
         ? isEditing
-          ? 'Arbeit bearbeiten'
-          : 'Arbeit festlegen'
+          ? t('Arbeit bearbeiten', 'Edit Work')
+          : t('Arbeit festlegen', 'Set Work')
         : isEditing
-          ? 'Favorit bearbeiten'
-          : 'Neuer Favorit';
+          ? t('Favorit bearbeiten', 'Edit Favorite')
+          : t('Neuer Favorit', 'New Favorite');
 
   const canSave = Boolean(selected && (mode !== 'favorite' || name.trim().length > 0));
 
@@ -145,21 +147,31 @@ export function PlaceEditorModal({
             <div className="min-w-0 text-xs text-slate-300 leading-relaxed">
               {mode === 'home' && (
                 <>
-                  <div className="font-bold text-white">Heimatadresse</div>
-                  Wird als Standard-Startort und 1-Klick-Schnellziel auf dem Startbildschirm
-                  genutzt.
+                  <div className="font-bold text-white">{t('Heimatadresse', 'Home address')}</div>
+                  {t(
+                    'Wird als Standard-Startort und 1-Klick-Schnellziel auf dem Startbildschirm genutzt.',
+                    'Used as default origin and 1-tap shortcut on the home screen.',
+                  )}
                 </>
               )}
               {mode === 'work' && (
                 <>
-                  <div className="font-bold text-white">Arbeitsadresse</div>
-                  Direkt auf dem Startbildschirm und bei der Zielauswahl mit einem Tipp erreichbar.
+                  <div className="font-bold text-white">{t('Arbeitsadresse', 'Work address')}</div>
+                  {t(
+                    'Direkt auf dem Startbildschirm und bei der Zielauswahl mit einem Tipp erreichbar.',
+                    'Available with 1 tap on the home screen and destination picker.',
+                  )}
                 </>
               )}
               {mode === 'favorite' && (
                 <>
-                  <div className="font-bold text-white">Persönlicher Favorit</div>
-                  Vergib einen eigenen Kurznamen (z. B. „Eltern“, „Gardasee“, „Wochenendhaus“).
+                  <div className="font-bold text-white">
+                    {t('Persönlicher Favorit', 'Personal favorite')}
+                  </div>
+                  {t(
+                    'Vergib einen eigenen Kurznamen (z. B. „Eltern“, „Gardasee“, „Wochenendhaus“).',
+                    'Give it a short label (e.g. "Parents", "Lake Garda", "Cabin").',
+                  )}
                 </>
               )}
             </div>
@@ -172,14 +184,17 @@ export function PlaceEditorModal({
                 htmlFor="place-editor-name"
                 className="block px-1 text-xs font-semibold text-slate-300"
               >
-                Name
+                {t('Name', 'Name')}
               </label>
               <input
                 id="place-editor-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="z. B. Eltern, Gardasee, Ferienhaus..."
+                placeholder={t(
+                  'z. B. Eltern, Gardasee, Ferienhaus...',
+                  'e.g. Parents, Lake Garda, Cabin...',
+                )}
                 className="h-12 w-full rounded-2xl bg-card px-4 text-sm font-medium text-white placeholder-slate-400 outline-none ring-1 ring-white/5 focus:ring-brand/60 transition"
               />
             </div>
@@ -188,16 +203,16 @@ export function PlaceEditorModal({
           {/* Address Picker */}
           <div className="space-y-1.5">
             <span className="block px-1 text-xs font-semibold text-slate-300">
-              Adresse oder Ort suchen
+              {t('Adresse oder Ort suchen', 'Search address or place')}
             </span>
             <div className="rounded-2xl bg-card p-1.5 ring-1 ring-white/5 focus-within:ring-brand/60 transition">
               <PlaceInput
                 placeholder={
                   mode === 'home'
-                    ? 'Straße, Hausnummer, Ort eingeben...'
+                    ? t('Straße, Hausnummer, Ort eingeben...', 'Enter street, number, city...')
                     : mode === 'work'
-                      ? 'Firmenadresse oder Ort eingeben...'
-                      : 'Adresse, Stadt oder POI suchen...'
+                      ? t('Firmenadresse oder Ort eingeben...', 'Enter work address or city...')
+                      : t('Adresse, Stadt oder POI suchen...', 'Search address, city or POI...')
                 }
                 dotColor={mode === 'home' ? '#6ed684' : mode === 'work' ? '#38bdf8' : '#fbbf24'}
                 value={selected}
@@ -210,13 +225,16 @@ export function PlaceEditorModal({
               <div className="flex items-center gap-1.5 px-1 text-[11px] text-brand num">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
-                  Ausgewählt: {selected.label} ({selected.lat.toFixed(4)}, {selected.lng.toFixed(4)}
-                  )
+                  {t('Ausgewählt:', 'Selected:')} {selected.label} ({selected.lat.toFixed(4)},{' '}
+                  {selected.lng.toFixed(4)})
                 </span>
               </div>
             ) : (
               <p className="px-1 text-[11px] text-slate-400">
-                Wähle einen Treffer aus der Vorschlagsliste oder nutze das GPS-Symbol.
+                {t(
+                  'Wähle einen Treffer aus der Vorschlagsliste oder nutze das GPS-Symbol.',
+                  'Pick a match from the suggestions or tap the GPS icon.',
+                )}
               </p>
             )}
           </div>
@@ -229,7 +247,7 @@ export function PlaceEditorModal({
               onClick={handleSubmit}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-inverse text-sm font-bold text-on-inverse hover:bg-inverse-hover disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
             >
-              Speichern
+              {t('Speichern', 'Save')}
             </button>
 
             {isEditing && onDelete && (
@@ -243,10 +261,10 @@ export function PlaceEditorModal({
               >
                 <Trash2 className="h-4 w-4" />
                 {mode === 'home'
-                  ? 'Heimatadresse entfernen'
+                  ? t('Heimatadresse entfernen', 'Remove home address')
                   : mode === 'work'
-                    ? 'Arbeitsadresse entfernen'
-                    : 'Favorit löschen'}
+                    ? t('Arbeitsadresse entfernen', 'Remove work address')
+                    : t('Favorit löschen', 'Delete favorite')}
               </button>
             )}
           </div>

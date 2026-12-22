@@ -44,30 +44,6 @@ function toDatetimeLocalValue(iso?: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-const STRATEGIES: Array<{ id: ChargeStopStrategy; label: string; hint: string }> = [
-  {
-    id: 'optimal',
-    label: 'Optimal',
-    hint: 'Beste Balance zwischen schnellster Ankunft (10–80 % Ladefenster) und deinen Präferenzen.',
-  },
-  {
-    id: 'fewer',
-    label: 'Weniger',
-    hint: 'Lädt etwas höher (~88 %), um kurze Zwischenstopps einzusparen.',
-  },
-  {
-    id: 'fewest',
-    label: 'Minimal',
-    hint: 'So wenige Ladestopps wie möglich — nutzt deinen LFP-Akku bis ans Ladelimit aus.',
-  },
-];
-
-const WEATHER_MODES: Array<{ id: WeatherMode; label: string }> = [
-  { id: 'realtime', label: 'Echtzeit' },
-  { id: 'seasonal', label: 'Saisonal' },
-  { id: 'manual', label: 'Manuell' },
-];
-
 export function PlanOptionsModal({
   initialSection = 'routing',
   options,
@@ -90,7 +66,38 @@ export function PlanOptionsModal({
     (n) => draft.networkPreferences[n.id] === 'prefer',
   ).length;
   const activeCardsCount = (draft.chargingCards ?? []).filter((c) => c.enabled).length;
-  const activeStrategy = STRATEGIES.find((s) => s.id === draft.chargeStopStrategy) ?? STRATEGIES[0];
+  const strategies: Array<{ id: ChargeStopStrategy; label: string; hint: string }> = [
+    {
+      id: 'optimal',
+      label: 'Optimal',
+      hint: t(
+        'Beste Balance zwischen schnellster Ankunft (10–80 % Ladefenster) und deinen Präferenzen.',
+        'Best balance between fastest arrival (10–80% charging window) and your preferences.',
+      ),
+    },
+    {
+      id: 'fewer',
+      label: t('Weniger', 'Fewer'),
+      hint: t(
+        'Lädt etwas höher (~88 %), um kurze Zwischenstopps einzusparen.',
+        'Charges slightly higher (~88%) to avoid short extra stops.',
+      ),
+    },
+    {
+      id: 'fewest',
+      label: t('Minimal', 'Fewest'),
+      hint: t(
+        'So wenige Ladestopps wie möglich — nutzt den Akku bis ans Ladelimit aus.',
+        'As few charging stops as possible — uses your battery up to the charge limit.',
+      ),
+    },
+  ];
+  const weatherModes: Array<{ id: WeatherMode; label: string }> = [
+    { id: 'realtime', label: t('Echtzeit', 'Real-time') },
+    { id: 'seasonal', label: t('Saisonal', 'Seasonal') },
+    { id: 'manual', label: t('Manuell', 'Manual') },
+  ];
+  const activeStrategy = strategies.find((s) => s.id === draft.chargeStopStrategy) ?? strategies[0];
 
   const handleSave = () => {
     const synced: TripOptions = {
@@ -170,15 +177,20 @@ export function PlanOptionsModal({
         {section === 'routing' && (
           <div className="space-y-6 px-5 pb-6">
             <section className="space-y-2">
-              <h3 className="text-sm font-bold">Fahrprofil übernehmen</h3>
+              <h3 className="text-sm font-bold">
+                {t('Fahrprofil übernehmen', 'Apply driving profile')}
+              </h3>
               <p className="text-xs text-slate-300">
-                Ändert Tempo, Fahrradträger und Zielreserve. Danach einzeln anpassbar.
+                {t(
+                  'Ändert Tempo, Fahrradträger und Zielreserve. Danach einzeln anpassbar.',
+                  'Sets highway speed, bike rack, and arrival reserve. Adjustable individually afterwards.',
+                )}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { label: 'Alltag', speed: 130, rack: false, reserve: 15 },
+                  { label: t('Alltag', 'Daily'), speed: 130, rack: false, reserve: 15 },
                   { label: 'Eco', speed: 110, rack: false, reserve: 15 },
-                  { label: 'Gravelbike', speed: 120, rack: true, reserve: 20 },
+                  { label: t('Gravelbike', 'Bike rack'), speed: 120, rack: true, reserve: 20 },
                   { label: 'Winter', speed: 115, rack: false, reserve: 20 },
                 ].map(({ label, speed, rack, reserve }) => (
                   <button
@@ -201,51 +213,77 @@ export function PlanOptionsModal({
                   >
                     <strong className="text-sm">{label}</strong>
                     <span className="block text-xs text-slate-300">
-                      {speed} km/h · Ziel {reserve} %
+                      {speed} km/h · {t('Ziel', 'Arrival')} {reserve} %
                     </span>
                   </button>
                 ))}
               </div>
             </section>
-            {/* DP Optimization Goal: Fastest vs Cheapest */}
+            {/* Optimization Goal: Fastest vs Cheapest vs Scenic */}
             <div className="space-y-2">
-              <div className="text-sm font-semibold text-white">Optimierungsziel</div>
-              <div className="grid grid-cols-2 rounded-full bg-raised p-1">
+              <div className="text-sm font-semibold text-white">
+                {t('Optimierungsziel', 'Optimization goal')}
+              </div>
+              <div className="grid grid-cols-3 rounded-full bg-raised p-1 gap-0.5">
                 <button
                   type="button"
                   onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'fastest' })}
-                  className={`h-10 rounded-full text-sm font-semibold transition cursor-pointer ${
+                  className={`h-10 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
                     (draft.routeOptimizationGoal ?? 'fastest') === 'fastest'
                       ? 'bg-inverse text-on-inverse shadow'
                       : 'text-slate-200 hover:text-white'
                   }`}
                 >
-                  ⚡ Schnellste Ankunft
+                  ⚡ {t('Schnellste', 'Fastest')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'cheapest' })}
-                  className={`h-10 rounded-full text-sm font-semibold transition cursor-pointer ${
+                  className={`h-10 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
                     draft.routeOptimizationGoal === 'cheapest'
                       ? 'bg-brand-fill text-on-brand-fill shadow'
                       : 'text-slate-200 hover:text-white'
                   }`}
                 >
-                  💶 Günstigste Kosten
+                  💶 {t('Günstigste', 'Cheapest')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'scenic' })}
+                  className={`h-10 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                    draft.routeOptimizationGoal === 'scenic'
+                      ? 'bg-sky-400 text-slate-950 shadow'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  🏔️ {t('Scenic', 'Scenic')}
                 </button>
               </div>
               <p className="text-xs leading-relaxed text-slate-400">
                 {draft.routeOptimizationGoal === 'cheapest'
-                  ? 'Minimiert deine gesamten Ladekosten (€) anhand deiner Ladekarten & E-Control-Live-Preise.'
-                  : 'Minimiert die gesamte Reisezeit (Fahrt + Ladezeit + Umwege) über alle Stopp-Kombinationen.'}
+                  ? t(
+                      'Minimiert deine gesamten Ladekosten (€) anhand deiner Ladekarten & E-Control-Live-Preise.',
+                      'Minimizes total charging cost (€) using your charging cards & live ad-hoc tariffs.',
+                    )
+                  : draft.routeOptimizationGoal === 'scenic'
+                    ? t(
+                        'Panoramaroute abseits der Autobahn: bevorzugt kurvige & hügelige Nebenstraßen (mit TomTom-Key inkl. Thrilling-Routing).',
+                        'Scenic route off the highway: favors winding & hilly secondary roads (uses TomTom Thrilling routing when available).',
+                      )
+                    : t(
+                        'Minimiert die gesamte Reisezeit (Fahrt + Ladezeit + Umwege) über alle Stopp-Kombinationen.',
+                        'Minimizes total trip time (driving + charging + detours) across stop combinations.',
+                      )}
               </p>
             </div>
 
             {/* Charge stops 3-way pill */}
             <div className="space-y-2.5">
-              <div className="text-sm font-semibold text-white">Ladestopps</div>
+              <div className="text-sm font-semibold text-white">
+                {t('Ladestopps', 'Charging stops')}
+              </div>
               <div className="grid grid-cols-3 rounded-full bg-raised p-1">
-                {STRATEGIES.map((s) => (
+                {strategies.map((s) => (
                   <button
                     key={s.id}
                     type="button"
@@ -265,16 +303,26 @@ export function PlanOptionsModal({
 
             {/* Avoid on route — Grouped Card with Toggle Switches */}
             <div className="space-y-2.5">
-              <div className="text-sm font-semibold text-white">Auf Route vermeiden</div>
+              <div className="text-sm font-semibold text-white">
+                {t('Auf Route vermeiden', 'Avoid on route')}
+              </div>
               <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
                 {(
                   [
-                    { key: 'tolls', label: 'Maut vermeiden', icon: CircleDollarSign },
-                    { key: 'borders', label: 'Grenzen vermeiden', icon: Globe },
-                    { key: 'highways', label: 'Autobahnen vermeiden', icon: RouteOff },
+                    {
+                      key: 'tolls',
+                      label: t('Maut vermeiden', 'Avoid tolls'),
+                      icon: CircleDollarSign,
+                    },
+                    { key: 'borders', label: t('Grenzen vermeiden', 'Avoid borders'), icon: Globe },
+                    {
+                      key: 'highways',
+                      label: t('Autobahnen vermeiden', 'Avoid highways'),
+                      icon: RouteOff,
+                    },
                     {
                       key: 'ferriesAndCarTrains',
-                      label: 'Fähren & Autozüge vermeiden',
+                      label: t('Fähren & Autozüge vermeiden', 'Avoid ferries & car trains'),
                       icon: Ship,
                     },
                   ] as const
@@ -304,16 +352,18 @@ export function PlanOptionsModal({
 
             {/* Route optimization — Live traffic & Adjust speed + Bike Rack */}
             <div className="space-y-2.5">
-              <div className="text-sm font-semibold text-white">Routenoptimierung</div>
+              <div className="text-sm font-semibold text-white">
+                {t('Routenoptimierung', 'Route optimization')}
+              </div>
               <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
                 <div className="flex min-h-[54px] items-center justify-between gap-3 py-2">
                   <span className="flex items-center gap-3 text-sm font-medium text-slate-100">
                     <TrafficCone className="h-5 w-5 text-slate-300" />
-                    Live-Verkehr (TomTom)
+                    {t('Live-Verkehr (TomTom)', 'Live traffic (TomTom)')}
                   </span>
                   <Switch
                     checked={draft.useLiveTraffic}
-                    ariaLabel="Live-Verkehr"
+                    ariaLabel={t('Live-Verkehr', 'Live traffic')}
                     onChange={(checked) => setDraft({ ...draft, useLiveTraffic: checked })}
                   />
                 </div>
@@ -323,16 +373,19 @@ export function PlanOptionsModal({
                     <Gauge className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" />
                     <div>
                       <div className="text-sm font-medium text-slate-100">
-                        Geschwindigkeit anpassen
+                        {t('Geschwindigkeit anpassen', 'Allow speed adjustment')}
                       </div>
                       <div className="text-xs text-slate-400">
-                        Erlaubt geringeres Tempo, um das Ziel ohne Zusatzstopp zu erreichen.
+                        {t(
+                          'Erlaubt geringeres Tempo, um das Ziel ohne Zusatzstopp zu erreichen.',
+                          'Allows lower highway speed to reach the destination without an extra stop.',
+                        )}
                       </div>
                     </div>
                   </div>
                   <Switch
                     checked={draft.allowSpeedAdjustment}
-                    ariaLabel="Geschwindigkeit anpassen"
+                    ariaLabel={t('Geschwindigkeit anpassen', 'Allow speed adjustment')}
                     onChange={(checked) => setDraft({ ...draft, allowSpeedAdjustment: checked })}
                   />
                 </div>
@@ -342,16 +395,19 @@ export function PlanOptionsModal({
                     <Bike className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
                     <div>
                       <div className="text-sm font-medium text-slate-100">
-                        Fahrradträger montiert
+                        {t('Fahrradträger montiert', 'Bike rack mounted')}
                       </div>
                       <div className="text-xs text-slate-400">
-                        +18 % Luftwiderstand &amp; +42 kg Heckträger-Gewicht
+                        {t(
+                          '+18 % Luftwiderstand & +42 kg Heckträger-Gewicht',
+                          '+18% aero drag & +42 kg rear rack weight',
+                        )}
                       </div>
                     </div>
                   </div>
                   <Switch
                     checked={draft.bikeRackMounted}
-                    ariaLabel="Fahrradträger montiert"
+                    ariaLabel={t('Fahrradträger montiert', 'Bike rack mounted')}
                     onChange={(checked) => setDraft({ ...draft, bikeRackMounted: checked })}
                   />
                 </div>
@@ -363,16 +419,22 @@ export function PlanOptionsModal({
                       <Utensils className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
                       <div>
                         <div className="text-sm font-medium text-slate-100">
-                          Essens- / Pausen-Stopp einplanen
+                          {t('Essens- / Pausen-Stopp einplanen', 'Plan meal / coffee break')}
                         </div>
                         <div className="text-xs text-slate-400">
-                          Bevorzugt einen entspannten Autohof-/Gastro-Stopp im Pausenfenster.
+                          {t(
+                            'Bevorzugt einen entspannten Autohof-/Gastro-Stopp im Pausenfenster.',
+                            'Prefers a service area with food & restrooms in your break window.',
+                          )}
                         </div>
                       </div>
                     </div>
                     <Switch
                       checked={Boolean(draft.mealBreak?.enabled)}
-                      ariaLabel="Essens- oder Pausen-Stopp einplanen"
+                      ariaLabel={t(
+                        'Essens- oder Pausen-Stopp einplanen',
+                        'Plan meal / coffee break',
+                      )}
                       onChange={(checked) =>
                         setDraft({
                           ...draft,
@@ -388,7 +450,9 @@ export function PlanOptionsModal({
                   {draft.mealBreak?.enabled && (
                     <div className="grid grid-cols-2 gap-2 pt-1 pl-8 text-xs">
                       <label className="space-y-1">
-                        <span className="text-slate-400">Nach ca. (Std.)</span>
+                        <span className="text-slate-400">
+                          {t('Nach ca. (Std.)', 'After approx. (hrs)')}
+                        </span>
                         <select
                           value={draft.mealBreak.afterHours}
                           onChange={(e) =>
@@ -402,14 +466,18 @@ export function PlanOptionsModal({
                           }
                           className="h-9 w-full rounded-xl border border-white/10 bg-field px-2.5 text-slate-100"
                         >
-                          <option value={1.5}>1,5 Std. (~155 km)</option>
-                          <option value={2}>2,0 Std. (~210 km)</option>
-                          <option value={2.5}>2,5 Std. (~260 km)</option>
-                          <option value={3}>3,0 Std. (~315 km)</option>
+                          <option value={1.5}>
+                            {t('1,5 Std. (~155 km)', '1.5 hrs (~155 km)')}
+                          </option>
+                          <option value={2}>{t('2,0 Std. (~210 km)', '2.0 hrs (~210 km)')}</option>
+                          <option value={2.5}>
+                            {t('2,5 Std. (~260 km)', '2.5 hrs (~260 km)')}
+                          </option>
+                          <option value={3}>{t('3,0 Std. (~315 km)', '3.0 hrs (~315 km)')}</option>
                         </select>
                       </label>
                       <label className="space-y-1">
-                        <span className="text-slate-400">Pausendauer</span>
+                        <span className="text-slate-400">{t('Pausendauer', 'Break duration')}</span>
                         <select
                           value={draft.mealBreak.durationMin}
                           onChange={(e) =>
@@ -423,9 +491,9 @@ export function PlanOptionsModal({
                           }
                           className="h-9 w-full rounded-xl border border-white/10 bg-field px-2.5 text-slate-100"
                         >
-                          <option value={25}>25 Min (Kaffee)</option>
-                          <option value={35}>35 Min (Essen)</option>
-                          <option value={45}>45 Min (Entspannt)</option>
+                          <option value={25}>{t('25 Min (Kaffee)', '25 min (Coffee)')}</option>
+                          <option value={35}>{t('35 Min (Essen)', '35 min (Meal)')}</option>
+                          <option value={45}>{t('45 Min (Entspannt)', '45 min (Relaxed)')}</option>
                         </select>
                       </label>
                     </div>
@@ -437,7 +505,7 @@ export function PlanOptionsModal({
             {/* Max Highway Speed + Cargo */}
             <div className="rounded-2xl bg-card p-4 space-y-4">
               <PillSlider
-                label="Max. Autobahntempo"
+                label={t('Max. Autobahntempo', 'Max highway speed')}
                 value={draft.maxHighwaySpeedKmh}
                 min={95}
                 max={150}
@@ -447,7 +515,7 @@ export function PlanOptionsModal({
                 onChange={(val) => setDraft({ ...draft, maxHighwaySpeedKmh: val })}
               />
               <PillSlider
-                label="Zuladung / Gepäck"
+                label={t('Zuladung / Gepäck', 'Extra payload / luggage')}
                 value={draft.extraWeightKg}
                 min={0}
                 max={450}
@@ -461,9 +529,9 @@ export function PlanOptionsModal({
 
             {/* Weather 3-Way Pill: Real-time | Seasonal | Manual */}
             <div className="space-y-3">
-              <div className="text-sm font-semibold text-white">Wetter</div>
+              <div className="text-sm font-semibold text-white">{t('Wetter', 'Weather')}</div>
               <div className="grid grid-cols-3 rounded-full bg-raised p-1">
-                {WEATHER_MODES.map((m) => (
+                {weatherModes.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -490,7 +558,7 @@ export function PlanOptionsModal({
                   <div className="flex items-center justify-between text-slate-300">
                     <span className="flex items-center gap-1.5 font-medium">
                       <CalendarClock className="h-4 w-4 text-sky-400" />
-                      Abfahrtszeit (stündliche Prognose)
+                      {t('Abfahrtszeit (stündliche Prognose)', 'Departure time (hourly forecast)')}
                     </span>
                     {draft.departureTimeIso && (
                       <button
@@ -498,7 +566,7 @@ export function PlanOptionsModal({
                         onClick={() => setDraft({ ...draft, departureTimeIso: undefined })}
                         className="text-emerald-400 font-semibold hover:underline"
                       >
-                        Jetzt
+                        {t('Jetzt', 'Now')}
                       </button>
                     )}
                   </div>
@@ -519,8 +587,10 @@ export function PlanOptionsModal({
 
               {draft.weatherMode === 'seasonal' && (
                 <p className="text-xs text-slate-400">
-                  Nutzt typische österreichische Monats-Durchschnittswerte für Temperatur &amp;
-                  leichten Wind.
+                  {t(
+                    'Nutzt typische monatliche Durchschnittswerte für Temperatur & leichten Wind.',
+                    'Uses typical monthly average temperatures & light wind.',
+                  )}
                 </p>
               )}
 
@@ -555,7 +625,7 @@ export function PlanOptionsModal({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-slate-300">Richtung</span>
+                    <span className="text-slate-300">{t('Richtung', 'Direction')}</span>
                     <select
                       value={draft.manualHeadwindMode}
                       onChange={(e) =>
@@ -566,9 +636,9 @@ export function PlanOptionsModal({
                       }
                       className="h-10 w-full rounded-xl border border-white/10 bg-field px-2 text-slate-100"
                     >
-                      <option value="calm">Still</option>
-                      <option value="headwind">Gegenwind</option>
-                      <option value="tailwind">Rückenwind</option>
+                      <option value="calm">{t('Still', 'Calm')}</option>
+                      <option value="headwind">{t('Gegenwind', 'Headwind')}</option>
+                      <option value="tailwind">{t('Rückenwind', 'Tailwind')}</option>
                     </select>
                   </label>
                 </div>
@@ -582,7 +652,9 @@ export function PlanOptionsModal({
           <div className="space-y-6 px-5 pb-6">
             {/* Charger preferences grouped list */}
             <div className="space-y-2.5">
-              <div className="text-sm font-semibold text-white">Ladepräferenzen</div>
+              <div className="text-sm font-semibold text-white">
+                {t('Ladepräferenzen', 'Charger preferences')}
+              </div>
               <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
                 <button
                   type="button"
@@ -592,9 +664,9 @@ export function PlanOptionsModal({
                   }}
                   className="flex min-h-[54px] w-full items-center justify-between text-sm text-slate-100 hover:text-emerald-300 transition cursor-pointer"
                 >
-                  <span>Ladekarten-Wallet</span>
+                  <span>{t('Ladekarten-Wallet', 'Charging cards')}</span>
                   <span className="flex items-center gap-1.5 text-slate-400 num">
-                    {activeCardsCount} aktiv <ChevronRight className="h-4 w-4" />
+                    {activeCardsCount} {t('aktiv', 'active')} <ChevronRight className="h-4 w-4" />
                   </span>
                 </button>
 
@@ -606,14 +678,14 @@ export function PlanOptionsModal({
                   }}
                   className="flex min-h-[54px] w-full items-center justify-between text-sm text-slate-100 hover:text-emerald-300 transition cursor-pointer"
                 >
-                  <span>Bevorzugte Ladenetzwerke</span>
+                  <span>{t('Bevorzugte Ladenetzwerke', 'Preferred charging networks')}</span>
                   <span className="flex items-center gap-1.5 text-slate-400 num">
                     {preferredCount} <ChevronRight className="h-4 w-4" />
                   </span>
                 </button>
 
                 <div className="flex min-h-[54px] items-center justify-between text-sm text-slate-100">
-                  <span>Ausgeschlossene Lader</span>
+                  <span>{t('Ausgeschlossene Lader', 'Excluded chargers')}</span>
                   <div className="flex items-center gap-2">
                     <span className="text-slate-400 num">{excludedChargerCount}</span>
                     {excludedChargerCount > 0 && (
@@ -622,14 +694,14 @@ export function PlanOptionsModal({
                         onClick={onClearExcludedChargers}
                         className="flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300 hover:bg-rose-500/25 cursor-pointer"
                       >
-                        <X className="h-3 w-3" /> Zurücksetzen
+                        <X className="h-3 w-3" /> {t('Zurücksetzen', 'Reset')}
                       </button>
                     )}
                   </div>
                 </div>
 
                 <div className="flex min-h-[54px] items-center justify-between gap-2 text-sm text-slate-100">
-                  <span>Min. Ladepunkte (Stalls)</span>
+                  <span>{t('Min. Ladepunkte (Stalls)', 'Min. charger stalls')}</span>
                   <div className="flex items-center gap-1">
                     {[1, 2, 4, 6, 8].map((n) => (
                       <button
@@ -649,7 +721,7 @@ export function PlanOptionsModal({
                 </div>
 
                 <div className="flex min-h-[54px] items-center justify-between gap-2 text-sm text-slate-100">
-                  <span>Min. Ladeleistung</span>
+                  <span>{t('Min. Ladeleistung', 'Min. charger power')}</span>
                   <div className="flex items-center gap-1">
                     {[50, 100, 150].map((kw) => (
                       <button
@@ -670,7 +742,7 @@ export function PlanOptionsModal({
 
                 <div className="py-3.5">
                   <PillSlider
-                    label="Max. Ladelimit"
+                    label={t('Max. Ladelimit', 'Max charge limit')}
                     value={draft.maxChargeTargetSocPct}
                     min={60}
                     max={100}
@@ -687,10 +759,22 @@ export function PlanOptionsModal({
             <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
               {(
                 [
-                  { key: 'restroom', label: 'WC / Raststätte verfügbar', icon: Users },
-                  { key: 'trailerFriendly', label: 'Gespann- / Trägerfreundlich', icon: Caravan },
-                  { key: 'dogFriendly', label: 'Hundefreundlich', icon: Dog },
-                  { key: 'familyFriendly', label: 'Familienfreundlich', icon: Baby },
+                  {
+                    key: 'restroom',
+                    label: t('WC / Raststätte verfügbar', 'Restroom available'),
+                    icon: Users,
+                  },
+                  {
+                    key: 'trailerFriendly',
+                    label: t('Gespann- / Trägerfreundlich', 'Trailer / rack friendly'),
+                    icon: Caravan,
+                  },
+                  { key: 'dogFriendly', label: t('Hundefreundlich', 'Dog friendly'), icon: Dog },
+                  {
+                    key: 'familyFriendly',
+                    label: t('Familienfreundlich', 'Family friendly'),
+                    icon: Baby,
+                  },
                 ] as const
               ).map(({ key, label, icon: Icon }) => (
                 <div
@@ -718,12 +802,12 @@ export function PlanOptionsModal({
             {/* Preferred min. arrival battery (Charger & Destination) */}
             <div className="space-y-2.5">
               <div className="text-sm font-semibold text-white">
-                Bevorzugter min. Akku bei Ankunft
+                {t('Bevorzugter min. Akku bei Ankunft', 'Preferred min. arrival battery')}
               </div>
               <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
                 <div className="py-3.5">
                   <PillSlider
-                    label="Am Ladestopp"
+                    label={t('Am Ladestopp', 'At charger')}
                     value={draft.minChargerArrivalSocPct}
                     min={5}
                     max={40}
@@ -735,7 +819,7 @@ export function PlanOptionsModal({
                 </div>
                 <div className="py-3.5 space-y-2.5">
                   <PillSlider
-                    label="Am Ziel"
+                    label={t('Am Ziel', 'At destination')}
                     value={draft.minDestinationSocPct}
                     min={5}
                     max={80}
@@ -746,9 +830,12 @@ export function PlanOptionsModal({
                   />
                   <div className="flex flex-wrap gap-1.5 text-[11px]">
                     {[
-                      { label: 'Lader am Ziel (15%)', val: 15 },
-                      { label: 'Puffer (25%)', val: 25 },
-                      { label: 'Kein Lader am Ziel (40%)', val: 40 },
+                      { label: t('Lader am Ziel (15%)', 'Charger at dest. (15%)'), val: 15 },
+                      { label: t('Puffer (25%)', 'Buffer (25%)'), val: 25 },
+                      {
+                        label: t('Kein Lader am Ziel (40%)', 'No charger at dest. (40%)'),
+                        val: 40,
+                      },
                     ].map((preset) => (
                       <button
                         key={preset.val}

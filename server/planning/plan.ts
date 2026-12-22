@@ -28,6 +28,7 @@ export async function planTrip(
     : [req.origin, ...userWaypoints, req.destination];
 
   const useLiveTraffic = req.options.useLiveTraffic ?? true;
+  const scenic = req.options.routeOptimizationGoal === 'scenic';
   const wantAlternatives = req.includeAlternatives !== false && baseRoutePoints.length === 2;
 
   // 1. Base route + up to 1 alternative (TomTom with Live Traffic or OSRM fallback)
@@ -39,6 +40,7 @@ export async function planTrip(
     req.options.avoid,
     useLiveTraffic,
     wantAlternatives ? 1 : 0,
+    scenic,
   );
 
   if (!rawRoutes.length) throw new NoRouteError('Keine befahrbare Route gefunden.');

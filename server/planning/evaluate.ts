@@ -91,6 +91,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
         tomtomApiKey,
         req.options.avoid,
         useLiveTraffic,
+        req.options.routeOptimizationGoal === 'scenic',
       );
       const positions = visitDistances(orderedPts.points.slice(1, -1), road.sampledPoints);
       const stopKms = positions.filter((_, i) => orderedPts.combined[i].charger);

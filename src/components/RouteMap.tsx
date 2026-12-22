@@ -1,9 +1,38 @@
 import maplibregl from 'maplibre-gl';
-import { Maximize2, LocateFixed, Zap } from 'lucide-react';
+import {
+  Flag,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Maximize2,
+  Navigation,
+  Plus,
+  Star,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { RoutePlanResponse } from '../../shared/types';
+import { apiFetch, readJson } from '../lib/apiClient';
 import { escapeHtml } from '../lib/html';
+import { useI18n } from '../lib/i18n';
 import { expectedSoc, roadPoints } from '../../shared/tracking';
+import { haversineDistanceM } from '../../shared/physics';
+
+export type MapPinAction = 'destination' | 'waypoint' | 'origin' | 'favorite';
+
+export interface MapSelectedPlace {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+interface DroppedPinState {
+  lat: number;
+  lng: number;
+  label: string;
+  loading: boolean;
+}
 
 interface RouteMapProps {
   theme: 'light' | 'dark';
@@ -12,9 +41,12 @@ interface RouteMapProps {
   plan: RoutePlanResponse | null;
   panelOpen?: boolean;
   liveGpsPos?: { lat: number; lng: number } | null;
+  tomtomKey?: string;
   onExcludeCharger?: (chargerId: string) => void;
   onLockCharger?: (chargerId: string) => void;
   onSelectAlternative?: (altId: string) => void;
+  onMapSelectPlace?: (place: MapSelectedPlace, action: MapPinAction) => void;
+  onDragRouteWaypoint?: (pos: { lat: number; lng: number; insertIndex: number }) => void;
 }
 
 function getMapStyleUrl(theme: 'dark' | 'light'): string {
@@ -71,19 +103,29 @@ export function RouteMap({
   driving,
   panelOpen = true,
   liveGpsPos = null,
+  tomtomKey,
   onExcludeCharger,
   onLockCharger,
   onSelectAlternative,
+  onMapSelectPlace,
+  onDragRouteWaypoint,
 }: RouteMapProps) {
+  const { t, lang } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const gpsMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const droppedPinMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const dragHandleMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const lastDragEndRef = useRef(0);
+  const reverseAbortRef = useRef<AbortController | null>(null);
   const [following, setFollowing] = useState(true);
   const [offline, setOffline] = useState(false);
   const [retry, setRetry] = useState(0);
   const [showCorridorChargers, setShowCorridorChargers] = useState(true);
   const [styleVersion, setStyleVersion] = useState(0);
+  const [droppedPin, setDroppedPin] = useState<DroppedPinState | null>(null);
+  const [draggingRoute, setDraggingRoute] = useState(false);
 
   const fitRouteBounds = (targetPlan: RoutePlanResponse | null) => {
     const map = mapRef.current;
@@ -116,19 +158,27 @@ export function RouteMap({
     plan,
     driving,
     liveGpsPos,
+    tomtomKey,
+    lang,
     fitRouteBounds,
     onLockCharger,
     onExcludeCharger,
     onSelectAlternative,
+    onMapSelectPlace,
+    onDragRouteWaypoint,
   });
   latest.current = {
     plan,
     driving,
     liveGpsPos,
+    tomtomKey,
+    lang,
     fitRouteBounds,
     onLockCharger,
     onExcludeCharger,
     onSelectAlternative,
+    onMapSelectPlace,
+    onDragRouteWaypoint,
   };
 
   useEffect(() => {
@@ -143,9 +193,62 @@ export function RouteMap({
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
     map.on('dragstart', () => setFollowing(false));
     map.on('style.load', () => setStyleVersion((v) => v + 1));
+
+    // Click anywhere on empty map to drop an interactive destination/waypoint pin
+    map.on('click', (e) => {
+      if (latest.current.driving || !latest.current.onMapSelectPlace) return;
+      if (Date.now() - lastDragEndRef.current < 250) return;
+      const origTarget = e.originalEvent?.target as HTMLElement | null;
+      if (origTarget?.closest('.maplibregl-marker, .maplibregl-popup, .maplibregl-ctrl')) return;
+
+      const interactiveLayers = ['alt-routes-line', 'route-drag-hit'].filter((id) =>
+        Boolean(map.getLayer(id)),
+      );
+      if (interactiveLayers.length > 0) {
+        const hit = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
+        if (hit.length > 0) return;
+      }
+
+      const lat = e.lngLat.lat;
+      const lng = e.lngLat.lng;
+      const fallbackLabel = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      setDroppedPin({ lat, lng, label: fallbackLabel, loading: true });
+
+      reverseAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      reverseAbortRef.current = ctrl;
+      const headers: Record<string, string> = {};
+      if (latest.current.tomtomKey) headers['x-tomtom-key'] = latest.current.tomtomKey;
+
+      apiFetch(`/api/reverse-geocode?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`, {
+        headers,
+        signal: ctrl.signal,
+      })
+        .then((res) => readJson<{ ok: boolean; place?: { label?: string } }>(res))
+        .then((data) => {
+          if (ctrl.signal.aborted) return;
+          setDroppedPin((cur) =>
+            cur && cur.lat === lat && cur.lng === lng
+              ? { ...cur, label: data.place?.label || fallbackLabel, loading: false }
+              : cur,
+          );
+        })
+        .catch(() => {
+          if (ctrl.signal.aborted) return;
+          setDroppedPin((cur) =>
+            cur && cur.lat === lat && cur.lng === lng ? { ...cur, loading: false } : cur,
+          );
+        });
+    });
+
     mapRef.current = map;
 
     return () => {
+      reverseAbortRef.current?.abort();
+      droppedPinMarkerRef.current?.remove();
+      droppedPinMarkerRef.current = null;
+      dragHandleMarkerRef.current?.remove();
+      dragHandleMarkerRef.current = null;
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       map.remove();
@@ -226,9 +329,17 @@ export function RouteMap({
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
 
-    for (const id of ['route-line', 'route-casing', 'route-glow', 'alt-routes-line']) {
+    for (const id of [
+      'drag-preview-layer',
+      'route-drag-hit',
+      'route-line',
+      'route-casing',
+      'route-glow',
+      'alt-routes-line',
+    ]) {
       if (map.getLayer(id)) map.removeLayer(id);
     }
+    if (map.getSource('drag-preview-source')) map.removeSource('drag-preview-source');
     if (map.getSource('route-source')) map.removeSource('route-source');
     if (map.getSource('alt-routes-source')) map.removeSource('alt-routes-source');
 
@@ -306,6 +417,36 @@ export function RouteMap({
       },
     });
 
+    // Wide invisible hit layer + rubber-band preview for drag-route-to-shape
+    map.addLayer({
+      id: 'route-drag-hit',
+      type: 'line',
+      source: 'route-source',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': '#ffffff',
+        'line-width': 20,
+        'line-opacity': 0,
+      },
+    });
+
+    map.addSource('drag-preview-source', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+    map.addLayer({
+      id: 'drag-preview-layer',
+      type: 'line',
+      source: 'drag-preview-source',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': '#c084fc',
+        'line-width': 4,
+        'line-opacity': 0.9,
+        'line-dasharray': [2, 1.5],
+      },
+    });
+
     const createDotMarker = (
       lng: number,
       lat: number,
@@ -328,23 +469,36 @@ export function RouteMap({
       markersRef.current.push(marker);
     };
 
+    const en = latest.current.lang === 'en';
     createDotMarker(
       plan.origin.lng,
       plan.origin.lat,
       '#10b981',
       'A',
-      `Start: ${plan.origin.label} (${plan.summary.startSocPct}%)`,
+      `${en ? 'Start' : 'Start'}: ${plan.origin.label} (${plan.summary.startSocPct}%)`,
     );
     createDotMarker(
       plan.destination.lng,
       plan.destination.lat,
       '#38bdf8',
       'B',
-      `Ziel: ${plan.destination.label}${plan.roundTrip ? ' (Wendepunkt)' : ` (Ankunft ~${Math.round(plan.summary.arrivalSocPct)}%)`}`,
+      `${en ? 'Destination' : 'Ziel'}: ${plan.destination.label}${
+        plan.roundTrip
+          ? en
+            ? ' (Turnaround)'
+            : ' (Wendepunkt)'
+          : ` (${en ? 'Arrival' : 'Ankunft'} ~${Math.round(plan.summary.arrivalSocPct)}%)`
+      }`,
     );
 
     (plan.waypoints ?? []).forEach((wp, idx) => {
-      createDotMarker(wp.lng, wp.lat, '#a855f7', `${idx + 1}`, `Via-Stopp ${idx + 1}: ${wp.label}`);
+      createDotMarker(
+        wp.lng,
+        wp.lat,
+        '#a855f7',
+        `${idx + 1}`,
+        `${en ? 'Via stop' : 'Via-Stopp'} ${idx + 1}: ${wp.label}`,
+      );
     });
 
     const plannedIds = new Set(plan.chargingStops.map((s) => s.station.id));
@@ -376,7 +530,7 @@ export function RouteMap({
           const btn = document.createElement('button');
           btn.className =
             'mt-2.5 w-full rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-semibold cursor-pointer';
-          btn.textContent = 'Als Ladestopp einplanen';
+          btn.textContent = en ? 'Plan as charging stop' : 'Als Ladestopp einplanen';
           btn.onclick = () => latest.current.onLockCharger?.(ch.id);
           popupEl.appendChild(btn);
         }
@@ -432,7 +586,9 @@ export function RouteMap({
         const btn = document.createElement('button');
         btn.className =
           'mt-1 w-full rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/35 px-2.5 py-1.5 text-xs font-semibold cursor-pointer';
-        btn.textContent = 'Diesen Lader meiden & neu berechnen';
+        btn.textContent = en
+          ? 'Avoid this charger & replan'
+          : 'Diesen Lader meiden & neu berechnen';
         btn.onclick = () => latest.current.onExcludeCharger?.(stop.station.id);
         popupEl.appendChild(btn);
       }
@@ -447,17 +603,196 @@ export function RouteMap({
     });
 
     if (!driving || !latest.current.liveGpsPos) latest.current.fitRouteBounds(plan);
+
+    const cleanups: Array<() => void> = [];
+
     if (latest.current.onSelectAlternative && map.getLayer('alt-routes-line')) {
       const select = (e: maplibregl.MapLayerMouseEvent) => {
         const id = e.features?.[0]?.properties?.altId;
         if (id) latest.current.onSelectAlternative?.(id);
       };
       map.on('click', 'alt-routes-line', select);
-      return () => {
-        map.off('click', 'alt-routes-line', select);
-      };
+      cleanups.push(() => map.off('click', 'alt-routes-line', select));
     }
-  }, [plan, showCorridorChargers, styleVersion, driving]);
+
+    // Drag-route-to-shape: hover over active route line -> grab handle -> drag to insert waypoint
+    if (!driving && latest.current.onDragRouteWaypoint && map.getLayer('route-drag-hit')) {
+      const road = roadPoints(plan);
+      const existingWps = plan.waypoints ?? [];
+      const nearestRoadKm = (pt: { lat: number; lng: number }) => {
+        let bestDist = Infinity;
+        let bestKm = 0;
+        for (const r of road) {
+          const d = haversineDistanceM(pt, r);
+          if (d < bestDist) {
+            bestDist = d;
+            bestKm = r.km;
+          }
+        }
+        return bestKm;
+      };
+      const wpKms = existingWps.map((w) => nearestRoadKm(w));
+
+      const ensureDragHandle = (lngLat: maplibregl.LngLatLike) => {
+        if (!dragHandleMarkerRef.current) {
+          const handleEl = document.createElement('div');
+          handleEl.className =
+            'pointer-events-none h-4 w-4 rounded-full bg-white border-[3px] border-violet-500 shadow-lg ring-4 ring-violet-500/30';
+          dragHandleMarkerRef.current = new maplibregl.Marker({ element: handleEl })
+            .setLngLat(lngLat)
+            .addTo(map);
+        } else {
+          dragHandleMarkerRef.current.setLngLat(lngLat);
+        }
+      };
+
+      const clearDragVisuals = () => {
+        dragHandleMarkerRef.current?.remove();
+        dragHandleMarkerRef.current = null;
+        const preview = map.getSource('drag-preview-source') as
+          maplibregl.GeoJSONSource | undefined;
+        preview?.setData({ type: 'FeatureCollection', features: [] });
+        map.getCanvas().style.cursor = '';
+      };
+
+      let isDragging = false;
+      let startPx = { x: 0, y: 0 };
+      let activeInsertIndex = 0;
+      let prevAnchor: [number, number] = [plan.origin.lng, plan.origin.lat];
+      let nextAnchor: [number, number] = [plan.destination.lng, plan.destination.lat];
+      let lastLngLat: { lat: number; lng: number } | null = null;
+
+      const onRouteHover = (e: maplibregl.MapLayerMouseEvent) => {
+        if (isDragging) return;
+        map.getCanvas().style.cursor = 'grab';
+        ensureDragHandle(e.lngLat);
+      };
+
+      const onRouteLeave = () => {
+        if (isDragging) return;
+        dragHandleMarkerRef.current?.remove();
+        dragHandleMarkerRef.current = null;
+        map.getCanvas().style.cursor = '';
+      };
+
+      const onDragMove = (e: maplibregl.MapMouseEvent) => {
+        if (!isDragging) return;
+        lastLngLat = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+        ensureDragHandle(e.lngLat);
+        const preview = map.getSource('drag-preview-source') as
+          maplibregl.GeoJSONSource | undefined;
+        preview?.setData({
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: {
+                type: 'LineString',
+                coordinates: [prevAnchor, [e.lngLat.lng, e.lngLat.lat], nextAnchor],
+              },
+            },
+          ],
+        });
+      };
+
+      const finishDrag = (ev: MouseEvent) => {
+        if (!isDragging) return;
+        isDragging = false;
+        setDraggingRoute(false);
+        map.dragPan.enable();
+        map.off('mousemove', onDragMove);
+        window.removeEventListener('mouseup', finishDrag);
+        clearDragVisuals();
+        lastDragEndRef.current = Date.now();
+
+        const movedPx = Math.hypot(ev.clientX - startPx.x, ev.clientY - startPx.y);
+        if (movedPx >= 10 && lastLngLat) {
+          latest.current.onDragRouteWaypoint?.({
+            lat: lastLngLat.lat,
+            lng: lastLngLat.lng,
+            insertIndex: activeInsertIndex,
+          });
+        }
+      };
+
+      const onRouteDown = (e: maplibregl.MapLayerMouseEvent) => {
+        if (e.originalEvent.button !== 0) return;
+        e.preventDefault();
+        isDragging = true;
+        setDraggingRoute(true);
+        startPx = { x: e.originalEvent.clientX, y: e.originalEvent.clientY };
+        lastLngLat = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+
+        const km = nearestRoadKm({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+        let idx = wpKms.findIndex((wk) => km < wk);
+        if (idx === -1) idx = existingWps.length;
+        activeInsertIndex = idx;
+        prevAnchor =
+          idx > 0
+            ? [existingWps[idx - 1].lng, existingWps[idx - 1].lat]
+            : [plan.origin.lng, plan.origin.lat];
+        nextAnchor =
+          idx < existingWps.length
+            ? [existingWps[idx].lng, existingWps[idx].lat]
+            : [plan.destination.lng, plan.destination.lat];
+
+        map.dragPan.disable();
+        map.getCanvas().style.cursor = 'grabbing';
+        ensureDragHandle(e.lngLat);
+        map.on('mousemove', onDragMove);
+        window.addEventListener('mouseup', finishDrag);
+      };
+
+      map.on('mousemove', 'route-drag-hit', onRouteHover);
+      map.on('mouseleave', 'route-drag-hit', onRouteLeave);
+      map.on('mousedown', 'route-drag-hit', onRouteDown);
+
+      cleanups.push(() => {
+        map.off('mousemove', 'route-drag-hit', onRouteHover);
+        map.off('mouseleave', 'route-drag-hit', onRouteLeave);
+        map.off('mousedown', 'route-drag-hit', onRouteDown);
+        map.off('mousemove', onDragMove);
+        window.removeEventListener('mouseup', finishDrag);
+        if (isDragging) {
+          map.dragPan.enable();
+          setDraggingRoute(false);
+        }
+        clearDragVisuals();
+      });
+    }
+
+    return () => {
+      cleanups.forEach((fn) => fn());
+    };
+  }, [plan, showCorridorChargers, styleVersion, driving, lang]);
+
+  // Clear dropped pin when entering drive mode
+  useEffect(() => {
+    if (driving) setDroppedPin(null);
+  }, [driving]);
+
+  // Sync dropped-pin marker on the map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!droppedPin) {
+      droppedPinMarkerRef.current?.remove();
+      droppedPinMarkerRef.current = null;
+      return;
+    }
+    if (!droppedPinMarkerRef.current) {
+      const el = markerElement(
+        'flex items-center justify-center w-8 h-8 rounded-full bg-brand-fill text-on-brand-fill shadow-2xl border-2 border-slate-950 ring-4 ring-brand/35 animate-bounce',
+      );
+      el.firstElementChild!.innerHTML = '📍';
+      droppedPinMarkerRef.current = new maplibregl.Marker({ element: el })
+        .setLngLat([droppedPin.lng, droppedPin.lat])
+        .addTo(map);
+    } else {
+      droppedPinMarkerRef.current.setLngLat([droppedPin.lng, droppedPin.lat]);
+    }
+  }, [droppedPin]);
 
   // Live GPS Blue-Dot marker during Live Drive Mode
   useEffect(() => {
@@ -493,7 +828,7 @@ export function RouteMap({
           onClick={() => setRetry((r) => r + 1)}
           className="absolute left-3 top-[56px] z-10 rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-amber-200 shadow-lg sm:top-20 lg:left-auto lg:right-4"
         >
-          Karte fehlt · Neu laden
+          {t('Karte fehlt · Neu laden', 'Map offline · Reload')}
         </button>
       )}
       <div
@@ -504,7 +839,7 @@ export function RouteMap({
             type="button"
             onClick={() => setFollowing((v) => !v)}
             aria-pressed={following}
-            aria-label="GPS folgen"
+            aria-label={t('GPS folgen', 'Follow GPS')}
             className="grid size-10 place-items-center rounded-xl bg-slate-900 aria-pressed:text-emerald-300"
           >
             <LocateFixed size={18} />
@@ -520,7 +855,10 @@ export function RouteMap({
                   ? 'border-emerald-500/60 bg-emerald-950/90 text-emerald-300'
                   : 'border-slate-700/80 bg-slate-900/90 text-slate-400 hover:text-slate-200'
               }`}
-              title={`Korridor-Lader ein-/ausblenden (${plan.corridorChargers.length})`}
+              title={t(
+                `Korridor-Lader ein-/ausblenden (${plan.corridorChargers.length})`,
+                `Toggle corridor chargers (${plan.corridorChargers.length})`,
+              )}
             >
               <Zap className="h-4 w-4" />
             </button>
@@ -531,13 +869,119 @@ export function RouteMap({
                 fitRouteBounds(plan);
               }}
               className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/90 text-slate-200 shadow-xl backdrop-blur-md hover:bg-slate-800 transition cursor-pointer"
-              title="Gesamte Route zentrieren"
+              title={t('Gesamte Route zentrieren', 'Fit entire route')}
             >
               <Maximize2 className="h-4 w-4" />
             </button>
           </>
         )}
       </div>
+
+      {/* Live Drag-Route Banner */}
+      {draggingRoute && (
+        <div className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 lg:left-[calc(50%+206px)] z-30 rounded-full border border-violet-400/50 bg-slate-950/92 px-4 py-2 text-xs font-semibold text-violet-200 shadow-2xl backdrop-blur-md">
+          {t(
+            'Loslassen, um Route über diesen Punkt zu ziehen',
+            'Release to reshape route via this point',
+          )}
+        </div>
+      )}
+
+      {/* Click-on-Map Pin Floating Action Bar */}
+      {droppedPin && onMapSelectPlace && !driving && (
+        <div
+          role="dialog"
+          aria-label={t('Kartenpunkt', 'Map pin')}
+          className={`fixed z-30 left-3 right-3 sm:left-auto sm:right-auto sm:w-[400px] sm:-translate-x-1/2 sm:left-1/2 ${
+            panelOpen ? 'lg:left-[calc(50%+210px)]' : 'lg:left-1/2'
+          } bottom-[calc(var(--map-inset,84px)+12px)] lg:bottom-14 rounded-2xl border border-white/15 bg-slate-950/95 p-3 shadow-2xl backdrop-blur-xl space-y-2.5`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-brand-fill/15 text-brand">
+                {droppedPin.loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <MapPin className="h-4 w-4" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-white">{droppedPin.label}</div>
+                <div className="text-[11px] text-slate-400 num">
+                  {droppedPin.lat.toFixed(4)}, {droppedPin.lng.toFixed(4)}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDroppedPin(null)}
+              aria-label={t('Pin schließen', 'Dismiss pin')}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/8 text-slate-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onMapSelectPlace(
+                  { lat: droppedPin.lat, lng: droppedPin.lng, label: droppedPin.label },
+                  'destination',
+                );
+                setDroppedPin(null);
+              }}
+              className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-fill px-2.5 text-xs font-bold text-on-brand-fill hover:brightness-110 transition cursor-pointer"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              {t('Als Ziel', 'Destination')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onMapSelectPlace(
+                  { lat: droppedPin.lat, lng: droppedPin.lng, label: droppedPin.label },
+                  'waypoint',
+                );
+                setDroppedPin(null);
+              }}
+              className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-violet-500/20 border border-violet-400/35 px-2.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t('+ Stopp', '+ Stop')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onMapSelectPlace(
+                  { lat: droppedPin.lat, lng: droppedPin.lng, label: droppedPin.label },
+                  'origin',
+                );
+                setDroppedPin(null);
+              }}
+              className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-xs font-semibold text-slate-100 hover:bg-white/15 transition cursor-pointer"
+            >
+              <Navigation className="h-3.5 w-3.5 text-emerald-400" />
+              {t('Als Start', 'Start')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onMapSelectPlace(
+                  { lat: droppedPin.lat, lng: droppedPin.lng, label: droppedPin.label },
+                  'favorite',
+                );
+                setDroppedPin(null);
+              }}
+              className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-amber-400/15 border border-amber-400/30 px-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25 transition cursor-pointer"
+            >
+              <Star className="h-3.5 w-3.5" />
+              {t('Favorit', 'Favorite')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Subtle Floating SoC Legend (Bottom Center-Right, clear of floating sidebar) */}
       {plan && (
@@ -555,6 +999,11 @@ export function RouteMap({
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-rose-500" /> &lt;12%
           </span>
+          {!driving && onDragRouteWaypoint && (
+            <span className="border-l border-slate-700/80 pl-2.5 text-slate-400">
+              {t('Route ziehen = Zwischenstopp', 'Drag route = waypoint')}
+            </span>
+          )}
         </div>
       )}
     </div>

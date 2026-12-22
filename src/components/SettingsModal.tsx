@@ -337,15 +337,23 @@ export function SettingsModal({
               <div className="rounded-2xl bg-card p-4 space-y-3">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-bold text-white">
-                    <span>TomTom Developer API (Live-Verkehr &amp; Live-Belegung)</span>
+                    <span>
+                      {t(
+                        'TomTom Developer API (Live-Verkehr & Live-Belegung)',
+                        'TomTom Developer API (Live Traffic & Availability)',
+                      )}
+                    </span>
                     {serverTomTomActive && (
                       <span className="rounded-full bg-brand-fill/15 px-2 py-0.5 text-[10px] font-bold text-brand">
-                        Server-Secret aktiv
+                        {t('Server-Secret aktiv', 'Server secret active')}
                       </span>
                     )}
                   </div>
                   <p className="mt-1 text-slate-400">
-                    Kostenlos bis 2.500 Anfragen/Tag unter{' '}
+                    {t(
+                      'Kostenlos bis 2.500 Anfragen/Tag unter ',
+                      'Free up to 2,500 requests/day at ',
+                    )}
                     <a
                       href="https://developer.tomtom.com/"
                       target="_blank"
@@ -363,8 +371,11 @@ export function SettingsModal({
                     type="password"
                     placeholder={
                       serverTomTomActive
-                        ? 'Cloudflare Server-Secret aktiv (optional überschreiben)...'
-                        : 'TomTom API-Key...'
+                        ? t(
+                            'Server-Secret aktiv (optional überschreiben)...',
+                            'Server secret active (optional override)...',
+                          )
+                        : t('TomTom API-Key...', 'TomTom API key...')
                     }
                     value={keyDraft}
                     onChange={(e) => setKeyDraft(e.target.value)}
@@ -378,8 +389,8 @@ export function SettingsModal({
                   >
                     {testingKey && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {!keyDraft.trim() && serverTomTomActive
-                      ? 'Server-Key testen'
-                      : 'Testen & Speichern'}
+                      ? t('Server-Key testen', 'Test server key')
+                      : t('Testen & Speichern', 'Test & Save')}
                   </button>
                 </div>
 
@@ -410,7 +421,7 @@ export function SettingsModal({
                     }}
                     className="text-rose-400 hover:underline cursor-pointer"
                   >
-                    TomTom Key aus Browser entfernen
+                    {t('TomTom Key aus Browser entfernen', 'Remove TomTom key from browser')}
                   </button>
                 )}
               </div>
@@ -419,19 +430,27 @@ export function SettingsModal({
               <div className="rounded-2xl bg-card p-4 space-y-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
-                    <span>E-Control Österreich API (Ad-hoc Live-Preise &amp; AT-Säulen)</span>
+                    <span>
+                      {t(
+                        'E-Control Österreich API (Ad-hoc Live-Preise & AT-Säulen)',
+                        'E-Control Austria API (Live Ad-hoc Prices & Status)',
+                      )}
+                    </span>
                     {serverEControlActive ? (
                       <span className="rounded-full bg-brand-fill/15 px-2 py-0.5 text-[10px] font-bold text-brand">
-                        Server-Secret aktiv
+                        {t('Server-Secret aktiv', 'Server secret active')}
                       </span>
                     ) : (
                       <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300">
-                        AT Gratis
+                        {t('AT Gratis', 'AT Free')}
                       </span>
                     )}
                   </div>
                   <p className="mt-1 text-slate-400">
-                    Offizielle österreichische Ladestellen-API (
+                    {t(
+                      'Offizielle österreichische Ladestellen-API (',
+                      'Official Austrian charging directory API (',
+                    )}
                     <a
                       href="https://admin.ladestellen.at/#/api/registrieren"
                       target="_blank"
@@ -442,8 +461,11 @@ export function SettingsModal({
                     </a>
                     , Domain{' '}
                     <code className="text-slate-200">{originUrl.replace(/^https?:\/\//, '')}</code>
-                    ). Liefert gesetzliche Ad-hoc-Livepreise &amp; Live-Status an österreichischen
-                    Ladestopps.
+                    ).{' '}
+                    {t(
+                      'Liefert gesetzliche Ad-hoc-Livepreise & Live-Status an österreichischen Ladestopps.',
+                      'Provides official live ad-hoc prices & stall status across Austria.',
+                    )}
                   </p>
                 </div>
 
@@ -452,8 +474,11 @@ export function SettingsModal({
                     type="password"
                     placeholder={
                       serverEControlActive
-                        ? 'Cloudflare Server-Secret aktiv (optional überschreiben)...'
-                        : 'E-Control API-Key aus deiner E-Mail...'
+                        ? t(
+                            'Server-Secret aktiv (optional überschreiben)...',
+                            'Server secret active (optional override)...',
+                          )
+                        : t('E-Control API-Key...', 'E-Control API key...')
                     }
                     value={ecDraft}
                     onChange={(e) => setEcDraft(e.target.value)}
@@ -467,8 +492,8 @@ export function SettingsModal({
                   >
                     {testingEc && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {!ecDraft.trim() && serverEControlActive
-                      ? 'Server-Key testen'
-                      : 'Testen & Speichern'}
+                      ? t('Server-Key testen', 'Test server key')
+                      : t('Testen & Speichern', 'Test & Save')}
                   </button>
                 </div>
 
@@ -499,7 +524,7 @@ export function SettingsModal({
                     }}
                     className="text-rose-400 hover:underline cursor-pointer"
                   >
-                    E-Control Key aus Browser entfernen
+                    {t('E-Control Key aus Browser entfernen', 'Remove E-Control key from browser')}
                   </button>
                 )}
               </div>
@@ -508,19 +533,27 @@ export function SettingsModal({
               <div className="rounded-2xl bg-card p-4 space-y-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
-                    <span>Open Charge Map API (EU-Urlaub: IT / HR / SI / DE)</span>
+                    <span>
+                      {t(
+                        'Open Charge Map API (EU-Abdeckung: IT / HR / SI / DE)',
+                        'Open Charge Map API (EU Coverage: IT / HR / SI / DE)',
+                      )}
+                    </span>
                     {serverOcmActive ? (
                       <span className="rounded-full bg-brand-fill/15 px-2 py-0.5 text-[10px] font-bold text-brand">
-                        Server-Secret aktiv
+                        {t('Server-Secret aktiv', 'Server secret active')}
                       </span>
                     ) : (
                       <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                        Optional / Gratis
+                        {t('Optional / Gratis', 'Optional / Free')}
                       </span>
                     )}
                   </div>
                   <p className="mt-1 text-slate-400">
-                    Ergänzt TomTom/OSM im EU-Ausland mit echten Stall-Zahlen &amp; Community-Infos (
+                    {t(
+                      'Ergänzt TomTom/OSM im EU-Ausland mit echten Stall-Zahlen & Community-Infos (',
+                      'Augments TomTom/OSM across Europe with stall counts & community data (',
+                    )}
                     <a
                       href="https://openchargemap.org/site/develop/api"
                       target="_blank"
@@ -538,8 +571,14 @@ export function SettingsModal({
                     type="password"
                     placeholder={
                       serverOcmActive
-                        ? 'Cloudflare Server-Secret aktiv (optional überschreiben)...'
-                        : 'Open Charge Map API-Key (optional)...'
+                        ? t(
+                            'Server-Secret aktiv (optional überschreiben)...',
+                            'Server secret active (optional override)...',
+                          )
+                        : t(
+                            'Open Charge Map API-Key (optional)...',
+                            'Open Charge Map API key (optional)...',
+                          )
                     }
                     value={ocmDraft}
                     onChange={(e) => {
@@ -556,12 +595,12 @@ export function SettingsModal({
                     }}
                     className="flex h-10 items-center gap-1.5 rounded-xl bg-inverse px-4 font-bold text-on-inverse hover:bg-inverse-hover cursor-pointer"
                   >
-                    Speichern
+                    {t('Speichern', 'Save')}
                   </button>
                 </div>
                 {ocmSaved && (
                   <div className="text-[11px] font-semibold text-emerald-300">
-                    ✓ Open Charge Map Key gespeichert.
+                    ✓ {t('Open Charge Map Key gespeichert.', 'Open Charge Map key saved.')}
                   </div>
                 )}
               </div>
@@ -574,10 +613,14 @@ export function SettingsModal({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-bold text-white">Dein Ladekarten-Wallet</div>
+                    <div className="text-sm font-bold text-white">
+                      {t('Dein Ladekarten-Wallet', 'Your Charging Card Wallet')}
+                    </div>
                     <p className="text-slate-400">
-                      Aktivierte Karten werden an jedem Stopp automatisch verglichen (kWh- &amp;
-                      AT-Minutentarife anhand der echten Fahrzeug-Ladezeit!).
+                      {t(
+                        'Aktivierte Karten werden an jedem Stopp automatisch verglichen (kWh- & AT-Minutentarife anhand der echten Fahrzeug-Ladezeit!).',
+                        'Enabled cards are automatically compared at every stop (kWh & per-minute tariffs using actual vehicle charge duration).',
+                      )}
                     </p>
                   </div>
                   <button
@@ -585,7 +628,7 @@ export function SettingsModal({
                     onClick={addCustomCard}
                     className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-card px-3 font-semibold text-brand hover:bg-card-hover cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Karte
+                    <Plus className="h-3.5 w-3.5" /> {t('Karte', 'Card')}
                   </button>
                 </div>
 
@@ -641,11 +684,13 @@ export function SettingsModal({
                           className="h-8 rounded-lg border border-white/10 bg-field px-2 text-[11px] font-semibold text-slate-200"
                         >
                           <option value="kwh">€/kWh</option>
-                          <option value="minute">€/Min (AT Zeittarif)</option>
+                          <option value="minute">
+                            {t('€/Min (AT Zeittarif)', '€/min (time tariff)')}
+                          </option>
                         </select>
 
                         <label className="flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-field px-2 text-[11px] text-slate-300">
-                          <span className="text-slate-500">Eigennetz:</span>
+                          <span className="text-slate-500">{t('Eigennetz:', 'Own network:')}</span>
                           <input
                             type="number"
                             step="0.01"
@@ -691,7 +736,7 @@ export function SettingsModal({
               <div className="space-y-2 border-t border-white/8 pt-4">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-white">
                   <Zap className="h-4 w-4 text-amber-400" />
-                  Ladenetzwerk-Priorisierung (AT &amp; DACH)
+                  {t('Ladenetzwerk-Priorisierung (AT & DACH)', 'Charging Network Priority')}
                 </div>
                 <div className="space-y-1.5">
                   {CHARGING_NETWORKS.map((net) => {
@@ -714,9 +759,13 @@ export function SettingsModal({
                         <div className="flex rounded-full bg-field p-0.5">
                           {(
                             [
-                              ['prefer', 'Bevorzugen', 'bg-brand-fill text-on-brand-fill'],
+                              [
+                                'prefer',
+                                t('Bevorzugen', 'Prefer'),
+                                'bg-brand-fill text-on-brand-fill',
+                              ],
                               ['neutral', 'Neutral', 'bg-raised text-white'],
-                              ['avoid', 'Meiden', 'bg-rose-500 text-white'],
+                              ['avoid', t('Meiden', 'Avoid'), 'bg-rose-500 text-white'],
                             ] as const
                           ).map(([val, lbl, activeCls]) => (
                             <button
@@ -742,16 +791,16 @@ export function SettingsModal({
           {tab === 'livesoc' && (
             <div className="space-y-4 text-xs">
               <div className="rounded-2xl bg-card p-3.5 text-slate-300">
-                Verbinde dein E-Auto mit 1 Klick für Live-Akkustand &amp; Standort über{' '}
-                <strong>Home Assistant</strong>, <strong>EVCC</strong> im Heimnetz oder einen{' '}
-                <strong>Webhook / OBD2-Push</strong> (z. B. WiCAN Pro — gespeichert in Cloudflare KV
-                oder lokalem Datei-KV).
+                {t(
+                  'Verbinde dein E-Auto mit 1 Klick für Live-Akkustand & Standort über Home Assistant, EVCC im Heimnetz oder einen Webhook / OBD2-Push (z. B. WiCAN Pro — gespeichert in Cloudflare KV oder lokalem Datei-KV).',
+                  'Connect your EV with 1 click for live battery SoC & location via Home Assistant, EVCC on your LAN, or a Webhook / OBD2 push (e.g. WiCAN Pro — stored in Cloudflare KV or local file KV).',
+                )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(
                   [
-                    ['none', 'Aus (Manuell)'],
+                    ['none', t('Aus (Manuell)', 'Off (Manual)')],
                     ['homeassistant', 'Home Assistant'],
                     ['evcc', 'EVCC (LAN/NAS)'],
                     ['webhook', 'Webhook / OBD2'],
@@ -805,7 +854,9 @@ export function SettingsModal({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-slate-400">Laden-Entity (opt.)</span>
+                      <span className="text-slate-400">
+                        {t('Laden-Entity (opt.)', 'Charging entity (opt.)')}
+                      </span>
                       <input
                         type="text"
                         value={socDraft.haChargingEntity}
@@ -842,7 +893,9 @@ export function SettingsModal({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-slate-400">Fahrzeugname in EVCC</span>
+                    <span className="text-slate-400">
+                      {t('Fahrzeugname in EVCC', 'Vehicle name in EVCC')}
+                    </span>
                     <input
                       type="text"
                       value={socDraft.evccVehicleName}
@@ -858,12 +911,17 @@ export function SettingsModal({
               {socDraft.provider === 'webhook' && (
                 <div className="rounded-2xl bg-card p-4 space-y-2">
                   <div className="font-semibold text-white">
-                    Webhook / WiCAN Pro OBD2 / CarConnectivity Endpunkt (Cloudflare KV)
+                    {t(
+                      'Webhook / WiCAN Pro OBD2 / CarConnectivity Endpunkt',
+                      'Webhook / WiCAN Pro OBD2 / CarConnectivity Endpoint',
+                    )}
                   </div>
                   <p className="text-slate-400">
-                    Unterstützt SoC, GPS, Ladeleistung und <strong>HV-Akkutemperatur</strong>{' '}
-                    (fließt direkt in die Ladekurve ein). Ein fertiger Docker-/Portainer-Stack liegt
-                    in <code className="text-slate-200">docker-compose.telemetry.yml</code>.
+                    {t(
+                      'Unterstützt SoC, GPS, Ladeleistung und HV-Akkutemperatur (fließt direkt in die Ladekurve ein). Ein fertiger Docker-/Portainer-Stack liegt in ',
+                      'Supports SoC, GPS, charging power, and HV battery temperature (fed directly into the charging curve). Ready-to-use Docker stack in ',
+                    )}
+                    <code className="text-slate-200">docker-compose.telemetry.yml</code>.
                   </p>
                   <pre className="overflow-x-auto rounded-xl bg-field p-3 text-[11px] text-brand">
                     {`POST ${originUrl}/api/telemetry/push
@@ -886,11 +944,14 @@ Content-Type: application/json
                   type="button"
                   onClick={() => {
                     onSaveLiveSocConfig(socDraft);
-                    setSocResult({ ok: true, message: 'Live-SoC Einstellungen gespeichert.' });
+                    setSocResult({
+                      ok: true,
+                      message: t('Live-SoC Einstellungen gespeichert.', 'Live SoC settings saved.'),
+                    });
                   }}
                   className="h-10 rounded-full bg-card px-4 font-semibold text-white hover:bg-card-hover cursor-pointer"
                 >
-                  Speichern
+                  {t('Speichern', 'Save')}
                 </button>
                 {socDraft.provider !== 'none' && (
                   <button
@@ -900,7 +961,7 @@ Content-Type: application/json
                     className="flex h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 font-bold text-on-brand-fill hover:bg-brand-fill-hover disabled:opacity-50 cursor-pointer"
                   >
                     {testingSoc && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    Testen &amp; SoC laden
+                    {t('Testen & SoC laden', 'Test & Fetch SoC')}
                   </button>
                 )}
               </div>
@@ -930,13 +991,19 @@ Content-Type: application/json
 }
 
 function DevModeSwitch() {
+  const { t } = useI18n();
   const on = useDevModeSetting();
   return (
     <label className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-card p-4">
       <span>
-        <span className="block text-sm font-semibold text-white">Entwickler-Funktionen</span>
+        <span className="block text-sm font-semibold text-white">
+          {t('Entwickler-Funktionen', 'Developer Features')}
+        </span>
         <span className="block text-slate-400">
-          Zeigt den Android-Auto- und Bolus-Simulator in der Werkzeugleiste.
+          {t(
+            'Zeigt den Android-Auto- und Bolus-Simulator in der Werkzeugleiste.',
+            'Shows the Android Auto & Bolus simulator in the toolbar.',
+          )}
         </span>
       </span>
       <input

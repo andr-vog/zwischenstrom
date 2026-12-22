@@ -156,7 +156,7 @@ export function DestinationsPanel({
         <div className="flex items-center gap-1.5 py-1">
           <div className="flex-1 min-w-0">
             <PlaceInput
-              placeholder="Startort oder Favorit..."
+              placeholder={t('Startort oder Favorit...', 'Start or favorite...')}
               dotColor="#6ed684"
               value={origin}
               onChange={(p) => {
@@ -208,7 +208,10 @@ export function DestinationsPanel({
             )}
             <div className="flex-1 min-w-0">
               <PlaceInput
-                placeholder={`Zwischenstopp ${idx + 1} oder Favorit...`}
+                placeholder={t(
+                  `Zwischenstopp ${idx + 1} oder Favorit...`,
+                  `Stop ${idx + 1} or favorite...`,
+                )}
                 dotColor="#a855f7"
                 value={wp}
                 onChange={(p) => {
@@ -239,7 +242,10 @@ export function DestinationsPanel({
         <div className="flex items-center gap-1.5 py-1">
           <div className="flex-1 min-w-0">
             <PlaceInput
-              placeholder="Zielort oder Favorit eingeben..."
+              placeholder={t(
+                'Zielort oder Favorit eingeben...',
+                'Enter destination or favorite...',
+              )}
               dotColor="#38bdf8"
               value={destination}
               onChange={(p) => {
@@ -275,7 +281,7 @@ export function DestinationsPanel({
           onClick={() => editWaypoints([...waypoints, null], [...waypointKeys.current, newKey()])}
           className="flex h-9 items-center gap-1.5 rounded-full px-2.5 hover:bg-card disabled:opacity-40 transition cursor-pointer"
         >
-          <Plus className="h-4 w-4" /> Stopp hinzufügen
+          <Plus className="h-4 w-4" /> {t('Stopp hinzufügen', 'Add stop')}
         </button>
 
         <button
@@ -285,7 +291,7 @@ export function DestinationsPanel({
             options.roundTrip ? 'bg-brand-fill/20 text-brand' : 'text-slate-300 hover:bg-card'
           }`}
         >
-          <Repeat className="h-3.5 w-3.5" /> Hin &amp; Zurück
+          <Repeat className="h-3.5 w-3.5" /> {t('Hin & Zurück', 'Round trip')}
         </button>
 
         <button
@@ -293,7 +299,7 @@ export function DestinationsPanel({
           onClick={handleSwapEndpoints}
           className="flex h-9 items-center gap-1.5 rounded-full px-2.5 hover:bg-card transition cursor-pointer"
         >
-          <ArrowUpDown className="h-4 w-4" /> Umkehren
+          <ArrowUpDown className="h-4 w-4" /> {t('Umkehren', 'Swap')}
         </button>
       </div>
 
@@ -310,7 +316,7 @@ export function DestinationsPanel({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Als Ziel
+              {t('Als Ziel', 'As dest.')}
             </button>
             <button
               type="button"
@@ -321,7 +327,7 @@ export function DestinationsPanel({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Als Start
+              {t('Als Start', 'As start')}
             </button>
           </div>
 
@@ -330,7 +336,7 @@ export function DestinationsPanel({
             onClick={() => openPlacesView('destinations')}
             className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
           >
-            Orte verwalten
+            {t('Orte verwalten', 'Manage places')}
           </button>
         </div>
 
@@ -352,7 +358,7 @@ export function DestinationsPanel({
             }`}
           >
             <Home className="h-3.5 w-3.5" />
-            <span>{homePlace ? 'Zuhause' : '+ Zuhause'}</span>
+            <span>{homePlace ? t('Zuhause', 'Home') : t('+ Zuhause', '+ Home')}</span>
           </button>
 
           {/* Arbeit chip */}
@@ -372,7 +378,7 @@ export function DestinationsPanel({
             }`}
           >
             <Briefcase className="h-3.5 w-3.5" />
-            <span>{workPlace ? 'Arbeit' : '+ Arbeit'}</span>
+            <span>{workPlace ? t('Arbeit', 'Work') : t('+ Arbeit', '+ Work')}</span>
           </button>
 
           {/* Favorite chips */}
@@ -425,7 +431,7 @@ export function DestinationsPanel({
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            Schnellste
+            {t('Schnellste', 'Fastest')}
           </button>
           <button
             type="button"
@@ -436,7 +442,18 @@ export function DestinationsPanel({
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            Günstigste
+            {t('Günstigste', 'Cheapest')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOptions({ ...options, routeOptimizationGoal: 'scenic' })}
+            className={`rounded-full px-3 py-1 transition cursor-pointer ${
+              options.routeOptimizationGoal === 'scenic'
+                ? 'bg-sky-400 text-slate-950'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            {t('Scenic', 'Scenic')}
           </button>
         </div>
 
