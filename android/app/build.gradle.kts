@@ -20,7 +20,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.ortinga.sbrp"
+        applicationId = "com.ortinga.drive"
         minSdk = 26
         targetSdk = 36
         versionCode = resolvedVersionCode
