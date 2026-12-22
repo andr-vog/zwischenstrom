@@ -201,3 +201,13 @@ describe('#11: live-SoC requests cannot be pointed at arbitrary hosts', () => {
     }
   });
 });
+
+describe('login redirect for auth proxies', () => {
+  it('sends the browser back to the app without needing the API token', async () => {
+    const app = createApiApp(() => ({ API_TOKEN: 'top-secret' }));
+    const res = await app.request('/api/auth/login');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+});

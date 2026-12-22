@@ -1,5 +1,6 @@
 import { PlacesPanel } from './components/PlacesPanel';
 import { ChevronDown, ChevronRight, ChevronUp, Loader2, Zap } from 'lucide-react';
+import { LOGIN_PATH, SESSION_EXPIRED_MESSAGE } from './lib/apiClient';
 import { formatDuration } from './lib/exportRoute';
 import { recordProfileDeletion, recordRecentCleared, saveRecentPlaces } from './lib/storage';
 import { useFields } from './state/planner';
@@ -148,6 +149,11 @@ export default function App() {
               className="rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3 text-sm text-rose-200"
             >
               {error}
+              {error === SESSION_EXPIRED_MESSAGE && (
+                <a href={LOGIN_PATH} className="block font-bold underline py-2">
+                  Neu anmelden
+                </a>
+              )}
               <button
                 type="button"
                 className="block font-bold underline py-2"

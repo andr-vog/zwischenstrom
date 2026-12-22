@@ -23,6 +23,10 @@ export default defineConfig({
       // Critical behind Cloudflare Access so Chrome sends the CF_Authorization cookie for manifest.webmanifest
       useCredentials: true,
       includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-192.svg', 'icon-512.svg'],
+      workbox: {
+        // Navigations to /api (login redirect) must reach the network, not the cached app shell.
+        navigateFallbackDenylist: [/^\/api\//],
+      },
       manifest: {
         id: '/',
         name: 'Ortinga Drive',

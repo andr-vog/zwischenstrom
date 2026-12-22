@@ -1,5 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ApiError, readJson, UNAUTHORIZED_MESSAGE } from '../src/lib/apiClient.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApiError,
+  apiFetch,
+  readJson,
+  SESSION_EXPIRED_MESSAGE,
+  UNAUTHORIZED_MESSAGE,
+  UNREACHABLE_MESSAGE,
+} from '../src/lib/apiClient.js';
 import {
   clearTripSession,
   loadTripSession,
@@ -80,5 +87,27 @@ describe('#14: the active trip survives a reload', () => {
     saveTripSession(session);
     clearTripSession();
     expect(loadTripSession()).toBeNull();
+  });
+});
+
+describe('apiFetch explains failures without an HTTP response', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reports an auth proxy redirect as an expired session', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ type: 'opaqueredirect', status: 0 });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(apiFetch('/api/geocode?q=graz')).rejects.toThrow(SESSION_EXPIRED_MESSAGE);
+    expect(fetchMock.mock.calls[0][1].redirect).toBe('manual');
+  });
+
+  it('never shows the raw "Failed to fetch"', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(apiFetch('/api/route/plan')).rejects.toThrow(UNREACHABLE_MESSAGE);
+  });
+
+  it('keeps aborts recognisable', async () => {
+    const abort = new DOMException('Aborted', 'AbortError');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abort));
+    await expect(apiFetch('/api/geocode')).rejects.toBe(abort);
   });
 });

@@ -35,20 +35,16 @@ export function setApiToken(token: string): void {
   }
 }
 
-/**
- * fetch() for the app's own /api routes. Adds the optional server access token
- * (API_TOKEN on the server) so every call site authenticates the same way.
- */
-export function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
-  const token = getApiToken();
-  if (!token) return fetch(input, init);
-  const headers = new Headers(init.headers);
-  if (!headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
-  return fetch(input, { ...init, headers });
-}
-
 export const UNAUTHORIZED_MESSAGE =
   'Server verlangt einen Zugangstoken. Bitte in den Einstellungen unter „Server-Zugang“ eintragen.';
+
+export const SESSION_EXPIRED_MESSAGE = 'Anmeldung abgelaufen. Bitte neu anmelden.';
+export const OFFLINE_MESSAGE = 'Keine Internetverbindung.';
+export const UNREACHABLE_MESSAGE =
+  'Server nicht erreichbar. Bitte Verbindung und Anmeldung prüfen.';
+
+/** Full page navigation that bypasses the service worker, so an auth proxy can show its login. */
+export const LOGIN_PATH = '/api/auth/login';
 
 /** Error from an /api call, with a message that can be shown to the user. */
 export class ApiError extends Error {
@@ -59,6 +55,31 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/**
+ * fetch() for the app's own /api routes. Adds the optional server access token
+ * (API_TOKEN on the server) so every call site authenticates the same way.
+ *
+ * The API itself never redirects fetch() calls. A redirect therefore comes from an auth proxy
+ * in front of it (e.g. Cloudflare Access with an expired session). Following it to the
+ * foreign login page would only fail CORS with a meaningless "Failed to fetch".
+ */
+export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const token = getApiToken();
+  if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+  let res: Response;
+  try {
+    res = await fetch(input, { ...init, headers, redirect: 'manual' });
+  } catch (err) {
+    // Aborts and timeouts keep their identity; fetch() reports network failures as TypeError.
+    if (init.signal?.aborted || !(err instanceof TypeError)) throw err;
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    throw new ApiError(offline ? OFFLINE_MESSAGE : UNREACHABLE_MESSAGE, 0);
+  }
+  if (res.type === 'opaqueredirect') throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
+  return res;
 }
 
 /**

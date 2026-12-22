@@ -39,6 +39,13 @@ export function createApiApp(getEnv: () => AppEnv, overrides: Partial<PlanningPr
     });
   });
 
+  // Opened as a page navigation: an auth proxy (e.g. Cloudflare Access) shows its login first,
+  // then sends the browser back here and on to the app.
+  app.get('/api/auth/login', (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.redirect('/');
+  });
+
   // Protected by requireApiToken: lets clients verify their token.
   app.get('/api/auth/check', (c) => c.json({ ok: true }));
 

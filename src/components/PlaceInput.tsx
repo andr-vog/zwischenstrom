@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { PlaceSuggestion } from '../../shared/types';
 
 import { cleanPlaceLabel, type SelectedPlace, type LocalPlaceOption } from '../lib/places';
-import { apiFetch, readJson } from '../lib/apiClient';
+import { apiFetch, LOGIN_PATH, readJson, SESSION_EXPIRED_MESSAGE } from '../lib/apiClient';
 import { getLanguage, useI18n } from '../lib/i18n';
 export type { SelectedPlace, LocalPlaceOption } from '../lib/places';
 interface PlaceInputProps {
@@ -46,6 +46,8 @@ export function PlaceInput({
   // Read the latest typed text inside the value-sync effect without re-running it per keystroke.
   const queryRef = useRef(query);
   queryRef.current = query;
+  const selectedLabelRef = useRef(value?.label);
+  selectedLabelRef.current = value?.label;
 
   useEffect(() => {
     if (autoFocus && inputRef.current) {
@@ -80,10 +82,13 @@ export function PlaceInput({
 
   useEffect(() => {
     setLoading(false);
+    setSearchError(null);
     if (skipSearchRef.current) {
       skipSearchRef.current = false;
       return;
     }
+    // Already a chosen place (e.g. on mount): nothing to look up.
+    if (query === selectedLabelRef.current) return;
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       setSuggestions([]);
@@ -299,6 +304,11 @@ export function PlaceInput({
       {searchError && query.trim().length > 0 && !loading && (
         <p role="alert" className="mt-1 px-1 text-[11px] text-red-400">
           {t('Ortssuche fehlgeschlagen:', 'Search failed:')} {searchError}
+          {searchError === SESSION_EXPIRED_MESSAGE && (
+            <a href={LOGIN_PATH} className="ml-1 font-bold underline">
+              {t('Neu anmelden', 'Sign in again')}
+            </a>
+          )}
         </p>
       )}
 

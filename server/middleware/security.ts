@@ -24,7 +24,7 @@ export function hasValidApiToken(c: Context, env: AppEnv): boolean {
 }
 
 /** Paths reachable without the API token. The webhook has its own secret check. */
-const PUBLIC_PATHS = new Set(['/api/health', '/api/telemetry/push']);
+const PUBLIC_PATHS = new Set(['/api/health', '/api/auth/login', '/api/telemetry/push']);
 
 /**
  * Requires `Authorization: Bearer <API_TOKEN>` on every API route once API_TOKEN is set.
