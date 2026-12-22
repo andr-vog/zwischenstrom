@@ -70,6 +70,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
     private var lastChargeReadyAlertKey: String? = null
 
     // Live GPS & local charging detection
+    private var locationUpdatesActive = false
     private var lastLat: Double? = null
     private var lastLng: Double? = null
     private var lastSpeedKmh: Double = 0.0
@@ -104,8 +105,12 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
 
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onCreate(owner: LifecycleOwner) {
-                startLocationUpdates()
                 startObservers()
+            }
+
+            override fun onStart(owner: LifecycleOwner) {
+                // Also picks up a permission granted on the phone after the car session began.
+                startLocationUpdates()
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
@@ -120,6 +125,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
 
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
+        if (locationUpdatesActive) return
         val hasFine = ContextCompat.checkSelfPermission(
             carContext,
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -142,6 +148,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
                 lastLng = it.longitude
             }
             lm.requestLocationUpdates(provider, 5_000L, 25f, locationListener)
+            locationUpdatesActive = true
         }
     }
 
@@ -149,6 +156,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
         runCatching {
             locationManager?.removeUpdates(locationListener)
         }
+        locationUpdatesActive = false
     }
 
     private fun updateRemainingDistanceFromGps() {

@@ -17,12 +17,12 @@ val resolvedVersionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull()?.
 
 android {
     namespace = "com.ortinga.sbrp"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ortinga.sbrp"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = resolvedVersionCode
         versionName = "1.0.$resolvedVersionCode"
     }
