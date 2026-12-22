@@ -1,0 +1,73 @@
+import type { RoutePlanRequest } from '../shared/types.js';
+
+const MAX_WAYPOINTS = 10;
+const MAX_CHARGER_ID_LIST = 50;
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function isLatLng(v: unknown): boolean {
+  if (!v || typeof v !== 'object') return false;
+  const p = v as { lat?: unknown; lng?: unknown };
+  return (
+    isFiniteNumber(p.lat) &&
+    isFiniteNumber(p.lng) &&
+    Math.abs(p.lat) <= 90 &&
+    Math.abs(p.lng) <= 180
+  );
+}
+
+function isStringList(v: unknown): boolean {
+  return (
+    v === undefined ||
+    (Array.isArray(v) && v.length <= MAX_CHARGER_ID_LIST && v.every((x) => typeof x === 'string'))
+  );
+}
+
+/**
+ * Validates the fields of a route plan request that the physics/optimizer rely on.
+ * Bad values here (NaN, out-of-range SoC, huge waypoint lists) would otherwise produce
+ * silently wrong plans or very expensive computations. Returns an error message or null.
+ */
+export function validateRoutePlanRequest(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return 'Ungültige Anfrage.';
+  const req = body as Partial<RoutePlanRequest>;
+
+  if (!req.origin || !req.destination || !req.vehicle || !req.options) {
+    return 'Ungültige Anfrage: Start, Ziel, Fahrzeug und Optionen erforderlich.';
+  }
+  if (!isLatLng(req.origin) || !isLatLng(req.destination)) {
+    return 'Ungültige Koordinaten für Start oder Ziel.';
+  }
+  if (req.waypoints !== undefined) {
+    if (!Array.isArray(req.waypoints) || req.waypoints.length > MAX_WAYPOINTS) {
+      return `Maximal ${MAX_WAYPOINTS} Zwischenstopps erlaubt.`;
+    }
+    if (!req.waypoints.every(isLatLng)) return 'Ungültige Koordinaten bei einem Zwischenstopp.';
+  }
+
+  const usable = req.vehicle.batteryUsableKwh;
+  if (!isFiniteNumber(usable) || usable <= 0 || usable > 250) {
+    return 'Ungültige nutzbare Akkukapazität des Fahrzeugs.';
+  }
+
+  const o = req.options;
+  for (const [name, value] of [
+    ['Start-SoC', o.startSocPct],
+    ['Mindest-SoC am Lader', o.minChargerArrivalSocPct],
+    ['Mindest-SoC am Ziel', o.minDestinationSocPct],
+    ['Max. Ladeziel', o.maxChargeTargetSocPct],
+  ] as const) {
+    if (!isFiniteNumber(value) || value < 0 || value > 100) {
+      return `Ungültiger Wert für ${name} (0–100 %).`;
+    }
+  }
+
+  if (
+    !isStringList(req.lockedChargerIds) ||
+    !isStringList(req.excludedChargerIds) ||
+    !isStringList(req.favoriteChargerIds)
+  ) {
+    return 'Ungültige Liste fixierter, favorisierter oder ausgeschlossener Lader.';
+  }
+  return null;
+}

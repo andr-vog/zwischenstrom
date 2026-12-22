@@ -1,0 +1,170 @@
+import type { PlaceSuggestion } from '../../shared/types.js';
+import { providerFetch } from '../lib/http.js';
+
+const FETCH_TIMEOUT_MS = 8000;
+
+function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
+  return providerFetch(url, { ...init, provider: 'geocoding', timeoutMs: FETCH_TIMEOUT_MS });
+}
+
+async function searchTomTom(query: string, apiKey: string): Promise<PlaceSuggestion[]> {
+  const params = new URLSearchParams({
+    key: apiKey,
+    limit: '6',
+    language: 'de-AT',
+    lat: '47.6965',
+    lon: '13.3457',
+    countrySet: 'AT,DE,CH,IT,SI,CZ,SK,HU,HR,FR,NL,BE,LU',
+  });
+  const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(query)}.json?${params.toString()}`;
+  const res = await fetchWithTimeout(url);
+  if (!res.ok) {
+    throw new Error(`TomTom Search HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    results?: Array<{
+      id?: string;
+      poi?: { name?: string };
+      address?: {
+        freeformAddress?: string;
+        municipality?: string;
+        country?: string;
+      };
+      position?: { lat: number; lon: number };
+    }>;
+  };
+
+  return (data.results ?? [])
+    .filter((r) => r.position)
+    .map((r, idx) => {
+      const label = r.poi?.name || r.address?.freeformAddress || r.address?.municipality || query;
+      const sublabel = r.poi?.name ? r.address?.freeformAddress : r.address?.country;
+      return {
+        id: r.id || `tt-${idx}`,
+        label,
+        sublabel,
+        lat: r.position!.lat,
+        lng: r.position!.lon,
+        source: 'tomtom' as const,
+      };
+    });
+}
+
+async function searchPhoton(query: string): Promise<PlaceSuggestion[]> {
+  const params = new URLSearchParams({
+    q: query,
+    limit: '6',
+    lang: 'de',
+    lat: '47.6965',
+    lon: '13.3457',
+  });
+  const url = `https://photon.komoot.io/api/?${params.toString()}`;
+  const res = await fetchWithTimeout(url, {
+    headers: { 'User-Agent': 'OrtingaDrive/1.0' },
+  });
+  if (!res.ok) {
+    throw new Error(`Photon HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    features?: Array<{
+      geometry?: { coordinates?: [number, number] };
+      properties?: {
+        osm_id?: number;
+        name?: string;
+        street?: string;
+        housenumber?: string;
+        city?: string;
+        postcode?: string;
+        state?: string;
+        country?: string;
+      };
+    }>;
+  };
+
+  return (data.features ?? [])
+    .filter((f) => f.geometry?.coordinates && f.geometry.coordinates.length >= 2)
+    .map((f, idx) => {
+      const p = f.properties ?? {};
+      const streetPart = [p.street, p.housenumber].filter(Boolean).join(' ');
+      const label = p.name || streetPart || p.city || query;
+      const subParts = [
+        p.name && streetPart ? streetPart : null,
+        [p.postcode, p.city].filter(Boolean).join(' '),
+        p.state,
+        p.country,
+      ].filter((v) => v && v !== label);
+
+      return {
+        id: `ph-${p.osm_id ?? idx}-${idx}`,
+        label,
+        sublabel: subParts.join(', '),
+        lat: f.geometry!.coordinates![1],
+        lng: f.geometry!.coordinates![0],
+        source: 'photon' as const,
+      };
+    });
+}
+
+async function searchNominatim(query: string): Promise<PlaceSuggestion[]> {
+  const params = new URLSearchParams({
+    q: query,
+    format: 'jsonv2',
+    limit: '6',
+    'accept-language': 'de',
+  });
+  const url = `https://nominatim.openstreetmap.org/search?${params.toString()}`;
+  const res = await fetchWithTimeout(url, {
+    headers: { 'User-Agent': 'OrtingaDrive/1.0 (open-source-ev-planner)' },
+  });
+  if (!res.ok) {
+    throw new Error(`Nominatim HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as Array<{
+    place_id: number;
+    display_name: string;
+    lat: string;
+    lon: string;
+  }>;
+
+  return data.map((item) => {
+    const parts = item.display_name.split(',').map((s) => s.trim());
+    return {
+      id: `nom-${item.place_id}`,
+      label: parts[0] || item.display_name,
+      sublabel: parts.slice(1, 4).join(', '),
+      lat: Number(item.lat),
+      lng: Number(item.lon),
+      source: 'nominatim' as const,
+    };
+  });
+}
+
+export async function geocodePlaces(
+  query: string,
+  tomtomApiKey?: string,
+): Promise<PlaceSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  if (tomtomApiKey) {
+    try {
+      const results = await searchTomTom(trimmed, tomtomApiKey);
+      if (results.length > 0) return results;
+    } catch {
+      // Fall through to Photon
+    }
+  }
+
+  try {
+    const results = await searchPhoton(trimmed);
+    if (results.length > 0) return results;
+  } catch {
+    // Fall through to Nominatim
+  }
+
+  try {
+    return await searchNominatim(trimmed);
+  } catch {
+    return [];
+  }
+}

@@ -1,0 +1,505 @@
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface PlaceSuggestion {
+  id: string;
+  label: string;
+  sublabel?: string;
+  lat: number;
+  lng: number;
+  source: 'tomtom' | 'photon' | 'nominatim';
+}
+
+export interface ChargingCurvePoint {
+  soc: number; // 0..100
+  powerKw: number;
+}
+
+export interface VehicleProfile {
+  id: string;
+  name: string;
+  subtitle: string;
+  colorHex: string;
+  colorName: string;
+  chemistry: 'LFP' | 'NMC';
+  batteryUsableKwh: number;
+  motorPowerKw: number;
+  maxDcPowerKw: number;
+  maxAcPowerKw: number;
+  curbWeightKg: number;
+  cd: number;
+  frontalAreaM2: number;
+  rollingResistance: number;
+  drivetrainEfficiency: number;
+  regenEfficiency: number;
+  hasHeatPump: boolean;
+  hasBatteryPreconditioning: boolean;
+  wheelSizeInch: number;
+  bikeRackDragIncreasePct: number;
+  bikeRackWeightKg: number;
+  consumptionAdjustmentPct: number; // user calibration (+/- %)
+  /**
+   * Learned correction per temperature band (%), applied to each segment by its temperature.
+   * Bands without a value use consumptionAdjustmentPct. Set only on planning requests.
+   */
+  consumptionAdjustmentByBandPct?: Partial<Record<TemperatureBand, number>>;
+  /**
+   * Factors learned from recorded drives (segmentModel.ts) on air drag, rolling resistance and
+   * heating/cooling. When set, they replace the percentage correction. Set only on requests.
+   */
+  learnedFactors?: LearnedFactors;
+  referenceConsumption110Kwh100: number;
+  chargingCurve: ChargingCurvePoint[];
+}
+
+export type TemperatureBand = 'cold' | 'mild' | 'warm';
+
+export interface LearnedFactors {
+  aero: number;
+  rolling: number;
+  hvac: number;
+}
+
+/**
+ * One stretch of a recorded drive between two battery readings: the measured energy and what
+ * the uncalibrated model expected for it, split by cause. Synced with the profile.
+ */
+export interface DrivenSegment {
+  id: string;
+  tripId: string;
+  date: string;
+  vehicleId: string;
+  capacityKwh: number;
+  bikeRackMounted: boolean;
+  km: number;
+  measuredKwh: number;
+  aeroKwh: number;
+  rollingKwh: number;
+  hvacKwh: number;
+  /** Elevation, regeneration and everything not scaled by a learned factor. */
+  restKwh: number;
+  tempC: number;
+}
+
+export type NetworkPreference = 'prefer' | 'neutral' | 'avoid';
+
+export interface ChargingNetworkDef {
+  id: string;
+  name: string;
+  region: 'AT' | 'DACH' | 'EU';
+  color: string;
+  defaultPriceEurPerKwh: number;
+  keywords: string[];
+}
+
+export interface SavedPlace {
+  id: string;
+  label: string;
+  address?: string;
+  lat: number;
+  lng: number;
+  tag?: 'home' | 'work' | 'favorite';
+  updatedAt?: string;
+}
+
+export interface RecentPlace {
+  id: string;
+  label: string;
+  address?: string;
+  lat: number;
+  lng: number;
+  usedAt: string;
+}
+
+export type ChargeStopStrategy = 'optimal' | 'fewer' | 'fewest';
+export type RouteOptimizationGoal = 'fastest' | 'cheapest';
+export type WeatherMode = 'realtime' | 'seasonal' | 'manual';
+
+export interface CalibrationEntry {
+  vehicleId?: string;
+  tripId?: string;
+  capacityKwh?: number;
+  baseAdjustmentPct?: number;
+  measuredKwh?: number;
+  errorPct?: number;
+  id: string;
+  date: string;
+  routeLabel: string;
+  distanceKm: number;
+  predictedArrivalSocPct: number;
+  actualArrivalSocPct: number;
+  deltaSocPct: number;
+  bikeRackMounted: boolean;
+  avgTempC: number;
+  appliedAdjustmentPct: number;
+  /** Correction this trip alone implies: (100 + adjustment used) · measured/planned − 100. */
+  impliedAdjustmentPct?: number;
+}
+
+export interface StationNote {
+  stationId: string;
+  name: string;
+  rating: 'favorite' | 'avoid' | 'note';
+  note: string;
+  updatedAt: string;
+}
+
+export interface NearbyAmenities {
+  restroom: boolean;
+  restaurant: boolean;
+  cafe: boolean;
+  fastFood: boolean;
+  supermarket: boolean;
+  shelter: boolean;
+  highlights: string[];
+}
+
+export interface TollAdvisory {
+  id: string;
+  country: 'AT' | 'DE' | 'SI' | 'IT' | 'CH' | 'HR';
+  label: string;
+  detail: string;
+  kind: 'vignette' | 'section-toll' | 'toll' | 'igl';
+}
+
+export interface SubscriptionAdvice {
+  providerName: string;
+  monthlyFeeEur: number;
+  tripSavingsEur: number;
+  netSavingsAfterFeeEur: number;
+  summary: string;
+}
+
+export interface MealBreakOption {
+  enabled: boolean;
+  afterHours: number; // e.g. 2.0 hours
+  durationMin: number; // e.g. 35 min
+}
+
+export interface ActiveCarRoute {
+  originLabel: string;
+  destinationLabel: string;
+  destinationLat?: number;
+  destinationLng?: number;
+  totalDistanceKm: number;
+  etaMinutes: number;
+  startSocPct: number;
+  arrivalSocPct: number;
+  minChargerArrivalSocPct?: number;
+  minDestinationSocPct?: number;
+  nextChargerName: string | null;
+  nextChargerPowerKw: number | null;
+  nextChargerDistanceKm: number | null;
+  nextChargerArrivalSocPct: number | null;
+  nextChargerDepartureSocPct?: number | null;
+  nextChargerChargeMin: number | null;
+  nextChargerLat?: number | null;
+  nextChargerLng?: number | null;
+  preconditionAtKm: number | null;
+  currentRoad: string;
+  expectedSocProfile?: Array<{ km: number; socPct: number }>;
+  sentAt: string;
+}
+
+export interface ProfileDeletions {
+  favorites?: Record<string, string>;
+  recentPlaces?: Record<string, string>;
+  recentClearedAt?: string;
+  savedPlans?: Record<string, string>;
+  stationNotes?: Record<string, string>;
+  calibrationHistory?: Record<string, string>;
+}
+
+export interface SyncedUserProfile {
+  vehicles: VehicleProfile[];
+  activeVehicleId: string;
+  /** Standing preferences only; trip draft fields stay on each device (older profiles may still carry them). */
+  options: TripPreferences;
+  homePlace: SavedPlace | null;
+  workPlace: SavedPlace | null;
+  favorites: SavedPlace[];
+  recentPlaces: RecentPlace[];
+  savedPlans: SavedRoutePlan[];
+  calibrationHistory: CalibrationEntry[];
+  stationNotes?: StationNote[];
+  /** Learning data from recorded drives; append-only, newest first. */
+  drivenSegments?: DrivenSegment[];
+  deleted?: ProfileDeletions;
+  updatedAt: string;
+  /** Server-assigned, increases by one with every stored write. */
+  revision?: number;
+  /** Revision the client last received; lets the server detect edits based on the latest state. */
+  baseRevision?: number;
+}
+
+export interface RouteAvoidOptions {
+  tolls: boolean;
+  highways: boolean;
+  ferriesAndCarTrains: boolean;
+  borders: boolean;
+}
+
+export interface ChargerAmenityPrefs {
+  restroom: boolean;
+  trailerFriendly: boolean;
+  dogFriendly: boolean;
+  familyFriendly: boolean;
+}
+
+export interface ChargingCard {
+  id: string;
+  name: string;
+  enabled: boolean;
+  color: string;
+  /** Network IDs where the card's "own / partner" tariff applies (empty = applies everywhere) */
+  partnerNetworkIds: string[];
+  billingMode: 'kwh' | 'minute';
+  ownRateEur: number; // €/kWh or €/min in partner networks
+  roamingRateEur?: number; // optional €/kWh or €/min in non-partner networks (undefined = not valid outside partner nets)
+  sessionFeeEur?: number; // optional flat start fee per session
+  idleFeeAfterMin?: number; // optional blockiergebühr grace period in minutes (DC/AC)
+  idleFeePerMinEur?: number; // optional €/min after grace period
+  notes?: string;
+}
+
+export interface AdHocPriceInfo {
+  pricePerKwhEur?: number;
+  pricePerMinEur?: number;
+  sessionFeeEur?: number;
+  rawText?: string;
+  source: 'e-control';
+}
+
+export interface StopPriceQuote {
+  cardId: string;
+  cardName: string;
+  estimatedCostEur: number;
+  effectiveEurPerKwh: number;
+  billingLabel: string; // e.g. "0,49 €/kWh" or "0,45 €/Min"
+  isAdHoc?: boolean;
+  idleFeeWarning?: string;
+}
+export interface SavedRoutePlan {
+  id: string;
+  name: string;
+  origin: LatLng & { label: string };
+  destination: LatLng & { label: string };
+  waypoints: Array<LatLng & { label: string }>;
+  roundTrip: boolean;
+  savedAt: string;
+  options?: TripOptions;
+  vehicleId?: string;
+  locked?: string[];
+  excluded?: string[];
+}
+
+export interface TripOptions {
+  startSocPct: number;
+  minChargerArrivalSocPct: number;
+  minDestinationSocPct: number;
+  maxChargeTargetSocPct: number;
+  chargeStopStrategy: ChargeStopStrategy;
+  routeOptimizationGoal?: RouteOptimizationGoal;
+  mealBreak?: MealBreakOption;
+  liveBatteryTempC?: number;
+  avoid: RouteAvoidOptions;
+  useLiveTraffic: boolean;
+  allowSpeedAdjustment: boolean;
+  minChargerStalls: number;
+  amenities: ChargerAmenityPrefs;
+  weatherMode: WeatherMode;
+  maxHighwaySpeedKmh: number;
+  speedAdjustmentPct: number; // e.g. 100 = normal
+  bikeRackMounted: boolean;
+  extraWeightKg: number;
+  useLiveWeather: boolean;
+  departureTimeIso?: string; // ISO string for hourly forecast lookup (default = now)
+  roundTrip: boolean;
+  manualTempC: number;
+  manualWindKmh: number;
+  manualHeadwindMode: 'headwind' | 'tailwind' | 'calm';
+  minChargerPowerKw: number;
+  networkPreferences: Record<string, NetworkPreference>;
+  networkPricesEurPerKwh: Record<string, number>;
+  chargingCards: ChargingCard[];
+  defaultFallbackPriceEurPerKwh: number;
+  preferSingleFastStops: boolean;
+  batteryPreconditioning: boolean;
+}
+
+/** Fields that belong to one trip rather than to the user's standing preferences. */
+export type TripDraftField = 'startSocPct' | 'departureTimeIso' | 'roundTrip' | 'liveBatteryTempC';
+export type TripPreferences = Omit<TripOptions, TripDraftField> &
+  Partial<Pick<TripOptions, TripDraftField>>;
+
+export interface RoutePlanRequest {
+  origin: LatLng & { label?: string };
+  destination: LatLng & { label?: string };
+  waypoints?: Array<LatLng & { label?: string }>;
+  vehicle: VehicleProfile;
+  options: TripOptions;
+  tomtomApiKey?: string;
+  econtrolApiKey?: string;
+  ocmApiKey?: string;
+  includeAlternatives?: boolean;
+  lockedChargerIds?: string[];
+  excludedChargerIds?: string[];
+  favoriteChargerIds?: string[];
+}
+
+export interface ChargerAvailability {
+  total: number;
+  available: number;
+  occupied: number;
+  outOfService: number;
+  unknown: number;
+  updatedAt?: string;
+}
+
+export interface ChargerStation {
+  id: string;
+  name: string;
+  operator: string;
+  networkId: string | null;
+  lat: number;
+  lng: number;
+  address?: string;
+  maxPowerKw: number;
+  connectorTypes: string[];
+  stallCount?: number;
+  distanceFromRouteKm: number;
+  routeKm: number;
+  source: 'tomtom' | 'overpass' | 'openchargemap';
+  availabilityId?: string;
+  availability?: ChargerAvailability;
+  adHocPrice?: AdHocPriceInfo;
+  amenitiesText?: string;
+}
+
+export interface PlannedChargingStop {
+  station: ChargerStation;
+  arrivalSocPct: number;
+  departureSocPct: number;
+  energyAddedKwh: number;
+  chargeTimeMin: number;
+  overheadTimeMin: number;
+  avgChargePowerKw: number;
+  peakChargePowerKw: number;
+  distanceFromStartKm: number;
+  detourKm: number;
+  estimatedCostEur: number;
+  priceEurPerKwh: number;
+  bestCardQuote?: StopPriceQuote;
+  adHocQuote?: StopPriceQuote;
+  allQuotes?: StopPriceQuote[];
+  nearbyAmenities?: NearbyAmenities;
+  preconditioningEnergyKwh?: number;
+  preconditioningRecommendedMinBefore?: number;
+  coldBatteryWarning?: string;
+  isMealBreakStop?: boolean;
+  alternatives: ChargerStation[];
+}
+
+export interface RouteProfilePoint {
+  lat: number;
+  lng: number;
+  distanceKm: number;
+  elevationM: number;
+  socPct: number;
+  speedKmh: number;
+  tempC: number;
+  headwindKmh: number;
+  consumptionKwhPer100: number;
+  isChargingStop?: boolean;
+  stopName?: string;
+}
+
+export interface EnergyBreakdown {
+  totalKwh: number;
+  aerodynamicKwh: number;
+  rollingKwh: number;
+  elevationNetKwh: number;
+  elevationClimbKwh: number;
+  regenRecoveredKwh: number;
+  hvacAndAuxKwh: number;
+  windImpactKwh: number;
+}
+
+export interface WeatherSummary {
+  source: 'open-meteo' | 'manual';
+  avgTempC: number;
+  minTempC: number;
+  maxTempC: number;
+  avgHeadwindKmh: number; // positive = headwind, negative = tailwind
+  maxWindKmh: number;
+  precipitationMm: number;
+}
+
+export type RouteAlternativeOption = Omit<RoutePlanResponse, 'alternatives'> & {
+  id: string;
+  label: string;
+};
+
+export interface RoutePlanResponse {
+  routingProvider: 'tomtom' | 'osrm';
+  chargerProvider: 'tomtom' | 'overpass' | 'ocm' | 'mixed' | 'none';
+  origin: LatLng & { label: string };
+  destination: LatLng & { label: string };
+  waypoints: Array<LatLng & { label: string }>;
+  roundTrip: boolean;
+  reroutedThroughChargers: boolean;
+  geometry: Array<[number, number]>; // [lng, lat]
+  profile: RouteProfilePoint[];
+  chargingStops: PlannedChargingStop[];
+  corridorChargers: ChargerStation[];
+  alternatives?: RouteAlternativeOption[];
+  tollAdvisories?: TollAdvisory[];
+  subscriptionAdvice?: SubscriptionAdvice[];
+  summary: {
+    totalDistanceKm: number;
+    drivingTimeMin: number;
+    trafficDelayMin: number;
+    chargingTimeMin: number;
+    totalTripTimeMin: number;
+    startSocPct: number;
+    arrivalSocPct: number;
+    avgConsumptionKwh100: number;
+    totalEnergyConsumedKwh: number;
+    totalEnergyChargedKwh: number;
+    estimatedChargingCostEur: number;
+    reachableWithoutCharging: boolean;
+  };
+  energyBreakdown: EnergyBreakdown;
+  weather: WeatherSummary;
+  warnings: string[];
+  computedAt: string;
+}
+
+export interface LiveSocConfig {
+  provider: 'none' | 'homeassistant' | 'evcc' | 'webhook';
+  haUrl: string;
+  haToken: string;
+  haSocEntity: string;
+  haChargingEntity: string;
+  haLocationEntity: string;
+  evccUrl: string;
+  evccVehicleName: string;
+  webhookSecret: string;
+}
+
+export interface LiveSocReading {
+  socPct: number;
+  isCharging?: boolean;
+  rangeKm?: number;
+  batteryTempC?: number;
+  chargingPowerKw?: number;
+  ambientTempC?: number;
+  odometerKm?: number;
+  speedKmh?: number;
+  lat?: number;
+  lng?: number;
+  updatedAt: string;
+  source: string;
+}

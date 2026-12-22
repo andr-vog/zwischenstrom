@@ -1,0 +1,38 @@
+import type { LatLng, RoutePlanRequest } from '../../shared/types.js';
+import { enrichStopsWithNearbyAmenities } from '../services/amenities.js';
+import { enrichStopsWithTomTomAvailability, findCorridorChargers } from '../services/chargers.js';
+import { enrichChargersWithEControl } from '../services/econtrol.js';
+import { calculateRawRoute, calculateRouteAlternatives } from '../services/routing.js';
+import { enrichRouteWithElevationAndWeather } from '../services/weatherElevation.js';
+import type { AppEnv } from '../environment.js';
+import { getCachedJson, setCachedJson } from '../services/kvCache.js';
+export function defaultProviders() {
+  const cache = { get: getCachedJson, put: setCachedJson };
+  return {
+    cache,
+    calculateRawRoute,
+    calculateRouteAlternatives,
+    findCorridorChargers,
+    enrichStopsWithTomTomAvailability,
+    enrichChargersWithEControl,
+    enrichRouteWithElevationAndWeather,
+    enrichStopsWithNearbyAmenities,
+  };
+}
+type Defaults = ReturnType<typeof defaultProviders>;
+export type PlanningProviders = Omit<Defaults, 'cache'> & { cache?: Defaults['cache'] };
+export function providerConfig(req: RoutePlanRequest, env: AppEnv) {
+  const tomtomApiKey = (req.tomtomApiKey || env.TOMTOM_API_KEY || '').trim() || undefined;
+  const econtrolApiKey = (req.econtrolApiKey || env.ECONTROL_API_KEY || '').trim() || undefined;
+  const ocmApiKey = (req.ocmApiKey || env.OCM_API_KEY || '').trim() || undefined;
+  const econtrolReferer = (env.ECONTROL_REFERER || '').trim() || undefined;
+
+  return { tomtomApiKey, ocmApiKey, econtrolApiKey, econtrolReferer };
+}
+export type PlanningContext = ReturnType<typeof providerConfig> & {
+  req: RoutePlanRequest;
+  env: AppEnv;
+  providers: PlanningProviders;
+  baseRoutePoints: LatLng[];
+  useLiveTraffic: boolean;
+};

@@ -1,0 +1,21 @@
+{
+  "description": "Shared test vectors: tests/bolusWizard.test.ts (TypeScript) and BolusCalculatorVectorsTest.kt (Kotlin) must both produce these results. Avoid exact .5 ties of the pump step: Kotlin round() is half-even, JS Math.round is half-up (difference at most one step).",
+  "profile": {
+    "icrGramsPerUnit": 10,
+    "isfMgDlPerUnit": 40,
+    "targetBgMgDl": 110,
+    "pumpStepUnits": 0.05,
+    "maxBolusUnits": 8,
+    "lowGuardMgDl": 75
+  },
+  "cases": [
+    { "name": "meal with correction and IOB", "carbsGrams": 30, "currentBgMgDl": 150, "iobUnits": 1.2, "cobGrams": 0, "expectedUnits": 2.8, "blocked": false, "capped": false },
+    { "name": "carbs only at target", "carbsGrams": 45, "currentBgMgDl": 110, "iobUnits": 0, "cobGrams": 0, "expectedUnits": 4.5, "blocked": false, "capped": false },
+    { "name": "IOB larger than need floors at zero", "carbsGrams": 10, "currentBgMgDl": 110, "iobUnits": 3, "cobGrams": 0, "expectedUnits": 0, "blocked": false, "capped": false },
+    { "name": "hypo guard at threshold", "carbsGrams": 15, "currentBgMgDl": 75, "iobUnits": 0, "cobGrams": 0, "expectedUnits": 0, "blocked": true, "capped": false },
+    { "name": "below target reduces dose", "carbsGrams": 20, "currentBgMgDl": 90, "iobUnits": 0, "cobGrams": 0, "expectedUnits": 1.5, "blocked": false, "capped": false },
+    { "name": "capped by max bolus", "carbsGrams": 150, "currentBgMgDl": 250, "iobUnits": 0, "cobGrams": 0, "expectedUnits": 8, "blocked": false, "capped": true },
+    { "name": "rounds to pump step", "carbsGrams": 33, "currentBgMgDl": 110, "iobUnits": 0, "cobGrams": 0, "expectedUnits": 3.3, "blocked": false, "capped": false },
+    { "name": "odd ratio rounds to 0.05", "carbsGrams": 7, "currentBgMgDl": 131, "iobUnits": 0.13, "cobGrams": 0, "expectedUnits": 1.1, "blocked": false, "capped": false }
+  ]
+}

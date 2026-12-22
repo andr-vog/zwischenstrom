@@ -1,0 +1,283 @@
+import { useRoutePlanner } from '../lib/useRoutePlanner';
+import { routeStatus } from '../../shared/journey';
+import { buildEffectivePlanRequest, selectRoute } from '../lib/planning';
+import { useSheet } from '../lib/useSheet';
+import { useEffect, useRef, useState } from 'react';
+import { clearTripSession, loadTripSession, saveTripSession } from '../lib/tripSession';
+import type { TripOptions, VehicleProfile } from '../../shared/types';
+import { DEFAULT_VEHICLES } from '../../shared/vehicles';
+import { pushRecentPlace } from '../lib/storage';
+import { type SelectedPlace, isSameCoords } from '../lib/places';
+import { useFields } from '../state/planner';
+
+export function usePlanning(sheet: ReturnType<typeof useSheet>) {
+  const {
+    vehicles,
+    activeVehicleId,
+    options,
+    tomtomKey,
+    econtrolKey,
+    ocmKey,
+    homePlace,
+    workPlace,
+    favorites,
+    setRecentPlaces,
+    calibrationHistory,
+    drivenSegments,
+    stationNotes,
+    origin,
+    setOrigin,
+    destination,
+    setDestination,
+    waypoints,
+    setWaypoints,
+    cardView,
+    setCardView,
+    setReviewTrip,
+    lockedChargerIds,
+    setLockedChargerIds,
+    excludedChargerIds,
+    setExcludedChargerIds,
+    showVehicleModal,
+    showSettingsModal,
+    showPlanOptionsModal,
+    setPanelOpen,
+  } = useFields(
+    'vehicles',
+    'activeVehicleId',
+    'options',
+    'tomtomKey',
+    'econtrolKey',
+    'ocmKey',
+    'homePlace',
+    'workPlace',
+    'favorites',
+    'setRecentPlaces',
+    'calibrationHistory',
+    'drivenSegments',
+    'stationNotes',
+    'origin',
+    'setOrigin',
+    'destination',
+    'setDestination',
+    'waypoints',
+    'setWaypoints',
+    'cardView',
+    'setCardView',
+    'setReviewTrip',
+    'lockedChargerIds',
+    'setLockedChargerIds',
+    'excludedChargerIds',
+    'setExcludedChargerIds',
+    'showVehicleModal',
+    'showSettingsModal',
+    'showPlanOptionsModal',
+    'setPanelOpen',
+  );
+  // Restore an interrupted trip once (reload, PWA killed, service-worker update).
+  const [restored] = useState(loadTripSession);
+  const { plan, setPlan, planning, plannedInputs, adjustment, error, setError, cancel, calculate } =
+    useRoutePlanner(restored);
+  useEffect(() => {
+    if (!restored) return;
+    setOrigin(restored.origin);
+    setDestination(restored.destination);
+    setWaypoints(restored.waypoints);
+    if (restored.cardView === 'result' || restored.cardView === 'drive') {
+      setCardView(restored.cardView);
+      setPanelOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once with the restored session
+  }, []);
+  useEffect(() => {
+    // Only an open result or a running drive is worth restoring.
+    if (!plan || (cardView !== 'result' && cardView !== 'drive')) {
+      clearTripSession();
+      return;
+    }
+    saveTripSession({ plan, plannedInputs, adjustment, origin, destination, waypoints, cardView });
+  }, [plan, plannedInputs, adjustment, origin, destination, waypoints, cardView]);
+  const activeVehicle =
+    vehicles.find((v) => v.id === activeVehicleId) ?? vehicles[0] ?? DEFAULT_VEHICLES[0];
+  const handleSelectAlternative = (altId: string) => {
+    setPlan((current) => (current ? selectRoute(current, altId) : null));
+    sheet.setLevel(2);
+    sheet.body.current?.scrollTo(0, 0);
+  };
+
+  const currentPlan = buildEffectivePlanRequest({
+    origin,
+    destination,
+    waypoints,
+    vehicle: activeVehicle,
+    options,
+    calibrationHistory,
+    drivenSegments,
+    stationNotes,
+    lockedChargerIds,
+    excludedChargerIds,
+    tomtomKey,
+    econtrolKey,
+    ocmKey,
+  });
+  const currentInputs = currentPlan.fingerprint;
+  const stale = currentInputs !== plannedInputs;
+  const status: ReturnType<typeof routeStatus> = plan
+    ? routeStatus(plan, options, lockedChargerIds)
+    : 'incomplete';
+
+  const runPlan = async (overrides?: {
+    origin?: SelectedPlace | null;
+    destination?: SelectedPlace | null;
+    waypoints?: Array<SelectedPlace | null>;
+    options?: TripOptions;
+    vehicle?: VehicleProfile;
+    locked?: string[];
+    excluded?: string[];
+    stayInDrive?: boolean;
+  }) => {
+    const useOrigin = overrides?.origin !== undefined ? overrides.origin : origin;
+    const useDest = overrides?.destination !== undefined ? overrides.destination : destination;
+    const rawWaypoints = overrides?.waypoints ?? waypoints;
+    const useOptions = overrides?.options ?? options;
+    const useLocked = overrides?.locked ?? lockedChargerIds;
+    const useExcluded = overrides?.excluded ?? excludedChargerIds;
+    const vehicle = overrides?.vehicle ?? activeVehicle;
+
+    const { payload, fingerprint } = buildEffectivePlanRequest({
+      origin: useOrigin,
+      destination: useDest,
+      waypoints: rawWaypoints,
+      vehicle,
+      options: useOptions,
+      calibrationHistory,
+      drivenSegments,
+      stationNotes,
+      lockedChargerIds: useLocked,
+      excludedChargerIds: useExcluded,
+      tomtomKey,
+      econtrolKey,
+      ocmKey,
+    });
+
+    if (!payload || !useOrigin || !useDest) {
+      setError('Bitte wähle Start, Ziel und alle Zwischenstopps aus der Vorschlagsliste aus.');
+      return;
+    }
+
+    setPanelOpen(true);
+    const result = await calculate(payload, fingerprint);
+    if (result === undefined) return undefined;
+    if (overrides?.stayInDrive) {
+      return result;
+    }
+    sheet.setLevel(2);
+    sheet.body.current?.scrollTo(0, 0);
+    if (result) {
+      setReviewTrip(false);
+      const matchedKnown =
+        (homePlace && isSameCoords(homePlace, useDest) ? homePlace : null) ??
+        (workPlace && isSameCoords(workPlace, useDest) ? workPlace : null) ??
+        favorites.find((f) => isSameCoords(f, useDest)) ??
+        null;
+      setRecentPlaces((prev) =>
+        pushRecentPlace(prev, {
+          label: matchedKnown ? matchedKnown.label : useDest.label,
+          address: matchedKnown?.address ?? useDest.label,
+          lat: useDest.lat,
+          lng: useDest.lng,
+        }),
+      );
+      setCardView('result');
+      setPanelOpen(true);
+    }
+  };
+
+  // The auto-replan timer must call the runPlan of the latest render, not the one captured
+  // when the timer was scheduled.
+  const runPlanRef = useRef(runPlan);
+  runPlanRef.current = runPlan;
+
+  useEffect(() => {
+    if (
+      cardView !== 'result' ||
+      !stale ||
+      planning ||
+      error ||
+      !origin ||
+      !destination ||
+      showVehicleModal ||
+      showSettingsModal ||
+      showPlanOptionsModal
+    )
+      return;
+    const timer = setTimeout(() => runPlanRef.current(), 650);
+    return () => clearTimeout(timer);
+  }, [
+    currentInputs,
+    cardView,
+    stale,
+    planning,
+    error,
+    showVehicleModal,
+    showSettingsModal,
+    showPlanOptionsModal,
+    origin,
+    destination,
+  ]);
+
+  const handleSwapEndpoints = () => {
+    setOrigin(destination);
+    setDestination(origin);
+    setWaypoints([...waypoints].reverse());
+    setLockedChargerIds([]);
+    setExcludedChargerIds([]);
+  };
+
+  const handleExcludeCharger = (chargerId: string) => {
+    const nextExcluded = [...excludedChargerIds, chargerId];
+    const nextLocked = lockedChargerIds.filter((id) => id !== chargerId);
+    setExcludedChargerIds(nextExcluded);
+    setLockedChargerIds(nextLocked);
+    runPlan({ locked: nextLocked, excluded: nextExcluded });
+  };
+
+  const handleLockCharger = (chargerId: string) => {
+    const nextLocked = Array.from(new Set([...lockedChargerIds, chargerId]));
+    const nextExcluded = excludedChargerIds.filter((id) => id !== chargerId);
+    setLockedChargerIds(nextLocked);
+    setExcludedChargerIds(nextExcluded);
+    runPlan({ locked: nextLocked, excluded: nextExcluded });
+  };
+
+  const handleSwapCharger = (oldId: string, newId: string) => {
+    const nextExcluded = Array.from(new Set([...excludedChargerIds, oldId])).filter(
+      (id) => id !== newId,
+    );
+    const nextLocked = Array.from(
+      new Set([...lockedChargerIds.filter((id) => id !== oldId), newId]),
+    );
+    setExcludedChargerIds(nextExcluded);
+    setLockedChargerIds(nextLocked);
+    runPlan({ locked: nextLocked, excluded: nextExcluded });
+  };
+
+  return {
+    activeVehicle,
+    plan,
+    setPlan,
+    planning,
+    adjustment,
+    cancel,
+    error,
+    setError,
+    stale,
+    status,
+    runPlan,
+    handleSwapEndpoints,
+    handleExcludeCharger,
+    handleLockCharger,
+    handleSwapCharger,
+    handleSelectAlternative,
+  } as const;
+}

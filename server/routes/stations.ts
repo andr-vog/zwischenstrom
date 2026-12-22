@@ -1,0 +1,109 @@
+import { Hono } from 'hono';
+import { fetchTomTomAvailability, findNearbyDestinationChargers } from '../services/chargers.js';
+import { enrichChargersWithEControl, testEControlKey } from '../services/econtrol.js';
+import { geocodePlaces } from '../services/geocoding.js';
+import type { AppEnv } from '../environment.js';
+import { providerFetch } from '../lib/http.js';
+export function registerStations(app: Hono, getEnv: () => AppEnv) {
+  // Destination Charger Finder ("Lader am Ziel": AC 11/22 kW & DC within ~1.5 km)
+  app.post('/api/chargers/nearby', async (c) => {
+    const env = getEnv();
+    const body = (await c.req.json().catch(() => ({}))) as {
+      lat?: number;
+      lng?: number;
+      radiusM?: number;
+      tomtomApiKey?: string;
+      econtrolApiKey?: string;
+    };
+    if (
+      typeof body.lat !== 'number' ||
+      typeof body.lng !== 'number' ||
+      !Number.isFinite(body.lat) ||
+      !Number.isFinite(body.lng)
+    ) {
+      return c.json({ ok: false, chargers: [], error: 'Koordinaten erforderlich.' }, 400);
+    }
+    const tomtomKey = (body.tomtomApiKey || env.TOMTOM_API_KEY || '').trim() || undefined;
+    const econtrolKey = (body.econtrolApiKey || env.ECONTROL_API_KEY || '').trim() || undefined;
+    const econtrolReferer = env.ECONTROL_REFERER || new URL(c.req.url).origin;
+
+    const chargers = await findNearbyDestinationChargers(
+      body.lat,
+      body.lng,
+      body.radiusM ?? 1600,
+      tomtomKey,
+    );
+    if (econtrolKey && chargers.length > 0) {
+      await enrichChargersWithEControl(chargers, econtrolKey, econtrolReferer);
+    }
+    return c.json({ ok: true, chargers });
+  });
+
+  // Live Charger Stall Availability refresh (used in Live Drive Mode)
+  app.post('/api/chargers/availability', async (c) => {
+    const env = getEnv();
+    const body = (await c.req.json().catch(() => ({}))) as {
+      availabilityId?: string;
+      tomtomApiKey?: string;
+    };
+    const apiKey = (body.tomtomApiKey || env.TOMTOM_API_KEY || '').trim();
+    if (!apiKey || !body.availabilityId) {
+      return c.json({ ok: false, availability: null });
+    }
+    const availability = await fetchTomTomAvailability(body.availabilityId, apiKey);
+    return c.json({ ok: Boolean(availability), availability: availability ?? null });
+  });
+
+  app.get('/api/geocode', async (c) => {
+    const q = c.req.query('q') || '';
+    const clientKey = c.req.header('x-tomtom-key') || undefined;
+    const tomtomKey = clientKey || getEnv().TOMTOM_API_KEY || undefined;
+    const results = await geocodePlaces(q, tomtomKey);
+    return c.json({ results });
+  });
+
+  app.post('/api/test-tomtom', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string };
+    const apiKey = (body.apiKey || getEnv().TOMTOM_API_KEY || '').trim();
+    if (!apiKey) {
+      return c.json({ ok: false, message: 'Kein TomTom API-Key angegeben.' }, 400);
+    }
+
+    try {
+      const url = `https://api.tomtom.com/search/2/search/Wien.json?key=${encodeURIComponent(apiKey)}&limit=1`;
+      const res = await providerFetch(url, { provider: 'tomtom', timeoutMs: 8000, retries: 0 });
+      if (!res.ok) {
+        return c.json(
+          {
+            ok: false,
+            message: `TomTom lehnte den Key ab (HTTP ${res.status}). Prüfe ob der Key für Search & Routing API aktiviert ist.`,
+          },
+          200,
+        );
+      }
+      return c.json({
+        ok: true,
+        message:
+          'TomTom API-Key funktioniert! Live-Verkehr & Live-Ladestations-Belegung sind aktiv.',
+      });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          message: `Verbindungsfehler zu TomTom: ${err instanceof Error ? err.message : 'Unbekannt'}`,
+        },
+        502,
+      );
+    }
+  });
+
+  app.post('/api/test-econtrol', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string };
+    const env = getEnv();
+    const apiKey = (body.apiKey || env.ECONTROL_API_KEY || '').trim();
+    const referer = env.ECONTROL_REFERER || new URL(c.req.url).origin;
+    const result = await testEControlKey(apiKey, referer);
+    // A rejected key is a valid test result, not a server error.
+    return c.json(result);
+  });
+}

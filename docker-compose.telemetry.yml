@@ -1,0 +1,112 @@
+# Synology NAS / Portainer Stack für VW ID.3 Live-Telemetrie
+# Kombiniert:
+#  1. Mosquitto MQTT-Broker (empfängt Daten von WiCAN Pro OBD2 & CarConnectivity)
+#  2. CarConnectivity-MQTT (zieht Live-SoC, GPS & Ladestatus vom VW ID.3)
+#  3. Ortinga-Bridge (leitet Live-SoC & Akkutemperatur sicher an https://drive.example.com/api/telemetry/push weiter)
+#
+# Einrichtung in Portainer:
+#  - Als neuen Stack anlegen
+#  - Umgebungsvariablen (Environment) setzen:
+#      SBRP_URL=https://drive.example.com
+#      WEBHOOK_SECRET=dein-geheimes-token
+#      CF_ACCESS_CLIENT_ID=deine-cf-service-token-id
+#      CF_ACCESS_CLIENT_SECRET=dein-cf-service-token-secret
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: sbrp-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    command: >
+      sh -c "printf 'listener 1883\nallow_anonymous true\n' > /mosquitto/config/mosquitto.conf
+      && exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf"
+
+  # VW ID.3 Cloud-Telemetrie (Alternative/Ergänzung zu WiCAN Pro)
+  # Config-Datei unter ./carconnectivity/carconnectivity.json anlegen (siehe https://github.com/tillsteinbach/CarConnectivity)
+  carconnectivity:
+    image: tillsteinbach/carconnectivity-mqtt:latest
+    container_name: sbrp-carconnectivity
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    volumes:
+      - ./carconnectivity/carconnectivity.json:/carconnectivity.json:ro
+
+  # Leichtgewichtige MQTT -> Ortinga Drive Webhook-Bridge
+  # Lauscht auf WiCAN Pro (wican/+/can/status) und CarConnectivity (carconnectivity/garage/+/drives/primary/level)
+  telemetry-bridge:
+    image: node:22-alpine
+    container_name: sbrp-telemetry-bridge
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    environment:
+      - MQTT_HOST=mosquitto
+      - SBRP_URL=${SBRP_URL:-https://drive.example.com}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-}
+      - CF_ACCESS_CLIENT_ID=${CF_ACCESS_CLIENT_ID:-}
+      - CF_ACCESS_CLIENT_SECRET=${CF_ACCESS_CLIENT_SECRET:-}
+    command: >
+      sh -c "npm install --no-save mqtt >/dev/null 2>&1 && node -e '
+      const mqtt = require(\"mqtt\");
+      const client = mqtt.connect(\"mqtt://\" + process.env.MQTT_HOST + \":1883\");
+      let state = { soc: null, batteryTempC: null, isCharging: false, lat: null, lng: null, source: \"WiCAN / MQTT\" };
+      let lastPush = 0;
+
+      async function pushIfReady(force = false) {
+        if (typeof state.soc !== \"number\") return;
+        const now = Date.now();
+        if (!force && now - lastPush < 15000) return;
+        lastPush = now;
+        const headers = { \"Content-Type\": \"application/json\" };
+        if (process.env.WEBHOOK_SECRET) headers[\"x-webhook-secret\"] = process.env.WEBHOOK_SECRET;
+        if (process.env.CF_ACCESS_CLIENT_ID) headers[\"CF-Access-Client-Id\"] = process.env.CF_ACCESS_CLIENT_ID;
+        if (process.env.CF_ACCESS_CLIENT_SECRET) headers[\"CF-Access-Client-Secret\"] = process.env.CF_ACCESS_CLIENT_SECRET;
+        try {
+          const res = await fetch(process.env.SBRP_URL + \"/api/telemetry/push\", {
+            method: \"POST\", headers, body: JSON.stringify(state)
+          });
+          console.log(\"Pushed telemetry:\", res.status, state.soc + \"%\", state.batteryTempC ?? \"-\", \"°C\");
+        } catch (e) { console.error(\"Push failed:\", e.message); }
+      }
+
+      client.on(\"connect\", () => {
+        console.log(\"MQTT Bridge verbunden.\");
+        client.subscribe([\"wican/#\", \"carconnectivity/#\"]);
+      });
+
+      client.on(\"message\", (topic, payload) => {
+        const txt = payload.toString().trim();
+        // WiCAN Pro JSON auto-PID payloads (VW MEB profile)
+        if (topic.startsWith(\"wican/\") && txt.startsWith(\"{\")) {
+          try {
+            const j = JSON.parse(txt);
+            const soc = Number(j.SOC ?? j.soc ?? j.HV_SOC);
+            const temp = Number(j.HV_BATT_TEMP ?? j.batt_temp ?? j.batteryTempC);
+            if (Number.isFinite(soc) && soc >= 0 && soc <= 100) {
+              state.soc = soc;
+              state.source = \"WiCAN Pro\";
+            }
+            if (Number.isFinite(temp) && temp > -40 && temp < 80) state.batteryTempC = temp;
+            pushIfReady();
+          } catch {}
+        }
+        // CarConnectivity MQTT topics
+        if (topic.endsWith(\"/drives/primary/level\")) {
+          const v = Number(txt);
+          if (Number.isFinite(v)) { state.soc = v; state.source = \"CarConnectivity (VW ID.3)\"; pushIfReady(); }
+        }
+        if (topic.endsWith(\"/position/latitude\")) { const v = Number(txt); if (Number.isFinite(v)) state.lat = v; }
+        if (topic.endsWith(\"/position/longitude\")) { const v = Number(txt); if (Number.isFinite(v)) state.lng = v; }
+        if (topic.endsWith(\"/charging/state\")) { state.isCharging = txt.toLowerCase().includes(\"charging\"); pushIfReady(true); }
+      });
+      '"
+
+volumes:
+  mosquitto_data:
+  mosquitto_log:

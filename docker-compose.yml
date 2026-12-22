@@ -1,0 +1,39 @@
+# Self-hosting stack for Docker / Portainer / NAS
+services:
+  ortinga-drive:
+    build: .
+    container_name: ortinga-drive
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      - ortinga_data:/data
+    environment:
+      - PORT=8787
+      # Persistent JSON KV store for profile sync, calibration, trip logs, active routes & live telemetry
+      - DATA_DIR=/data
+      # Optional: Free TomTom API key (live traffic & live charger stall availability)
+      - TOMTOM_API_KEY=${TOMTOM_API_KEY:-}
+      # Optional (Austria): E-Control Ladestellen API key & registered domain referer
+      - ECONTROL_API_KEY=${ECONTROL_API_KEY:-}
+      - ECONTROL_REFERER=${ECONTROL_REFERER:-}
+      # Optional: OpenChargeMap API key (extra EU charger coverage)
+      - OCM_API_KEY=${OCM_API_KEY:-}
+      # Optional: Home Assistant for live vehicle SoC
+      - HA_URL=${HA_URL:-}
+      - HA_TOKEN=${HA_TOKEN:-}
+      - HA_SOC_ENTITY=${HA_SOC_ENTITY:-sensor.ev_battery_level}
+      # Optional: EVCC on your local network (e.g. http://evcc.local:7070)
+      - EVCC_URL=${EVCC_URL:-}
+      # Optional: Secret header (X-Webhook-Secret) for POST /api/telemetry/push (WiCAN / OBD2 / Shortcuts)
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-}
+      # Strongly recommended if exposed outside your LAN:
+      # Bearer token required on all /api routes (Web: Settings -> Server Access; Android: API Token)
+      - API_TOKEN=${API_TOKEN:-}
+      # Optional: Comma-separated cross-origin domains allowed to call the API
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+      # Optional: Allow live-SoC requests to client-supplied EVCC/HA URLs (default: only env URLs or with API_TOKEN)
+      - ALLOW_CLIENT_TELEMETRY_URLS=${ALLOW_CLIENT_TELEMETRY_URLS:-}
+
+volumes:
+  ortinga_data:

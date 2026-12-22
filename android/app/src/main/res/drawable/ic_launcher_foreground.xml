@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer emerald route ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#6ED684"
+        android:strokeWidth="4.5"
+        android:pathData="M54,24A30,30 0 1,1 54,84A30,30 0 1,1 54,24Z" />
+    <!-- EV lightning bolt -->
+    <path
+        android:fillColor="#6ED684"
+        android:pathData="M58,31L39,57H53L49,77L69,50H55L58,31Z" />
+</vector>

@@ -1,0 +1,174 @@
+import { itinerary } from '../../shared/journey';
+import type { RoutePlanResponse } from '../../shared/types';
+
+function buildSortedIntermediateCoords(plan: RoutePlanResponse): string[] {
+  return itinerary(plan).map(({ place }) => place.lat.toFixed(6) + ',' + place.lng.toFixed(6));
+}
+
+export function buildGoogleMapsUrl(plan: RoutePlanResponse): string {
+  const origin = `${plan.origin.lat.toFixed(6)},${plan.origin.lng.toFixed(6)}`;
+  const destPt = plan.roundTrip ? plan.origin : plan.destination;
+  const destination = `${destPt.lat.toFixed(6)},${destPt.lng.toFixed(6)}`;
+  const params = new URLSearchParams({
+    api: '1',
+    origin,
+    destination,
+    travelmode: 'driving',
+  });
+
+  const midpoints = buildSortedIntermediateCoords(plan);
+  if (midpoints.length > 0) {
+    params.set('waypoints', midpoints.join('|'));
+  }
+
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+export function buildAppleMapsUrl(plan: RoutePlanResponse): string {
+  const saddr = `${plan.origin.lat.toFixed(6)},${plan.origin.lng.toFixed(6)}`;
+  const destPt = plan.roundTrip ? plan.origin : plan.destination;
+  const midpoints = buildSortedIntermediateCoords(plan);
+  const stops = [...midpoints, `${destPt.lat.toFixed(6)},${destPt.lng.toFixed(6)}`];
+  const daddr = stops.join('+to:');
+  return `https://maps.apple.com/?saddr=${encodeURIComponent(saddr)}&daddr=${daddr}&dirflg=d`;
+}
+
+export interface SharedRoutePayload {
+  origin: { label: string; lat: number; lng: number };
+  destination: { label: string; lat: number; lng: number };
+  waypoints: RoutePlanResponse['waypoints'];
+  roundTrip?: boolean;
+  startSocPct?: number;
+  bikeRackMounted?: boolean;
+  departureTimeIso?: string;
+}
+
+export function buildShareRouteUrl(
+  plan: RoutePlanResponse,
+  opts?: { startSocPct?: number; bikeRackMounted?: boolean; departureTimeIso?: string },
+): string {
+  const url = new URL(window.location.origin + window.location.pathname);
+  url.searchParams.set(
+    'o',
+    `${plan.origin.lat.toFixed(5)},${plan.origin.lng.toFixed(5)},${plan.origin.label.slice(0, 40)}`,
+  );
+  url.searchParams.set(
+    'd',
+    `${plan.destination.lat.toFixed(5)},${plan.destination.lng.toFixed(5)},${plan.destination.label.slice(0, 40)}`,
+  );
+  for (const w of plan.waypoints ?? []) {
+    url.searchParams.append(
+      'via',
+      [w.lat.toFixed(6), w.lng.toFixed(6), w.label.slice(0, 80)].join(','),
+    );
+  }
+  if (plan.roundTrip) url.searchParams.set('rt', '1');
+  if (typeof opts?.startSocPct === 'number') {
+    url.searchParams.set('soc', String(Math.round(opts.startSocPct)));
+  }
+  if (opts?.bikeRackMounted) url.searchParams.set('bike', '1');
+  if (opts?.departureTimeIso) url.searchParams.set('dep', opts.departureTimeIso);
+  return url.toString();
+}
+
+export function parseSharedRouteFromUrl(search: string): SharedRoutePayload | null {
+  const params = new URLSearchParams(search);
+  const parsePoint = (raw: string | null) => {
+    if (!raw) return null;
+    const parts = raw.split(',');
+    if (parts.length < 2) return null;
+    if (!parts[0].trim() || !parts[1].trim()) return null;
+    const lat = Number(parts[0]);
+    const lng = Number(parts[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+      return null;
+    const label = parts.slice(2).join(',').trim() || `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+    return { label, lat, lng };
+  };
+
+  const origin = parsePoint(params.get('o'));
+  const destination = parsePoint(params.get('d'));
+  if (!origin || !destination) return null;
+
+  const waypoints: SharedRoutePayload['waypoints'] = [];
+  for (const via of params.getAll('via')) {
+    const point = parsePoint(via);
+    if (!point || waypoints.length >= 10) return null;
+    waypoints.push(point);
+  }
+  const socRaw = Number(params.get('soc'));
+  return {
+    origin,
+    destination,
+    waypoints,
+    roundTrip: params.get('rt') === '1',
+    startSocPct: Number.isFinite(socRaw) && socRaw >= 10 && socRaw <= 100 ? socRaw : undefined,
+    bikeRackMounted: params.get('bike') === '1',
+    departureTimeIso: params.get('dep') || undefined,
+  };
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function buildGpx(plan: RoutePlanResponse): string {
+  const waypointsXml = itinerary(plan)
+    .map(({ place, stopIndex, km }) => {
+      const stop = plan.chargingStops[stopIndex];
+      const name = stop ? 'Ladestopp ' + (stopIndex + 1) + ': ' + place.label : place.label;
+      const description = stop
+        ? `${stop.station.operator} (${stop.station.maxPowerKw} kW) • ${Math.round(stop.arrivalSocPct)}% → ${Math.round(stop.departureSocPct)}% (~${Math.round(stop.chargeTimeMin)} min)`
+        : 'Zwischenziel bei km ' + km.toFixed(1);
+      return `  <wpt lat="${place.lat.toFixed(6)}" lon="${place.lng.toFixed(6)}">
+    <name>${escapeXml(name)}</name>
+    <desc>${escapeXml(description)}</desc>
+  </wpt>`;
+    })
+    .join('\n');
+
+  const trackPtsXml = plan.geometry
+    .map(([lng, lat]) => `      <trkpt lat="${lat.toFixed(6)}" lon="${lng.toFixed(6)}" />`)
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Ortinga Drive" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>${escapeXml(`${plan.origin.label} → ${plan.destination.label}`)}</name>
+    <time>${plan.computedAt}</time>
+  </metadata>
+${waypointsXml}
+  <trk>
+    <name>${escapeXml(`${plan.origin.label} → ${plan.destination.label}`)}</name>
+    <trkseg>
+${trackPtsXml}
+    </trkseg>
+  </trk>
+</gpx>`;
+}
+
+export function downloadGpxFile(plan: RoutePlanResponse): void {
+  const blob = new Blob([buildGpx(plan)], { type: 'application/gpx+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download =
+    `OrtingaDrive_${plan.origin.label.slice(0, 18)}_${plan.destination.label.slice(0, 18)}.gpx`.replace(
+      /[^a-zA-Z0-9äöüÄÖÜß._-]/g,
+      '_',
+    );
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function formatDuration(minutes: number): string {
+  const totalMin = Math.max(0, Math.round(minutes));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h === 0) return `${m} Min`;
+  return `${h} Std ${m.toString().padStart(2, '0')} Min`;
+}

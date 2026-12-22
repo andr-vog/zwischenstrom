@@ -1,0 +1,23 @@
+node_modules
+dist
+dist-server
+.wrangler
+wrangler.jsonc
+.dev.vars
+.env
+.env.local
+.env.*.local
+data/
+*.log
+.DS_Store
+
+# Android build artifacts & signing keys
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/.idea
+*.jks
+*.keystore
+*.p12
+coverage/

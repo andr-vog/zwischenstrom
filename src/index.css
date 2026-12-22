@@ -1,0 +1,196 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/*
+ * Semantic colour tokens. Components use bg-surface, bg-card, text-brand, ... and the values
+ * switch with [data-theme] below, so light mode needs no per-class overrides.
+ */
+@theme inline {
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-field: var(--field);
+  --color-card: var(--card);
+  --color-card-hover: var(--card-hover);
+  --color-raised: var(--raised);
+  --color-brand: var(--brand);
+  --color-brand-fill: var(--brand-fill);
+  --color-brand-fill-hover: var(--brand-fill-hover);
+  --color-on-brand-fill: var(--on-brand-fill);
+  --color-inverse: var(--inverse);
+  --color-inverse-hover: var(--inverse-hover);
+  --color-on-inverse: var(--on-inverse);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #0b1120;
+    color: #f1f5f9;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Smooth numeric alignment for times, km, SoC, € */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}
+
+/* MapLibre popup & controls — dark glass */
+.maplibregl-popup-content {
+  background: rgba(15, 23, 42, 0.96) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.6) !important;
+  backdrop-filter: blur(14px);
+  font-family: inherit;
+}
+.maplibregl-popup-tip {
+  border-top-color: rgba(15, 23, 42, 0.96) !important;
+  border-bottom-color: rgba(15, 23, 42, 0.96) !important;
+}
+.maplibregl-popup-close-button {
+  color: #cbd5e1 !important;
+  font-size: 18px !important;
+  padding: 4px 10px !important;
+}
+.maplibregl-ctrl-group {
+  background: rgba(15, 23, 42, 0.88) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(12px);
+}
+.maplibregl-ctrl-group button {
+  width: 40px !important;
+  height: 40px !important;
+  filter: invert(0.9);
+}
+.maplibregl-ctrl-bottom-right {
+  bottom: 16px !important;
+  right: 16px !important;
+}
+.maplibregl-ctrl-attrib {
+  background: rgba(15, 23, 42, 0.65) !important;
+  color: #94a3b8 !important;
+  border-radius: 9999px !important;
+  margin: 0 12px 12px 0 !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #cbd5e1 !important;
+}
+
+/* Use the same semantic palette in the planner, its dialogs and the map controls. */
+.planner {
+  color-scheme: dark;
+  --app: #0e1116;
+  --surface: #111315;
+  --field: #181b20;
+  --card: #22252a;
+  --card-hover: #2b2f36;
+  --raised: #383c42;
+  --ink: #f8fafc;
+  --brand: #6ed684;
+  --brand-fill: #6ed684;
+  --brand-fill-hover: #82e296;
+  --on-brand-fill: #111315;
+  --inverse: #eceff4;
+  --inverse-hover: #ffffff;
+  --on-inverse: #111315;
+  --subtle: #94a3b8;
+}
+.planner[data-theme=light] {
+  color-scheme: light;
+  --app: #e7edf3;
+  --surface: #ffffff;
+  --field: #f3f6f9;
+  --card: #edf2f6;
+  --card-hover: #dfe7ee;
+  --raised: #d3dde6;
+  --ink: #122335;
+  /* Text accent must reach 4.5:1 on white; the fill keeps the brand green with dark text. */
+  --brand: #066446;
+  --brand-fill: #4fc06d;
+  --brand-fill-hover: #43ad60;
+  --on-brand-fill: #0c1f14;
+  --inverse: #143451;
+  --inverse-hover: #1d4469;
+  --on-inverse: #ffffff;
+  --subtle: #4b6071;
+  --color-slate-950: #f7f9fc;
+  --color-slate-900: #fff;
+  --color-slate-800: #e8eef4;
+  --color-slate-700: #c9d6e0;
+  --color-slate-600: #667888;
+  --color-slate-500: #506477;
+  --color-slate-400: #465d70;
+  --color-slate-300: #374e60;
+  --color-slate-200: #223b4a;
+  --color-slate-100: #102739;
+  --color-emerald-100: #064e3b;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #096244;
+  --color-amber-100: #633505;
+  --color-amber-200: #743a04;
+  --color-amber-300: #854300;
+  --color-rose-100: #8e1534;
+  --color-rose-200: #961538;
+  --color-rose-300: #ae193e;
+  --color-orange-100: #793009;
+  --color-orange-200: #8e3809;
+  --color-sky-200: #075075;
+  --color-sky-300: #075c84;
+  --color-violet-200: #5b21b6;
+  color:var(--ink);
+  background:#e7edf3;
+}
+.planner[data-theme=light] :is(.text-white,.text-emerald-50) { color:var(--ink); }
+.planner[data-theme=light] :is(.bg-brand-fill,.bg-inverse) :is(.text-white) { color:inherit; }
+.planner[data-theme=light] :is(.text-sky-400,.text-blue-300) { color:#045c86; }
+.planner[data-theme=light] :is(.text-amber-400,.text-orange-300) { color:#864400; }
+.planner[data-theme=light] :is(.border-white\/10,.border-white\/5) { border-color:#cddae3; }
+.planner[data-theme=light] .bg-white\/25 { background:#91a5b4; }
+.planner[data-theme=light] .maplibregl-popup-content { background:white !important; color:var(--ink) !important; }
+.planner[data-theme=light] .maplibregl-popup-tip { border-top-color:white !important; border-bottom-color:white !important; }
+.planner[data-theme=light] .maplibregl-marker { color:white; }
+.planner :focus-visible { outline:3px solid #0ea5e9; outline-offset:3px; }
+.planner [class~="text-[10px]"], .planner [class~="text-[11px]"] { font-size:0.75rem; }
+@media (max-width: 1023px) {
+  .planner .maplibregl-ctrl-bottom-right { bottom:var(--map-inset) !important; }
+  .planner .maplibregl-ctrl-group { display:none; }
+  .planner input:not([type=range]) { font-size:16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planner *, .planner *::before, .planner *::after { transition-duration:0s !important; animation-duration:0s !important; }
+}
+
+.planner[data-theme=light] :is(.text-slate-950,.text-slate-900) { color:#102739; }
+.planner[data-theme=light] :is(.bg-white,.bg-emerald-400,.bg-amber-400,.bg-sky-400) { color:#102739; }
+.planner[data-theme=light] .maplibregl-ctrl-attrib a { color:white !important; }
+.planner[data-theme=light] .bg-emerald-950\/90 { background:#cff4e2; }
+.planner[data-theme=light] .bg-emerald-950\/90 svg { color:#145c46; }
+.planner[data-theme=light] :is(.bg-rose-950\/85,.hover\:bg-rose-900\/80:hover) { background:#ffe4e6; }
+.planner[data-theme=light] .bg-rose-950\/85 svg { color:#9f1239; }
