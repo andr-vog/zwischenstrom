@@ -681,11 +681,10 @@ export function SettingsModal({
           {tab === 'livesoc' && (
             <div className="space-y-4 text-xs">
               <div className="rounded-2xl bg-card p-3.5 text-slate-300">
-                Sobald dein <strong>VW ID.3 im März</strong> da ist, kannst du hier mit 1 Klick
-                Live-Akkustand &amp; Standort über{' '}
-                <strong>Home Assistant (VW We Connect ID)</strong>, <strong>EVCC</strong> auf deiner
-                Synology oder einen <strong>Webhook / OBD2-Push</strong> (dauerhaft gespeichert in
-                Cloudflare KV) einbinden.
+                Verbinde dein E-Auto mit 1 Klick für Live-Akkustand &amp; Standort über{' '}
+                <strong>Home Assistant</strong>, <strong>EVCC</strong> im Heimnetz oder einen{' '}
+                <strong>Webhook / OBD2-Push</strong> (z. B. WiCAN Pro — gespeichert in Cloudflare KV
+                oder lokalem Datei-KV).
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -802,8 +801,8 @@ export function SettingsModal({
                   </div>
                   <p className="text-slate-400">
                     Unterstützt SoC, GPS, Ladeleistung und <strong>HV-Akkutemperatur</strong>{' '}
-                    (fließt direkt in die LFP-Ladekurve ein). Fertiger Synology-Portainer-Stack
-                    liegt in <code className="text-slate-200">docker-compose.telemetry.yml</code>.
+                    (fließt direkt in die Ladekurve ein). Ein fertiger Docker-/Portainer-Stack liegt
+                    in <code className="text-slate-200">docker-compose.telemetry.yml</code>.
                   </p>
                   <pre className="overflow-x-auto rounded-xl bg-field p-3 text-[11px] text-brand">
                     {`POST ${originUrl}/api/telemetry/push

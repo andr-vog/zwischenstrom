@@ -340,7 +340,7 @@ export function PlanOptionsModal({
                     <Bike className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
                     <div>
                       <div className="text-sm font-medium text-slate-100">
-                        Fahrradträger montiert (1M1)
+                        Fahrradträger montiert
                       </div>
                       <div className="text-xs text-slate-400">
                         +18 % Luftwiderstand &amp; +42 kg Heckträger-Gewicht

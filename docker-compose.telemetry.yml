@@ -1,4 +1,4 @@
-# Synology NAS / Portainer Stack für VW ID.3 Live-Telemetrie
+# Docker / Portainer Stack für EV Live-Telemetrie (WiCAN / OBD2 / MQTT)
 # Kombiniert:
 #  1. Mosquitto MQTT-Broker (empfängt Daten von WiCAN Pro OBD2 & CarConnectivity)
 #  2. CarConnectivity-MQTT (zieht Live-SoC, GPS & Ladestatus vom VW ID.3)

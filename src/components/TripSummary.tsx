@@ -860,7 +860,7 @@ export function TripSummary({
                               type="text"
                               value={noteDraft}
                               onChange={(e) => setNoteDraft(e.target.value)}
-                              placeholder="z. B. Gute Bäckerei, easy mit 1M1-Träger..."
+                              placeholder="z. B. Gute Bäckerei, gut mit Fahrradträger..."
                               className="h-8 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-white outline-none focus:border-emerald-400"
                             />
                             <button
