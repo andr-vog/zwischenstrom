@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { findCorridorChargers } from '../server/services/chargers';
+import { clearTomTomCellCache, findCorridorChargers } from '../server/services/chargers';
 import { resetProviderBreakers } from '../server/lib/http';
 import { syntheticSamples } from './support/syntheticRoute';
 import { routeStatus } from '../shared/journey';
@@ -7,6 +7,7 @@ import { routeStatus } from '../shared/journey';
 afterEach(() => {
   vi.unstubAllGlobals();
   resetProviderBreakers();
+  clearTomTomCellCache();
 });
 const road = syntheticSamples(556);
 const tags = { 'socket:type2_combo': '4', 'socket:type2_combo:output': '150 kW' };
@@ -86,6 +87,51 @@ it('keeps TomTom corridor search within Cloudflare Workers subrequest budget (no
   const res = await findCorridorChargers(road, 100, 'test-key');
   expect(res.provider).toBe('tomtom');
   expect(res.chargers.length).toBeGreaterThan(0);
-  expect(urls.length).toBeLessThanOrEqual(8);
+  expect(urls.length).toBeLessThanOrEqual(6);
   expect(urls.some((u) => u.includes('chargingAvailability'))).toBe(false);
+
+  // Re-running on a slightly dragged route reuses quantized TomTom cells with zero extra API calls
+  const countBefore = urls.length;
+  const draggedRoad = road.map((p) => ({ ...p, lat: p.lat + 0.01 }));
+  const res2 = await findCorridorChargers(draggedRoad, 100, 'test-key');
+  expect(res2.chargers.length).toBeGreaterThan(0);
+  expect(urls.length).toBe(countBefore);
+});
+
+it('supplements missing corridor stretches with Overpass when some TomTom anchors hit 429', async () => {
+  let tomtomCalls = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.includes('api.tomtom.com')) {
+        tomtomCalls += 1;
+        if (tomtomCalls === 1) {
+          return Response.json({
+            results: [
+              {
+                id: 'tt-early',
+                poi: { name: 'IONITY Early', brands: [{ name: 'IONITY' }] },
+                position: { lat: 47.0, lon: 16.0 },
+                chargingPark: {
+                  connectors: [
+                    { connectorType: 'IEC62196Type2CCS', ratedPowerKW: 350, currentType: 'DC' },
+                  ],
+                },
+              },
+            ],
+          });
+        }
+        return new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': '0' } });
+      }
+      // Overpass fallback fills the late corridor stretch
+      return Response.json({
+        elements: [{ id: 999, lat: 47.0, lon: 21.5, tags }],
+      });
+    }),
+  );
+
+  const res = await findCorridorChargers(road, 100, 'test-key-429');
+  expect(res.provider).toBe('mixed');
+  expect(res.chargers.some((c) => c.id === 'tt-tt-early')).toBe(true);
+  expect(res.chargers.some((c) => c.id === 'osm-999')).toBe(true);
 });

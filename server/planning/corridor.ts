@@ -43,6 +43,7 @@ export async function loadCorridor(rawRoute: RawRouteResult, context: PlanningCo
       req.options.minChargerPowerKw,
       tomtomApiKey,
       ocmApiKey,
+      env.TELEMETRY_KV,
     );
     const ecWarnings: string[] = [];
     if (econtrolApiKey && fresh.chargers.length > 0) {

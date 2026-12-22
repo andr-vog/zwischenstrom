@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { RouteMap, type MapPinAction, type MapSelectedPlace } from '../components/RouteMap';
 import { apiFetch, readJson } from '../lib/apiClient';
 import { useFields } from '../state/planner';
@@ -57,6 +58,7 @@ export function PlannerMap({
     isDriving,
     theme,
   } = planner;
+  const dragAbortRef = useRef<AbortController | null>(null);
 
   const handleMapSelectPlace = (place: MapSelectedPlace, action: MapPinAction) => {
     setPanelOpen(true);
@@ -95,22 +97,27 @@ export function PlannerMap({
     lng: number;
     insertIndex: number;
   }) => {
+    dragAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    dragAbortRef.current = ctrl;
+
     let label = `Via ${lat.toFixed(3)}, ${lng.toFixed(3)}`;
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2200);
-      const headers: Record<string, string> = {};
-      if (tomtomKey) headers['x-tomtom-key'] = tomtomKey;
+      const timer = setTimeout(() => ctrl.abort(), 1400);
+      // Do NOT send x-tomtom-key here — reverse-geocoding uses free OSM (Photon/Nominatim) so
+      // dragging the route never burns TomTom's 5 QPS quota right before route recalculation.
       const res = await apiFetch(
         `/api/reverse-geocode?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`,
-        { headers, signal: ctrl.signal },
+        { signal: ctrl.signal },
       );
       clearTimeout(timer);
       const data = await readJson<{ ok: boolean; place?: { label?: string } }>(res);
       if (data.place?.label) label = data.place.label;
     } catch {
+      if (dragAbortRef.current !== ctrl) return;
       // Keep coordinate label if reverse-geocoding is slow or offline
     }
+    if (dragAbortRef.current !== ctrl) return;
 
     const draggedPlace = { lat, lng, label };
     const cleanWps = waypoints.filter((w): w is NonNullable<typeof w> => Boolean(w));

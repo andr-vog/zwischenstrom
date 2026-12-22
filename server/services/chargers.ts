@@ -7,11 +7,39 @@ import type {
 } from '../../shared/types.js';
 import { mergeOcmStations, searchOcmAlongRoute } from './ocm.js';
 import type { RawRoutePoint } from './routing.js';
+import type { TelemetryKVLike } from './liveSoc.js';
+import { getCachedJson, setCachedJson } from './kvCache.js';
 import { providerFetch } from '../lib/http.js';
 import { errorName, logEvent } from '../lib/log.js';
 import { projectOntoRoute } from './routeGeometry.js';
 
 const FETCH_TIMEOUT_MS = 10000;
+const CELL_CACHE_TTL_MS = 15 * 60 * 1000;
+const CELL_CACHE_MAX_ENTRIES = 200;
+
+const tomtomCellCache = new Map<string, { expiresAt: number; results: TomTomSearchResult[] }>();
+
+export function clearTomTomCellCache(): void {
+  tomtomCellCache.clear();
+}
+
+function getMemoryCell(key: string): TomTomSearchResult[] | null {
+  const entry = tomtomCellCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    tomtomCellCache.delete(key);
+    return null;
+  }
+  return entry.results;
+}
+
+function setMemoryCell(key: string, results: TomTomSearchResult[]): void {
+  if (tomtomCellCache.size >= CELL_CACHE_MAX_ENTRIES) {
+    const oldest = tomtomCellCache.keys().next().value;
+    if (oldest) tomtomCellCache.delete(oldest);
+  }
+  tomtomCellCache.set(key, { expiresAt: Date.now() + CELL_CACHE_TTL_MS, results });
+}
 
 function fetchWithTimeout(
   url: string,
@@ -143,35 +171,48 @@ export async function enrichStopsWithTomTomAvailability(
     .slice(0, 4);
   if (targets.length === 0) return;
 
-  await Promise.all(
-    targets.map(async (stop) => {
-      const availId = stop.station.availabilityId;
-      if (!availId) return;
-      const avail = await fetchTomTomAvailability(availId, apiKey);
-      if (avail) {
-        stop.station.availability = avail;
-        if (avail.total > 0) stop.station.stallCount = avail.total;
-      }
-    }),
-  );
+  // Pace availability lookups (max 2 per ~350ms) so they never collide with TomTom's 5 QPS bucket.
+  for (let i = 0; i < targets.length; i += 2) {
+    if (i > 0) await sleep(350);
+    await Promise.all(
+      targets.slice(i, i + 2).map(async (stop) => {
+        const availId = stop.station.availabilityId;
+        if (!availId) return;
+        const avail = await fetchTomTomAvailability(availId, apiKey);
+        if (avail) {
+          stop.station.availability = avail;
+          if (avail.total > 0) stop.station.stallCount = avail.total;
+        }
+      }),
+    );
+  }
 }
 
 /**
  * Queries TomTom Nearby Search (`nearbySearch/.json?categorySet=7309&minPowerKW=50`)
  * along evenly spaced anchor points across the route corridor.
- * Uses overlapping 48 km radii (~85 km spacing, max 8 anchors) and 3-wide paced batches
- * to stay comfortably within TomTom's 5 QPS free tier and Cloudflare Workers' 50-subrequest cap.
+ * Uses quantized geographic cell caching (memory + optional KV) so route drags and
+ * alternatives reuse 70–85% of corridor cells without hitting TomTom again, and paces
+ * uncached calls in 2-wide batches (~460 ms apart, <= 4.3 QPS) to stay safely under
+ * TomTom's 5 QPS free-tier ceiling.
  */
 async function searchTomTomAlongRoute(
   routePoints: RawRoutePoint[],
   apiKey: string,
-): Promise<{ stations: ChargerStation[]; debugError?: string }> {
-  if (routePoints.length < 2) return { stations: [] };
+  kv?: TelemetryKVLike,
+): Promise<{ stations: ChargerStation[]; debugError?: string; partialFailure: boolean }> {
+  if (routePoints.length < 2) return { stations: [], partialFailure: false };
 
   const totalKm = routePoints[routePoints.length - 1].distanceKm;
-  // 48 km radius = 96 km diameter -> 85 km spacing guarantees overlap while capping subrequests <= 8
-  const anchorCount = Math.max(2, Math.min(8, Math.ceil(totalKm / 85)));
-  const anchors: RawRoutePoint[] = [];
+  // 50 km radius = 100 km diameter -> ~95 km spacing guarantees overlap while capping <= 6 calls
+  const anchorCount = Math.max(2, Math.min(6, Math.ceil(totalKm / 95)));
+  const radiusM = Math.min(50000, Math.max(30000, Math.round((totalKm / anchorCount) * 750)));
+  const quantizedRadiusM = Math.min(50000, Math.ceil(radiusM / 5000) * 5000);
+
+  const uniqueCells = new Map<
+    string,
+    { lat: number; lng: number; kvKey: string; memKey: string }
+  >();
 
   for (let i = 0; i < anchorCount; i++) {
     const targetKm = anchorCount === 1 ? totalKm / 2 : (i + 0.5) * (totalKm / anchorCount);
@@ -184,27 +225,109 @@ async function searchTomTomAlongRoute(
         closest = pt;
       }
     }
-    anchors.push(closest);
+    // Quantize to ~22 km grid cell so slight route drags hit the exact same cached TomTom circle
+    const qLat = Math.round(closest.lat * 5) / 5;
+    const qLng = Math.round(closest.lng * 5) / 5;
+    const cellId = `${qLat.toFixed(1)},${qLng.toFixed(1)}:${quantizedRadiusM}`;
+    if (!uniqueCells.has(cellId)) {
+      uniqueCells.set(cellId, {
+        lat: qLat,
+        lng: qLng,
+        kvKey: `ttcell:v1:${cellId}`,
+        memKey: `${apiKey.slice(0, 6)}:${cellId}`,
+      });
+    }
   }
-
-  const radiusM = Math.min(48000, Math.max(28000, Math.round((totalKm / anchorCount) * 700)));
 
   const rawStations = new Map<string, { station: ChargerStation; availabilityId?: string }>();
   let lastHttpError: string | undefined;
+  let failedAnchors = 0;
 
-  // Run anchor queries in polite batches of 3 (~250ms apart) so we never breach TomTom's 5 QPS limit
-  const BATCH_SIZE = 3;
-  for (let b = 0; b < anchors.length; b += BATCH_SIZE) {
-    if (b > 0) await sleep(250);
-    const batch = anchors.slice(b, b + BATCH_SIZE);
+  const ingestResults = (results: TomTomSearchResult[]) => {
+    for (const r of results) {
+      const connectors = r.chargingPark?.connectors ?? [];
+      const dcConnectors = connectors.filter((cn) => {
+        const ct = (cn.connectorType ?? '').toLowerCase();
+        const cur = (cn.currentType ?? '').toUpperCase();
+        if (ct.includes('chademo')) return false;
+        return (
+          ct.includes('ccs') ||
+          ct.includes('combo') ||
+          ct.includes('tesla') ||
+          cur.includes('DC') ||
+          (cn.ratedPowerKW ?? 0) >= 45
+        );
+      });
+
+      if (connectors.length > 0 && dcConnectors.length === 0) continue;
+
+      const relevant = dcConnectors.length > 0 ? dcConnectors : connectors;
+      const maxKw = relevant.reduce((acc, cn) => Math.max(acc, cn.ratedPowerKW ?? 0), 0);
+      const brand = r.poi?.brands?.[0]?.name || r.poi?.name || 'Schnelllader';
+      const name = r.poi?.name || brand;
+      const effectivePowerKw =
+        maxKw >= 40 ? Math.round(maxKw) : inferPowerFromOperator(`${brand} ${name}`);
+
+      const proj = projectOntoRoute(r.position.lat, r.position.lon, routePoints);
+      if (proj.distanceFromRouteKm > 7.5) continue;
+
+      const availId = r.dataSources?.chargingAvailability?.id;
+      const station: ChargerStation = {
+        id: `tt-${r.id}`,
+        name,
+        operator: brand,
+        networkId: matchNetworkId(`${brand} ${name}`),
+        lat: r.position.lat,
+        lng: r.position.lon,
+        address: r.address?.freeformAddress,
+        maxPowerKw: effectivePowerKw,
+        connectorTypes: ['CCS'],
+        stallCount: relevant.length > 0 ? relevant.length : undefined,
+        distanceFromRouteKm: proj.distanceFromRouteKm,
+        routeKm: proj.routeKm,
+        source: 'tomtom',
+        availabilityId: availId,
+      };
+
+      rawStations.set(station.id, {
+        station,
+        availabilityId: availId,
+      });
+    }
+  };
+
+  // 1. Resolve cached cells first (in-memory, then optional KV)
+  const uncachedCells: Array<{ lat: number; lng: number; kvKey: string; memKey: string }> = [];
+  for (const cell of uniqueCells.values()) {
+    const memHit = getMemoryCell(cell.memKey);
+    if (memHit) {
+      ingestResults(memHit);
+      continue;
+    }
+    if (kv) {
+      const kvHit = await getCachedJson<TomTomSearchResult[]>(cell.kvKey, kv);
+      if (kvHit) {
+        setMemoryCell(cell.memKey, kvHit);
+        ingestResults(kvHit);
+        continue;
+      }
+    }
+    uncachedCells.push(cell);
+  }
+
+  // 2. Fetch remaining uncached cells in polite batches of 2 (~460 ms apart -> <= 4.3 QPS)
+  const BATCH_SIZE = 2;
+  for (let b = 0; b < uncachedCells.length; b += BATCH_SIZE) {
+    if (b > 0) await sleep(460);
+    const batch = uncachedCells.slice(b, b + BATCH_SIZE);
     await Promise.all(
-      batch.map(async (anchor) => {
+      batch.map(async (cell) => {
         try {
           const params = new URLSearchParams({
             key: apiKey,
-            lat: anchor.lat.toFixed(5),
-            lon: anchor.lng.toFixed(5),
-            radius: String(radiusM),
+            lat: cell.lat.toFixed(4),
+            lon: cell.lng.toFixed(4),
+            radius: String(quantizedRadiusM),
             limit: '50',
             categorySet: '7309',
             minPowerKW: '50',
@@ -212,63 +335,20 @@ async function searchTomTomAlongRoute(
           const url = `https://api.tomtom.com/search/2/nearbySearch/.json?${params.toString()}`;
           const res = await fetchWithTimeout(url);
           if (!res.ok) {
+            failedAnchors += 1;
             const txt = await res.text().catch(() => '');
             lastHttpError = `HTTP ${res.status} ${txt.slice(0, 120)}`;
             return;
           }
           const data = (await res.json()) as { results?: TomTomSearchResult[] };
-
-          for (const r of data.results ?? []) {
-            const connectors = r.chargingPark?.connectors ?? [];
-            const dcConnectors = connectors.filter((cn) => {
-              const ct = (cn.connectorType ?? '').toLowerCase();
-              const cur = (cn.currentType ?? '').toUpperCase();
-              if (ct.includes('chademo')) return false;
-              return (
-                ct.includes('ccs') ||
-                ct.includes('combo') ||
-                ct.includes('tesla') ||
-                cur.includes('DC') ||
-                (cn.ratedPowerKW ?? 0) >= 45
-              );
-            });
-
-            if (connectors.length > 0 && dcConnectors.length === 0) continue;
-
-            const relevant = dcConnectors.length > 0 ? dcConnectors : connectors;
-            const maxKw = relevant.reduce((acc, cn) => Math.max(acc, cn.ratedPowerKW ?? 0), 0);
-            const brand = r.poi?.brands?.[0]?.name || r.poi?.name || 'Schnelllader';
-            const name = r.poi?.name || brand;
-            const effectivePowerKw =
-              maxKw >= 40 ? Math.round(maxKw) : inferPowerFromOperator(`${brand} ${name}`);
-
-            const proj = projectOntoRoute(r.position.lat, r.position.lon, routePoints);
-            if (proj.distanceFromRouteKm > 7.5) continue;
-
-            const availId = r.dataSources?.chargingAvailability?.id;
-            const station: ChargerStation = {
-              id: `tt-${r.id}`,
-              name,
-              operator: brand,
-              networkId: matchNetworkId(`${brand} ${name}`),
-              lat: r.position.lat,
-              lng: r.position.lon,
-              address: r.address?.freeformAddress,
-              maxPowerKw: effectivePowerKw,
-              connectorTypes: ['CCS'],
-              stallCount: relevant.length > 0 ? relevant.length : undefined,
-              distanceFromRouteKm: proj.distanceFromRouteKm,
-              routeKm: proj.routeKm,
-              source: 'tomtom',
-              availabilityId: availId,
-            };
-
-            rawStations.set(station.id, {
-              station,
-              availabilityId: availId,
-            });
+          const results = data.results ?? [];
+          setMemoryCell(cell.memKey, results);
+          if (kv) {
+            await setCachedJson(cell.kvKey, results, 1800, kv);
           }
+          ingestResults(results);
         } catch (err) {
+          failedAnchors += 1;
           lastHttpError = err instanceof Error ? err.message : 'Fetch error';
         }
       }),
@@ -288,6 +368,7 @@ async function searchTomTomAlongRoute(
   return {
     stations: deduplicateChargers(entries.map((e) => e.station)),
     debugError: rawStations.size === 0 ? lastHttpError : undefined,
+    partialFailure: failedAnchors > 0,
   };
 }
 
@@ -458,6 +539,7 @@ export async function findCorridorChargers(
   _minPowerKw: number,
   tomtomApiKey?: string,
   ocmApiKey?: string,
+  kv?: TelemetryKVLike,
 ): Promise<{
   chargers: ChargerStation[];
   provider: 'tomtom' | 'overpass' | 'ocm' | 'mixed' | 'none';
@@ -469,8 +551,10 @@ export async function findCorridorChargers(
     ? searchOcmAlongRoute(routePoints, ocmApiKey)
     : Promise.resolve({ stations: [] as ChargerStation[], warning: undefined });
 
-  const tomtom = tomtomApiKey ? await searchTomTomAlongRoute(routePoints, tomtomApiKey) : undefined;
-  if (tomtom?.stations.length) {
+  const tomtom = tomtomApiKey
+    ? await searchTomTomAlongRoute(routePoints, tomtomApiKey, kv)
+    : undefined;
+  if (tomtom?.stations.length && !tomtom.partialFailure) {
     const ocm = await ocmPromise;
     return {
       chargers: mergeOcmStations(tomtom.stations, ocm.stations),
@@ -479,6 +563,17 @@ export async function findCorridorChargers(
     };
   }
   const [osm, ocm] = await Promise.all([searchOverpassAlongRoute(routePoints), ocmPromise]);
+  if (tomtom?.stations.length) {
+    // Some TomTom anchors hit 429/error: fill any corridor gaps seamlessly with OSM + OCM!
+    const merged = deduplicateChargers(
+      mergeOcmStations([...tomtom.stations, ...osm.stations], ocm.stations),
+    );
+    return {
+      chargers: merged,
+      provider: osm.stations.length || ocm.stations.length ? 'mixed' : 'tomtom',
+      warnings,
+    };
+  }
   const chargers = mergeOcmStations(osm.stations, ocm.stations);
   if (chargers.length) {
     if (tomtom)

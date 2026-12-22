@@ -300,15 +300,8 @@ export async function reverseGeocode(
   lng: number,
   tomtomApiKey?: string,
 ): Promise<ReverseGeocodeResult> {
-  if (tomtomApiKey) {
-    try {
-      const hit = await reverseTomTom(lat, lng, tomtomApiKey);
-      if (hit) return hit;
-    } catch {
-      // Fall through to Photon
-    }
-  }
-
+  // Prefer free OSM reverse-geocoders (Photon -> Nominatim) first so interactive map clicks
+  // and route-drag waypoints never burn TomTom's 5 QPS / daily routing & charger quota.
   try {
     const hit = await reversePhoton(lat, lng);
     if (hit) return hit;
@@ -320,7 +313,16 @@ export async function reverseGeocode(
     const hit = await reverseNominatim(lat, lng);
     if (hit) return hit;
   } catch {
-    // Fall through to coordinate string
+    // Fall through to TomTom (optional last resort)
+  }
+
+  if (tomtomApiKey) {
+    try {
+      const hit = await reverseTomTom(lat, lng, tomtomApiKey);
+      if (hit) return hit;
+    } catch {
+      // Fall through to coordinate string
+    }
   }
 
   const coords = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;

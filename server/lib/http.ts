@@ -27,7 +27,7 @@ export interface ProviderFetchOptions extends RequestInit {
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
 const BREAKER_THRESHOLD = 5;
 const BREAKER_OPEN_MS = 30_000;
-const MAX_BACKOFF_MS = 2_000;
+const MAX_BACKOFF_MS = 2_500;
 
 /** Consecutive failures per host. In Workers this lives per isolate, which is enough to shed load. */
 const breakers = new Map<string, { failures: number; openUntil: number }>();
@@ -44,11 +44,12 @@ function hostOf(url: string): string {
   }
 }
 
-function backoffMs(attempt: number, retryAfter: string | null): number {
+function backoffMs(attempt: number, retryAfter: string | null, status?: number): number {
   const seconds = retryAfter ? Number(retryAfter) : NaN;
   if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MAX_BACKOFF_MS);
-  const base = 250 * 2 ** attempt;
-  return Math.min(base + Math.random() * base, MAX_BACKOFF_MS);
+  // HTTP 429 (e.g. TomTom 5 QPS bucket) needs >= ~850 ms to clear the 1-second window.
+  const base = status === 429 ? 850 * (attempt + 1) : 250 * 2 ** attempt;
+  return Math.min(base + Math.random() * 250, MAX_BACKOFF_MS);
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -93,7 +94,11 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
       return response;
     }
 
-    const canRetry = attempt < maxRetries;
+    const effectiveMaxRetries =
+      failure!.status === 429 && retries === undefined && method === 'GET'
+        ? Math.max(maxRetries, 2)
+        : maxRetries;
+    const canRetry = attempt < effectiveMaxRetries;
     logEvent('warn', 'provider_request_failed', {
       provider,
       host,
@@ -103,7 +108,9 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
       willRetry: canRetry,
     });
     if (canRetry) {
-      await sleep(backoffMs(attempt, response?.headers.get('retry-after') ?? null));
+      await sleep(
+        backoffMs(attempt, response?.headers.get('retry-after') ?? null, failure!.status),
+      );
       continue;
     }
 
