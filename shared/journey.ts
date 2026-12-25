@@ -111,3 +111,18 @@ export function roundTripCandidates<
     return [station, { ...station, routeKm: km, distanceFromRouteKm: best }];
   });
 }
+
+/** Expected arrival at a charging stop: driving time by distance plus earlier charging breaks. */
+export function stopArrivalMs(
+  plan: Pick<RoutePlanResponse, 'chargingStops' | 'summary'>,
+  index: number,
+  departureMs: number,
+): number {
+  const { totalDistanceKm, drivingTimeMin } = plan.summary;
+  const driving =
+    (drivingTimeMin * plan.chargingStops[index].distanceFromStartKm) / Math.max(1, totalDistanceKm);
+  const charging = plan.chargingStops
+    .slice(0, index)
+    .reduce((sum, s) => sum + s.chargeTimeMin + s.overheadTimeMin, 0);
+  return departureMs + (driving + charging) * 60_000;
+}

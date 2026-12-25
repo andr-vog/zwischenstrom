@@ -516,7 +516,7 @@ export function RouteMap({
         el.title = `${ch.name} (${ch.maxPowerKw} kW)`;
 
         const availHtml = ch.availability
-          ? `<div class="mt-1 text-[11px] font-medium ${ch.availability.available > 0 ? 'text-emerald-400' : 'text-rose-400'}">Live: ${escapeHtml(ch.availability.available)}/${escapeHtml(ch.availability.total)} frei</div>`
+          ? `<div class="mt-1 text-[11px] font-medium ${ch.availability.available > 0 ? 'text-emerald-400' : 'text-rose-400'}">Live: ${escapeHtml(ch.availability.available)}/${escapeHtml(ch.availability.total)} frei${ch.availability.stale ? ' (ältere Daten)' : ''}</div>`
           : '';
 
         const popupEl = document.createElement('div');
@@ -559,7 +559,7 @@ export function RouteMap({
             avail.available > 0
               ? 'bg-emerald-500/20 text-emerald-300'
               : 'bg-rose-500/20 text-rose-300'
-          }">Live: ${escapeHtml(avail.available)}/${escapeHtml(avail.total)} frei</span>`
+          }">Live: ${escapeHtml(avail.available)}/${escapeHtml(avail.total)} frei${avail.stale ? ' (älter)' : ''}</span>`
         : '';
 
       const popupEl = document.createElement('div');

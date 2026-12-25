@@ -151,6 +151,7 @@ export async function fetchTomTomAvailability(
       outOfService,
       unknown,
       updatedAt: new Date().toISOString(),
+      source: 'tomtom',
     };
   } catch {
     return undefined;
@@ -167,7 +168,9 @@ export async function enrichStopsWithTomTomAvailability(
 ): Promise<void> {
   if (!apiKey || stops.length === 0) return;
   const targets = stops
-    .filter((s) => s.station.availabilityId && !s.station.availability)
+    .filter(
+      (s) => s.station.availabilityId && (!s.station.availability || s.station.availability.stale),
+    )
     .slice(0, 4);
   if (targets.length === 0) return;
 
