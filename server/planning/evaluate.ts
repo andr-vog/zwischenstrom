@@ -12,6 +12,7 @@ import { type RawRoutePoint } from '../services/routing.js';
 import type { PlanningContext } from './providers.js';
 import type { RawRouteResult } from '../services/routing.js';
 import { loadCorridor } from './corridor.js';
+import { chargersAlongRoute } from './shownChargers.js';
 import { routeWithBreaks } from './sections.js';
 import { avoidUnusableStops, dropDefectiveBackups } from './liveStops.js';
 import { errorName, logEvent } from '../lib/log.js';
@@ -278,7 +279,11 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
     profile: opt.profile,
     chargingStops: opt.chargingStops,
     stays: opt.stays.length > 0 ? opt.stays : undefined,
-    corridorChargers: chargerRes.chargers.slice(0, 80),
+    corridorChargers: chargersAlongRoute(
+      chargerRes.chargers,
+      finalDistanceKm,
+      req.options.networkPreferences,
+    ),
     tollAdvisories: tollAdvisories.length > 0 ? tollAdvisories : undefined,
     subscriptionAdvice: subscriptionAdvice.length > 0 ? subscriptionAdvice : undefined,
     summary: {

@@ -124,6 +124,16 @@ describe('Round trips', () => {
       '47.000000,15.100000|47.000000,15.200000|47.000000,15.100000',
     );
   });
+  it('starts at the position of the phone when the trip does', () => {
+    const plan = loop();
+    expect(new URL(buildGoogleMapsUrl(plan)).searchParams.get('origin')).toBe(
+      '47.000000,15.000000',
+    );
+    const here = { ...plan, origin: { ...origin, label: 'Mein Standort' } };
+    const url = new URL(buildGoogleMapsUrl(here));
+    expect(url.searchParams.has('origin')).toBe(false);
+    expect(url.searchParams.get('waypoints')).toContain('47.000000,15.200000');
+  });
   it('retains stops in links without exporting private settings', () => {
     vi.stubGlobal('window', { location: { origin: 'https://example.org', pathname: '/' } });
     const url = new URL(buildShareRouteUrl(loop()));
@@ -225,10 +235,6 @@ describe('Navigation actions in rendered results', () => {
         onExcludeCharger: vi.fn(),
         onSetChargeTarget: vi.fn(),
         onStartLiveDrive: vi.fn(),
-        onSendToCar: async () => ({
-          status: 'stored_in_kv' as const,
-          sentAt: '2026-12-21T10:00:00.000Z',
-        }),
       }),
     );
   }
@@ -237,7 +243,7 @@ describe('Navigation actions in rendered results', () => {
     (status) => {
       const html = render(status);
       expect(html).not.toContain('Fahrt starten');
-      expect(html).not.toContain('An Auto');
+      expect(html).not.toContain('An Maps');
       expect(html).not.toContain('maps/dir');
       expect(html).not.toContain('GPX herunterladen');
     },
@@ -274,7 +280,7 @@ describe('Navigation actions in rendered results', () => {
   it('offers navigation and export for current, valid plans', () => {
     const html = render('ready');
     expect(html).toContain('Fahrt starten');
-    expect(html).toContain('An Auto');
+    expect(html).toContain('An Maps');
     expect(html).toContain('maps/dir');
   });
 });

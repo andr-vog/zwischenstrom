@@ -1,11 +1,9 @@
-import { buildActiveCarRoute } from '../../shared/activeRoute';
 import {
   assessTrip,
   bandCalibration,
   planningVehicle,
   type Measurement,
 } from '../../shared/calibration';
-import { sendActiveRouteApi, type CarHandoffResult } from '../lib/apiClient';
 import { sameJourney } from '../lib/planning';
 import type {
   CalibrationEntry,
@@ -27,9 +25,8 @@ import type { usePlanning } from './planning';
 
 export function useTripActions({
   plan,
-  stale,
   activeVehicle,
-}: Pick<ReturnType<typeof usePlanning>, 'plan' | 'stale' | 'activeVehicle'>) {
+}: Pick<ReturnType<typeof usePlanning>, 'plan' | 'activeVehicle'>) {
   const {
     vehicles,
     setVehicles,
@@ -182,16 +179,6 @@ export function useTripActions({
     }
   };
 
-  const handleSendActiveRouteToCar = async (): Promise<CarHandoffResult> => {
-    if (!plan) {
-      return { status: 'error', error: 'Keine aktive Route vorhanden.' };
-    }
-    if (stale) {
-      return { status: 'error', error: 'Route ist veraltet — bitte zuerst neu berechnen.' };
-    }
-    return sendActiveRouteApi(buildActiveCarRoute(plan, options));
-  };
-
   return {
     updateVehicle,
     removeVehicle,
@@ -200,6 +187,5 @@ export function useTripActions({
     toggleSaveCurrentPlan,
     handleApplyCalibration,
     handleSaveStationNote,
-    handleSendActiveRouteToCar,
   };
 }

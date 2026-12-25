@@ -101,8 +101,9 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
   }, [plan, plannedInputs, adjustment, origin, destination, waypoints, cardView]);
   const activeVehicle =
     vehicles.find((v) => v.id === activeVehicleId) ?? vehicles[0] ?? DEFAULT_VEHICLES[0];
-  const handleSelectAlternative = (altId: string) => {
+  const handleSelectAlternative = (altId: string, showDetails = true) => {
     setPlan((current) => (current ? selectRoute(current, altId) : null));
+    if (!showDetails) return;
     sheet.setLevel(2);
     sheet.body.current?.scrollTo(0, 0);
   };

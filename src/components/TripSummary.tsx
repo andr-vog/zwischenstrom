@@ -14,7 +14,6 @@ import {
   ArrowRight,
   Ban,
   BatteryCharging,
-  Car,
   Check,
   CloudRain,
   CloudSun,
@@ -47,7 +46,6 @@ import type {
   RoutePlanResponse,
   StationNote,
 } from '../../shared/types';
-import type { CarHandoffResult } from '../lib/apiClient';
 import {
   buildAppleMapsUrl,
   buildGoogleMapsUrl,
@@ -90,7 +88,6 @@ interface TripSummaryProps {
   onSetDestinationReserve: (minSocPct: number) => void;
   onSelectAlternative?: (altId: string) => void;
   onStartLiveDrive?: () => void;
-  onSendToCar?: () => Promise<CarHandoffResult>;
   onSaveStationNote?: (note: StationNote | null, stationId: string) => void;
   onApplyCalibration?: (m: Measurement) => void;
 }
@@ -139,15 +136,12 @@ export function TripSummary({
   onSetDestinationReserve,
   onSelectAlternative,
   onStartLiveDrive,
-  onSendToCar,
   onSaveStationNote,
   onApplyCalibration,
 }: TripSummaryProps) {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'timeline' | 'physics'>('timeline');
   const [shareCopied, setShareCopied] = useState(false);
-  const [sendingToCar, setSendingToCar] = useState(false);
-  const [carHandoff, setCarHandoff] = useState<CarHandoffResult | null>(null);
   const [editingNoteStationId, setEditingNoteStationId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [destChargers, setDestChargers] = useState<ChargerStation[] | null>(null);
@@ -158,7 +152,6 @@ export function TripSummary({
   const [shownPlan, setShownPlan] = useState(plan);
   if (shownPlan !== plan) {
     setShownPlan(plan);
-    setCarHandoff(null);
     setShareCopied(false);
     const d0 = shownPlan.destination;
     const d1 = plan.destination;
@@ -171,18 +164,6 @@ export function TripSummary({
 
   const findNote = (stationId: string) =>
     stationNotes.find((n) => n.stationId === stationId) ?? null;
-
-  const handleSendToCarClick = async () => {
-    if (!onSendToCar || sendingToCar) return;
-    setCarHandoff(null);
-    setSendingToCar(true);
-    try {
-      const result = await onSendToCar();
-      setCarHandoff(result);
-    } finally {
-      setSendingToCar(false);
-    }
-  };
 
   const handleLoadDestChargers = async () => {
     if (destChargers !== null) {
@@ -492,83 +473,40 @@ export function TripSummary({
                   {t('Fahrt starten', 'Start drive')}
                 </button>
               )}
-              {onSendToCar && (
-                <button
-                  type="button"
-                  onClick={handleSendToCarClick}
-                  disabled={sendingToCar}
-                  className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition cursor-pointer ${
-                    carHandoff?.status === 'stored_in_kv'
-                      ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
-                      : carHandoff?.status === 'stored_in_memory'
-                        ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
-                        : 'border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
-                  }`}
-                  title="Route auf dem Server (Cloudflare KV) ablegen — Android Auto holt sie beim nächsten Sync ab"
-                >
-                  {sendingToCar ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : carHandoff?.status === 'stored_in_kv' ? (
-                    <Check className="h-4 w-4" />
-                  ) : (
-                    <Car className="h-4 w-4" />
+              {visits.length <= 9 && (
+                <a
+                  href={buildGoogleMapsUrl(plan)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-4 text-xs font-bold text-sky-200 hover:bg-sky-500/25 transition"
+                  title={t(
+                    'Route mit allen Ladestopps in Google Maps öffnen',
+                    'Open the route with all charging stops in Google Maps',
                   )}
-                  <span>
-                    {carHandoff?.status === 'stored_in_kv'
-                      ? t('Am Server bereit', 'Ready on server')
-                      : carHandoff?.status === 'stored_in_memory'
-                        ? t('Nur lokal', 'Local only')
-                        : t('An Auto', 'Send to car')}
-                  </span>
-                </button>
+                >
+                  <Navigation className="h-4 w-4" />
+                  {t('An Maps', 'To Maps')}
+                </a>
               )}
             </div>
-            {carHandoff?.status === 'stored_in_kv' && (
-              <p role="status" className="text-xs text-emerald-200/90">
-                In Cloudflare KV gespeichert — Android Auto übernimmt die Route beim nächsten Sync
-                (noch nicht vom Fahrzeug bestätigt).
-              </p>
-            )}
-            {carHandoff?.status === 'stored_in_memory' && (
-              <p role="status" className="text-xs text-amber-200/90">
-                Nur im lokalen Server-Speicher abgelegt (Cloudflare KV ist in dieser Umgebung nicht
-                aktiv).
-              </p>
-            )}
-            {carHandoff?.status === 'error' && (
-              <p role="alert" className="text-xs text-rose-200">
-                Übergabe fehlgeschlagen: {carHandoff.error}
-              </p>
-            )}
             <details>
               <summary className="cursor-pointer text-center py-2 text-sm font-medium text-slate-300">
-                {t('Karten, Teilen & GPX', 'Maps, Share & GPX')}
+                {t('Teilen, GPX & Apple Maps', 'Share, GPX & Apple Maps')}
               </summary>
               <div className="flex items-center gap-2">
-                {visits.length > 9 ? (
+                {visits.length > 9 && (
                   <span className="text-xs text-amber-200">
                     Zu viele Stopps für Google Maps. GPX verwenden.
                   </span>
-                ) : (
-                  <a
-                    href={buildGoogleMapsUrl(plan)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition"
-                  >
-                    <Navigation className="h-3.5 w-3.5" />
-                    Google Maps
-                    <ExternalLink className="h-3 w-3 opacity-70" />
-                  </a>
                 )}
                 <a
                   href={buildAppleMapsUrl(plan)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-10 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/80 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition"
+                  className="flex h-10 flex-1 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/80 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition"
                   title="In Apple Maps öffnen"
                 >
-                  Apple
+                  Apple Maps
                 </a>
                 <button
                   type="button"
