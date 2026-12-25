@@ -201,7 +201,6 @@ export function ResultPanel({
         onExcludeCharger={handleExcludeCharger}
         chargeTargets={options.chargeTargets}
         standardChargeTarget={options.standardChargeTargetSocPct}
-        showCosts={options.showCosts}
         onSetDestinationReserve={(minDestinationSocPct) =>
           setOptions({ ...options, minDestinationSocPct })
         }
