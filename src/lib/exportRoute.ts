@@ -34,9 +34,14 @@ function forGoogleMaps(place: KnownPlace, known: KnownPlace[]): string {
  * Google Maps link with every stop. A trip from the current position leaves the start out: Maps
  * then uses the position of the phone and can start the navigation right away.
  */
-export function buildGoogleMapsUrl(plan: RoutePlanResponse, known: KnownPlace[] = []): string {
+export function buildGoogleMapsUrl(
+  plan: RoutePlanResponse,
+  known: KnownPlace[] = [],
+  /** Where the trip ends instead, for example a charger next to the destination. */
+  end: KnownPlace = plan.roundTrip ? plan.origin : plan.destination,
+): string {
   const origin = forGoogleMaps(plan.origin, known);
-  const destination = forGoogleMaps(plan.roundTrip ? plan.origin : plan.destination, known);
+  const destination = forGoogleMaps(end, known);
   const params = new URLSearchParams({
     api: '1',
     ...(DEVICE_POSITION_LABELS.includes(plan.origin.label) ? {} : { origin }),
