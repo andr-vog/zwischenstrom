@@ -13,6 +13,7 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - The self-hosted server records the status of favourite chargers every 15 minutes and shows how busy they usually are at the time of arrival. This does not run on Cloudflare Workers.
 - The blood glucose and insulin features of the original are removed, in the web app and in the Android app.
 - The battery level of the parked car is taken over when the app is opened. Any automation can push it to `POST /api/telemetry/push`, for example n8n with the official MyŠkoda API. `updatedAt` says when the level was valid; it is used for planning for 45 minutes. A level set by hand, a planned route and a departure more than an hour away stay as they are.
+- On motorways the plan uses the preferred speed wherever the limit allows it. The original used lower speeds from the routing service, so consumption came out too low.
 - Prices and charging cards are hidden by default and then do not influence the choice of chargers. One switch in the options brings them back.
 - Škoda Elroq 85 (77 kWh) in the vehicle catalog and as the first vehicle. Its charging curve is taken from the Enyaq 85.
 - Overpass queries only go to `overpass-api.de` servers.
