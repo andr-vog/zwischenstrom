@@ -8,6 +8,7 @@ import { type RawRoutePoint } from '../services/routing.js';
 import type { PlanningContext } from './providers.js';
 import type { RawRouteResult } from '../services/routing.js';
 import { loadCorridor } from './corridor.js';
+import { avoidUnusableStops } from './liveStops.js';
 import { errorName, logEvent } from '../lib/log.js';
 /**
  * Merges user waypoints and chosen charging stops in true driving order along the base route.
@@ -42,10 +43,10 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
   const { baseEnriched, chargerRes, econtrolWarnings, loadWeather, weatherKeyExtra } =
     await loadCorridor(rawRoute, context);
   const lockedIds = req.lockedChargerIds ?? [];
-  const excludedIds = [...(req.excludedChargerIds ?? [])];
+  let excludedIds = [...(req.excludedChargerIds ?? [])];
   const favoriteIds = req.favoriteChargerIds ?? [];
 
-  const candidates = isRoundTrip
+  let candidates = isRoundTrip
     ? roundTripCandidates(
         chargerRes.chargers,
         rawRoute.sampledPoints,
@@ -56,15 +57,33 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
 
   // 3. Initial EV Physics & Charging Stop Optimization
   let enriched = baseEnriched;
-  let opt = optimizeChargingStops(
-    baseEnriched.samples,
-    candidates,
-    req.vehicle,
-    req.options,
-    lockedIds,
-    excludedIds,
-    favoriteIds,
-  );
+  const optimize = (chargers: typeof candidates, excluded: string[]) =>
+    optimizeChargingStops(
+      baseEnriched.samples,
+      chargers,
+      req.vehicle,
+      req.options,
+      lockedIds,
+      excluded,
+      favoriteIds,
+    );
+  let opt = optimize(candidates, excludedIds);
+  const liveWarnings: string[] = [];
+  if (providers.loadLiveStatus && opt.chargingStops.length > 0) {
+    const checked = await avoidUnusableStops({
+      initial: opt,
+      chargers: candidates,
+      options: req.options,
+      lockedIds,
+      excludedIds,
+      loadStatus: providers.loadLiveStatus,
+      optimize,
+    });
+    opt = checked.opt;
+    candidates = checked.chargers;
+    excludedIds = checked.excludedIds;
+    liveWarnings.push(...checked.warnings);
+  }
 
   let provider = rawRoute.provider;
   let finalGeometry = rawRoute.geometry;
@@ -111,15 +130,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
           .sort((a, b) => a.station.distanceFromRouteKm - b.station.distanceFromRouteKm)[0];
 
         if (suspect && !lockedIds.includes(suspect.station.id)) {
-          const altOpt = optimizeChargingStops(
-            baseEnriched.samples,
-            candidates,
-            req.vehicle,
-            req.options,
-            lockedIds,
-            [...excludedIds, suspect.station.id],
-            favoriteIds,
-          );
+          const altOpt = optimize(candidates, [...excludedIds, suspect.station.id]);
 
           if (altOpt.chargingStops.length > 0) {
             try {
@@ -169,8 +180,22 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
     }
   }
 
-  // 4b. Enrich chosen charging stops with live TomTom availability + real nearby amenities
+  // 4b. Enrich chosen charging stops with live availability + real nearby amenities.
+  // TomTom fills in where the operators' own data is missing or delayed.
   if (opt.chargingStops.length > 0) {
+    const { loadLiveStatus } = providers;
+    if (loadLiveStatus) {
+      opt.chargingStops = await Promise.all(
+        opt.chargingStops.map(async (stop) => {
+          const availability = await loadLiveStatus(stop.station);
+          if (!availability) return stop;
+          return {
+            ...stop,
+            station: { ...stop.station, availability, stallCount: availability.total },
+          };
+        }),
+      );
+    }
     await Promise.all([
       providers
         .enrichStopsWithTomTomAvailability?.(opt.chargingStops, tomtomApiKey)
@@ -235,6 +260,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       ...enriched.warnings,
       ...chargerRes.warnings,
       ...econtrolWarnings,
+      ...liveWarnings,
       ...rerouteWarnings,
       ...opt.warnings,
     ],

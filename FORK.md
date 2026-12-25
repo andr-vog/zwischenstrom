@@ -9,6 +9,8 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - The arrival level (20 % by default) can be changed directly in the planned route.
 - IONITY, EnBW and Aral pulse are preferred by default. Other networks can be preferred or avoided, and further operators can be added by name.
 - Tailored to Germany: German networks, place search, tunnel tolls and quick starts. Notes for Austria and Switzerland no longer appear for trips in southern Germany.
+- Live status of the planned stops from [MobiData BW](https://www.mobidata-bw.de/) (OCPDB, licence dl-de/by-2-0), no key needed. Sites that are out of order are replaced, full ones only when they come up soon. Delayed data is marked, TomTom fills in if a key is set.
+- The self-hosted server records the status of favourite chargers every 15 minutes and shows how busy they usually are at the time of arrival. This does not run on Cloudflare Workers.
 - The blood glucose and insulin features of the original are removed, in the web app and in the Android app.
 - Prices and charging cards are hidden by default and then do not influence the choice of chargers. One switch in the options brings them back.
 - Škoda Elroq 85 (77 kWh) in the vehicle catalog and as the first vehicle. Its charging curve is taken from the Enyaq 85.

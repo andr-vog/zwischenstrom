@@ -144,6 +144,11 @@ export interface StationNote {
   rating: 'favorite' | 'avoid' | 'note';
   note: string;
   updatedAt: string;
+  /** Position and operator, needed to record the load of a favourite. */
+  lat?: number;
+  lng?: number;
+  networkId?: string | null;
+  operator?: string;
 }
 
 export interface NearbyAmenities {
@@ -367,7 +372,24 @@ export interface ChargerAvailability {
   occupied: number;
   outOfService: number;
   unknown: number;
+  /** When the operator's data was last updated. */
   updatedAt?: string;
+  /** The data is too old to say what is free right now. */
+  stale?: boolean;
+  source?: 'mobidata-bw' | 'tomtom';
+}
+
+/** Typical load of a favourite charger, summed up per weekday and hour. */
+export interface ChargerHistory {
+  stationId: string;
+  name: string;
+  lat: number;
+  lng: number;
+  since: string;
+  lastDataAt?: string;
+  samples: number;
+  /** Key "weekday-hour" in German time (0 = Sunday): samples, sum of load shares, times full. */
+  buckets: Record<string, [number, number, number]>;
 }
 
 export interface ChargerStation {

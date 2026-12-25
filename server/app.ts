@@ -62,10 +62,11 @@ export function createApiApp(getEnv: () => AppEnv, overrides: Partial<PlanningPr
     c.header('X-Request-Id', requestId);
     return c.json({ error: 'Anfrage konnte nicht verarbeitet werden.', requestId }, 500);
   });
-  // Custom providers must never share cached results with the production providers.
+  // Custom providers must never share cached results with the production providers,
+  // nor silently ask the live status service.
   const defaults = defaultProviders();
   const providers = Object.keys(overrides).length
-    ? { ...defaults, cache: undefined, ...overrides }
+    ? { ...defaults, cache: undefined, loadLiveStatus: undefined, ...overrides }
     : defaults;
   registerProfile(app, getEnv, providers);
   registerStations(app, getEnv);

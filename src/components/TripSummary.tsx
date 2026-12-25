@@ -3,7 +3,9 @@ import { RouteComparison } from './RouteComparison';
 import type { Measurement, TripCalibration } from '../../shared/calibration';
 import type { LiveSocReading } from '../../shared/types';
 import { itinerary, routeStatus } from '../../shared/journey';
+import { stopArrivalMs } from '../../shared/journey';
 import { arrivalSocBand } from '../../shared/uncertainty';
+import { AvailabilityLine, TypicalLoad } from './ChargerLive';
 import {
   Activity,
   AlertTriangle,
@@ -89,6 +91,12 @@ interface TripSummaryProps {
   onSendToCar?: () => Promise<CarHandoffResult>;
   onSaveStationNote?: (note: StationNote | null, stationId: string) => void;
   onApplyCalibration?: (m: Measurement) => void;
+}
+
+/** What a note keeps of its charger; the server needs the position to record the load. */
+function stationIdentity(station: ChargerStation) {
+  const { id, name, lat, lng, networkId, operator } = station;
+  return { stationId: id, name, lat, lng, networkId, operator };
 }
 
 const DESTINATION_RESERVE_CHOICES = [10, 15, 20, 25, 30, 40, 50, 60, 70, 80];
@@ -756,9 +764,11 @@ export function TripSummary({
                       {avail && avail.total > 0 && (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-bold num ${
-                            avail.available > 0
-                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
-                              : 'bg-rose-500/15 text-rose-300 border border-rose-500/35'
+                            avail.stale
+                              ? 'bg-slate-500/15 text-slate-300 border border-slate-500/35'
+                              : avail.available > 0
+                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                                : 'bg-rose-500/15 text-rose-300 border border-rose-500/35'
                           }`}
                         >
                           {avail.available}/{avail.total} {t('frei', 'free')}
@@ -777,6 +787,14 @@ export function TripSummary({
                       </button>
                     </div>
                   </div>
+
+                  {avail && avail.total > 0 && <AvailabilityLine status={avail} />}
+                  {stNote?.rating === 'favorite' && (
+                    <TypicalLoad
+                      station={stop.station}
+                      arrivalMs={stopArrivalMs(plan, idx, departure)}
+                    />
+                  )}
 
                   {/* Charge Progress Row */}
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/90 px-3 py-2 text-xs num">
@@ -948,8 +966,7 @@ export function TripSummary({
                               onClick={() => {
                                 onSaveStationNote(
                                   {
-                                    stationId: stop.station.id,
-                                    name: stop.station.name,
+                                    ...stationIdentity(stop.station),
                                     rating: stNote?.rating ?? 'note',
                                     note: noteDraft.trim(),
                                     updatedAt: new Date().toISOString(),
@@ -972,8 +989,7 @@ export function TripSummary({
                                   stNote?.rating === 'favorite'
                                     ? null
                                     : {
-                                        stationId: stop.station.id,
-                                        name: stop.station.name,
+                                        ...stationIdentity(stop.station),
                                         rating: 'favorite',
                                         note: stNote?.note ?? '',
                                         updatedAt: new Date().toISOString(),
@@ -1008,8 +1024,7 @@ export function TripSummary({
                               onClick={() => {
                                 onSaveStationNote(
                                   {
-                                    stationId: stop.station.id,
-                                    name: stop.station.name,
+                                    ...stationIdentity(stop.station),
                                     rating: 'avoid',
                                     note:
                                       stNote?.note ||

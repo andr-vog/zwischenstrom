@@ -3,6 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createApiApp } from './app.js';
+import { startChargerHistory } from './services/chargerHistory.js';
 import { createFileKv } from './services/fileKv.js';
 
 const dataDir = process.env.DATA_DIR?.trim();
@@ -35,6 +36,8 @@ if (fs.existsSync(distDir)) {
 }
 
 const port = Number(process.env.PORT || 8787);
+
+if (localKv) startChargerHistory(localKv);
 
 console.log(`⚡ Zwischenstrom server listening on http://0.0.0.0:${port}`);
 

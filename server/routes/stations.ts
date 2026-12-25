@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { fetchTomTomAvailability, findNearbyDestinationChargers } from '../services/chargers.js';
 import { enrichChargersWithEControl, testEControlKey } from '../services/econtrol.js';
 import { geocodePlaces, reverseGeocode } from '../services/geocoding.js';
+import { readChargerHistory } from '../services/chargerHistory.js';
+import { loadLiveStatus, type LiveStation } from '../services/liveStatus.js';
 import type { AppEnv } from '../environment.js';
 import { providerFetch } from '../lib/http.js';
 export function registerStations(app: Hono, getEnv: () => AppEnv) {
@@ -43,15 +45,33 @@ export function registerStations(app: Hono, getEnv: () => AppEnv) {
   app.post('/api/chargers/availability', async (c) => {
     const env = getEnv();
     const body = (await c.req.json().catch(() => ({}))) as {
+      station?: Partial<LiveStation>;
       availabilityId?: string;
       tomtomApiKey?: string;
     };
+    const { id, name, operator, networkId, lat, lng } = body.station ?? {};
+    let availability =
+      Number.isFinite(lat) && Number.isFinite(lng)
+        ? await loadLiveStatus({
+            id: String(id ?? ''),
+            name: String(name ?? ''),
+            operator: String(operator ?? ''),
+            networkId: typeof networkId === 'string' ? networkId : null,
+            lat: Number(lat),
+            lng: Number(lng),
+          })
+        : undefined;
     const apiKey = (body.tomtomApiKey || env.TOMTOM_API_KEY || '').trim();
-    if (!apiKey || !body.availabilityId) {
-      return c.json({ ok: false, availability: null });
+    if ((!availability || availability.stale) && apiKey && body.availabilityId) {
+      availability = (await fetchTomTomAvailability(body.availabilityId, apiKey)) ?? availability;
     }
-    const availability = await fetchTomTomAvailability(body.availabilityId, apiKey);
     return c.json({ ok: Boolean(availability), availability: availability ?? null });
+  });
+
+  // Typical load of the favourite chargers, recorded by the self-hosted server.
+  app.get('/api/chargers/history', async (c) => {
+    const stations = Object.values(await readChargerHistory(getEnv().TELEMETRY_KV));
+    return c.json({ stations });
   });
 
   app.get('/api/geocode', async (c) => {

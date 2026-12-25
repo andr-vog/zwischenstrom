@@ -133,11 +133,14 @@ export function LiveDriveOverlay({
 
   const socDelta =
     actualSoc !== undefined && expected !== undefined ? Math.round(actualSoc - expected) : null;
-  const availabilityId = nextStop?.station.availabilityId;
+  const nextStation = nextStop?.station;
+  const nextStationId = nextStation?.id;
+  const nextStationRef = useRef(nextStation);
+  nextStationRef.current = nextStation;
   const currentAvail =
     !availabilityError &&
     availability &&
-    availability.id === availabilityId &&
+    availability.id === nextStationId &&
     now - availability.time < 180000
       ? availability.data
       : null;
@@ -214,7 +217,8 @@ export function LiveDriveOverlay({
 
   const availabilityRequest = useRef<AbortController | null>(null);
   const checkNextStopAvailability = useCallback(async () => {
-    if (!availabilityId) return;
+    const station = nextStationRef.current;
+    if (!station) return;
     availabilityRequest.current?.abort();
     const controller = new AbortController();
     availabilityRequest.current = controller;
@@ -226,7 +230,15 @@ export function LiveDriveOverlay({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          availabilityId,
+          station: {
+            id: station.id,
+            name: station.name,
+            operator: station.operator,
+            networkId: station.networkId,
+            lat: station.lat,
+            lng: station.lng,
+          },
+          availabilityId: station.availabilityId,
           tomtomApiKey: tomtomKey || undefined,
         }),
       });
@@ -236,14 +248,14 @@ export function LiveDriveOverlay({
       }>(res);
       if (controller.signal.aborted) return;
       if (data.ok && data.availability) {
-        setAvailability({ id: availabilityId, data: data.availability, time: Date.now() });
+        setAvailability({ id: station.id, data: data.availability, time: Date.now() });
       } else setAvailabilityError(true);
     } catch {
       if (!controller.signal.aborted) setAvailabilityError(true);
     } finally {
       if (!controller.signal.aborted) setCheckingAvail(false);
     }
-  }, [availabilityId, tomtomKey]);
+  }, [tomtomKey]);
 
   useEffect(() => {
     if (!connected) return;
@@ -259,14 +271,14 @@ export function LiveDriveOverlay({
     setAvailability(undefined);
     setCheckingAvail(false);
     setAvailabilityError(false);
-    if (!availabilityId) return;
+    if (!nextStationId) return;
     void checkNextStopAvailability();
     const timer = setInterval(checkNextStopAvailability, 60000);
     return () => {
       clearInterval(timer);
       availabilityRequest.current?.abort();
     };
-  }, [availabilityId, checkNextStopAvailability]);
+  }, [nextStationId, checkNextStopAvailability]);
 
   return (
     <div className="space-y-3">
@@ -614,7 +626,7 @@ export function LiveDriveOverlay({
             <button
               type="button"
               onClick={checkNextStopAvailability}
-              disabled={checkingAvail || !nextStop.station.availabilityId}
+              disabled={checkingAvail}
               className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-white/8 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/15 disabled:opacity-40 cursor-pointer"
               title={t('Live-Belegung jetzt aktualisieren', 'Refresh live availability now')}
             >
