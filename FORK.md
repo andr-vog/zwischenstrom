@@ -1,0 +1,33 @@
+# About this fork
+
+Fork of [Ortinga Drive](https://github.com/punkueberfall/ortinga-drive), adapted for the Škoda Elroq 85 and for running on a small private server. License as in the original: AGPL-3.0.
+
+## Differences to the original
+
+- Charge level per stop: choose for each charging stop how far to charge, for example to 80 or 90 %. Charging time follows the charging curve, and the other stops are planned around it.
+- Škoda Elroq 85 (77 kWh) in the vehicle catalog. Its charging curve is taken from the Enyaq 85.
+- Overpass queries only go to `overpass-api.de` servers.
+- The Docker build uses `--legacy-peer-deps`, because `npm ci` fails otherwise with npm 10.
+- GitHub Actions publishes a Docker image; `docker-compose.proxy.yml` runs it behind a reverse proxy.
+
+## Planned
+
+- Watch a planned route and notify when traffic, weather or battery level change it
+- Charging stations and ad-hoc prices from MobiData BW
+- Battery level from the official MyŠkoda API
+
+## Rules for changes
+
+- Tests come first; `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test` have to pass.
+- One topic per pull request, with a short English title.
+- No real addresses, vehicle identification numbers, tokens or server names in code, tests or descriptions. They belong into environment variables on the server.
+- Stay close to the original, so that updates can be merged.
+- GitHub Actions are pinned by commit SHA.
+
+AI tools are used in the development of this fork.
+
+## Merging updates of the original
+
+    git remote add upstream https://github.com/punkueberfall/ortinga-drive.git
+    git fetch upstream
+    git merge upstream/main

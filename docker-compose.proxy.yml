@@ -1,0 +1,29 @@
+# Runs the published image behind a reverse proxy such as Caddy, without an open port.
+# API_TOKEN and WEBHOOK_SECRET belong into the .env next to this file, never into the repository.
+# Set ORTINGA_TAG to a commit SHA to pin the version.
+services:
+  ortinga:
+    image: ghcr.io/andr-vog/ortinga-elroq:${ORTINGA_TAG:-latest}
+    container_name: ortinga
+    restart: unless-stopped
+    user: '1000:1000'
+    environment:
+      DATA_DIR: /data
+      API_TOKEN: ${API_TOKEN:?API_TOKEN is missing in .env}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?WEBHOOK_SECRET is missing in .env}
+      TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}
+      OCM_API_KEY: ${OCM_API_KEY:-}
+    volumes:
+      - ./data:/data
+    networks: [proxy]
+    mem_limit: 384m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8787/api/health']
+      interval: 60s
+      timeout: 5s
+      retries: 3
+networks:
+  proxy:
+    external: true
