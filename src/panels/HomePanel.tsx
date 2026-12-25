@@ -19,6 +19,7 @@ import { useI18n } from '../lib/i18n';
 import { toSelectedPlace, QUICK_ROUTES } from '../lib/places';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
+import { SocSource } from '../components/SocSource';
 import { VehicleCard } from './VehicleCard';
 
 export function HomePanel({
@@ -38,6 +39,7 @@ export function HomePanel({
   const { t } = useI18n();
   const {
     options,
+    liveSocReading,
     homePlace,
     workPlace,
     favorites,
@@ -55,6 +57,7 @@ export function HomePanel({
     setPanelOpen,
   } = useFields(
     'options',
+    'liveSocReading',
     'homePlace',
     'workPlace',
     'favorites',
@@ -234,12 +237,17 @@ export function HomePanel({
 
       {/* Signature VW ID.3 Vehicle Card */}
       <details className="rounded-2xl bg-card">
-        <summary className="cursor-pointer p-3 flex items-center gap-2 text-sm">
-          <BatteryCharging className="w-5 text-emerald-300" />
-          <strong className="truncate">{activeVehicle.name.split('(')[0]}</strong>
-          <span className="ml-auto whitespace-nowrap">{activeVehicle.batteryUsableKwh} kWh</span>
-          <strong className="text-emerald-300">{options.startSocPct}%</strong>
-          <ChevronDown className="w-4" />
+        <summary className="cursor-pointer p-3 text-sm list-none">
+          <span className="flex items-center gap-2">
+            <BatteryCharging className="w-5 text-emerald-300" />
+            <strong className="truncate">{activeVehicle.name.split('(')[0]}</strong>
+            <span className="ml-auto whitespace-nowrap">{activeVehicle.batteryUsableKwh} kWh</span>
+            <strong className="text-emerald-300">{options.startSocPct}%</strong>
+            <ChevronDown className="w-4" />
+          </span>
+          <span className="block text-right empty:hidden">
+            <SocSource reading={liveSocReading} startSocPct={options.startSocPct} />
+          </span>
         </summary>
         <VehicleCard planner={planner} />
       </details>

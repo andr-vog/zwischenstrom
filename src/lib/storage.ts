@@ -95,7 +95,7 @@ export const DEFAULT_TRIP_OPTIONS: TripOptions = {
 };
 
 export const DEFAULT_LIVE_SOC_CONFIG: LiveSocConfig = {
-  provider: 'none',
+  provider: 'webhook',
   haUrl: 'http://homeassistant.local:8123',
   haToken: '',
   haSocEntity: 'sensor.id_3_battery_level',

@@ -63,6 +63,13 @@ export function clientTelemetryUrlAllowed(
   return opts.authenticated || opts.allowClientUrls;
 }
 
+/** Time given by the sender; the time of receipt if it is missing, invalid or in the future. */
+function readingTime(sent: unknown): string {
+  const now = Date.now();
+  const time = typeof sent === 'string' ? Date.parse(sent) : NaN;
+  return new Date(time <= now ? time : now).toISOString();
+}
+
 const CLIENT_URL_REJECTED =
   'Diese URL ist auf dem Server nicht freigegeben. HA_URL/EVCC_URL setzen, API_TOKEN verwenden oder ALLOW_CLIENT_TELEMETRY_URLS=true.';
 
@@ -169,6 +176,7 @@ export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
       lon?: number;
       rangeKm?: number;
       source?: string;
+      updatedAt?: string;
     };
 
     const rawSoc = body.socPct ?? body.soc ?? body.SOC;
@@ -210,7 +218,7 @@ export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
           : typeof body.lon === 'number'
             ? body.lon
             : undefined,
-      updatedAt: new Date().toISOString(),
+      updatedAt: readingTime(body.updatedAt),
       source: body.source || 'Webhook / WiCAN OBD2',
     };
 
