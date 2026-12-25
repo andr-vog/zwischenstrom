@@ -5,7 +5,7 @@ import type { TelemetryKVLike } from './liveSoc.js';
 import { providerFetch } from '../lib/http.js';
 
 const OVERPASS_URLS = [
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
   'https://overpass-api.de/api/interpreter',
 ];
 

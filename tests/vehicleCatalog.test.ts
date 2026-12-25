@@ -49,6 +49,14 @@ describe('Open-source EV vehicle catalog', () => {
     }
   });
 
+  it('matches the published 28 min for 10-80 % on the Škoda Elroq 85', () => {
+    const elroq = VEHICLE_CATALOG.find((v) => v.id === 'skoda-elroq-85-77-nmc');
+    expect(elroq?.batteryUsableKwh).toBe(77);
+    const sim = simulateChargingSession(elroq!, 10, 80, 350, 20, true);
+    expect(sim.chargeTimeMin).toBeGreaterThan(25);
+    expect(sim.chargeTimeMin).toBeLessThan(31);
+  });
+
   it('filters by brand and search query and strips catalog metadata in toVehicleProfile', () => {
     const teslas = filterVehicleCatalog('', 'Tesla');
     expect(teslas.length).toBeGreaterThanOrEqual(2);
