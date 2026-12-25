@@ -1,8 +1,8 @@
 # Self-hosting stack for Docker / Portainer / NAS
 services:
-  ortinga-drive:
+  zwischenstrom:
     build: .
-    container_name: ortinga-drive
+    container_name: zwischenstrom
     restart: unless-stopped
     ports:
       - "8787:8787"

@@ -1,7 +1,7 @@
 {
   // Copy this file to `wrangler.jsonc` (gitignored) and fill in your own KV namespace ID & route.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "ortinga-drive",
+  "name": "zwischenstrom",
   "main": "server/cf-entry.ts",
   "compatibility_date": "2026-12-20",
   "workers_dev": true,

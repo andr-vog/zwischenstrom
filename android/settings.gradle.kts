@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OrtingaDriveAuto"
+rootProject.name = "ZwischenstromAuto"
 include(":app")

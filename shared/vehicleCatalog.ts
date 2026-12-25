@@ -8,7 +8,7 @@ export interface CatalogVehicle extends VehicleProfile {
 }
 
 /**
- * Curated open-source European EV catalog for Ortinga Drive.
+ * Curated open-source European EV catalog for Zwischenstrom.
  * Values are grounded in manufacturer specs and real-world highway tests (110 km/h, mild weather).
  * Community contributions: add a new model entry here and run `npm test` to validate its physics & curve!
  */

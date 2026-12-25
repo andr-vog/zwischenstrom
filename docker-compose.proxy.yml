@@ -1,10 +1,10 @@
 # Runs the published image behind a reverse proxy such as Caddy, without an open port.
 # API_TOKEN and WEBHOOK_SECRET belong into the .env next to this file, never into the repository.
-# Set ORTINGA_TAG to a commit SHA to pin the version.
+# Set ZWISCHENSTROM_TAG to a commit SHA to pin the version.
 services:
-  ortinga:
-    image: ghcr.io/andr-vog/ortinga-elroq:${ORTINGA_TAG:-latest}
-    container_name: ortinga
+  zwischenstrom:
+    image: ghcr.io/andr-vog/zwischenstrom:${ZWISCHENSTROM_TAG:-latest}
+    container_name: zwischenstrom
     restart: unless-stopped
     user: '1000:1000'
     environment:

@@ -209,7 +209,7 @@ async function fetchOsrmRoutes(
   const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&annotations=distance,duration,speed${excludeParam}${altParam}`;
 
   const res = await fetchWithTimeout(url, {
-    headers: { 'User-Agent': 'OrtingaDrive/1.0' },
+    headers: { 'User-Agent': 'Zwischenstrom/1.0' },
   });
   if (!res.ok) {
     throw new Error(`OSRM Routing HTTP ${res.status}`);

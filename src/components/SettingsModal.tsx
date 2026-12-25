@@ -203,6 +203,17 @@ export function SettingsModal({
                 {t('Einstellungen & Live-APIs', 'Settings & Live APIs')}
               </h2>
               <p className="text-xs text-slate-400">Web-Build {import.meta.env.VITE_APP_BUILD}</p>
+              <p className="text-xs text-slate-400">
+                {t('Basiert auf Ortinga Drive', 'Based on Ortinga Drive')} ·{' '}
+                <a
+                  className="underline"
+                  href="https://github.com/andr-vog/zwischenstrom"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('Quellcode', 'Source code')}
+                </a>
+              </p>
             </div>
           </div>
           <button

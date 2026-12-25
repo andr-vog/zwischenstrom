@@ -1,6 +1,6 @@
 # About this fork
 
-Fork of [Ortinga Drive](https://github.com/punkueberfall/ortinga-drive), adapted for the Škoda Elroq 85 and for running on a small private server. License as in the original: AGPL-3.0.
+Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/ortinga-drive), adapted for the Škoda Elroq 85 and for running on a small private server. License as in the original: AGPL-3.0.
 
 ## Differences to the original
 
@@ -27,7 +27,7 @@ Fork of [Ortinga Drive](https://github.com/punkueberfall/ortinga-drive), adapted
 - Tests come first; `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test` have to pass.
 - One topic per pull request, with a short English title.
 - No real addresses, vehicle identification numbers, tokens or server names in code, tests or descriptions. They belong into environment variables on the server.
-- Stay close to the original, so that updates can be merged.
+- Stay close to the original, so that updates can be merged. Internal names such as the Kotlin package and storage keys keep the old name for that reason.
 - GitHub Actions are pinned by commit SHA.
 
 AI tools are used in the development of this fork.

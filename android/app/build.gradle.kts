@@ -83,7 +83,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
 
-    // Networking for Ortinga Drive backend
+    // Networking for Zwischenstrom backend
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // JVM unit tests (org.json: the Android stub throws in local tests)

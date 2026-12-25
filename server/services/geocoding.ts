@@ -60,7 +60,7 @@ async function searchPhoton(query: string): Promise<PlaceSuggestion[]> {
   });
   const url = `https://photon.komoot.io/api/?${params.toString()}`;
   const res = await fetchWithTimeout(url, {
-    headers: { 'User-Agent': 'OrtingaDrive/1.0' },
+    headers: { 'User-Agent': 'Zwischenstrom/1.0' },
   });
   if (!res.ok) {
     throw new Error(`Photon HTTP ${res.status}`);
@@ -114,7 +114,7 @@ async function searchNominatim(query: string): Promise<PlaceSuggestion[]> {
   });
   const url = `https://nominatim.openstreetmap.org/search?${params.toString()}`;
   const res = await fetchWithTimeout(url, {
-    headers: { 'User-Agent': 'OrtingaDrive/1.0 (open-source-ev-planner)' },
+    headers: { 'User-Agent': 'Zwischenstrom/1.0 (open-source-ev-planner)' },
   });
   if (!res.ok) {
     throw new Error(`Nominatim HTTP ${res.status}`);
@@ -225,7 +225,7 @@ async function reverseTomTom(
 async function reversePhoton(lat: number, lng: number): Promise<ReverseGeocodeResult | null> {
   const url = `https://photon.komoot.io/reverse?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
   const res = await fetchWithTimeout(url, {
-    headers: { 'User-Agent': 'OrtingaDrive/1.0' },
+    headers: { 'User-Agent': 'Zwischenstrom/1.0' },
   });
   if (!res.ok) throw new Error(`Photon Reverse HTTP ${res.status}`);
   const data = (await res.json()) as {
@@ -265,7 +265,7 @@ async function reverseNominatim(lat: number, lng: number): Promise<ReverseGeocod
   });
   const url = `https://nominatim.openstreetmap.org/reverse?${params.toString()}`;
   const res = await fetchWithTimeout(url, {
-    headers: { 'User-Agent': 'OrtingaDrive/1.0 (open-source-ev-planner)' },
+    headers: { 'User-Agent': 'Zwischenstrom/1.0 (open-source-ev-planner)' },
   });
   if (!res.ok) throw new Error(`Nominatim Reverse HTTP ${res.status}`);
   const data = (await res.json()) as {

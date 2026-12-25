@@ -200,7 +200,7 @@ class SbrpApiClient(private val prefs: AppPreferences) {
                         put("lat", lat)
                         put("lng", lng)
                     }
-                    put("source", "Ortinga Drive Android Auto")
+                    put("source", "Zwischenstrom Android Auto")
                 }
                 val req = Request.Builder()
                     .url("$base/api/telemetry/push")

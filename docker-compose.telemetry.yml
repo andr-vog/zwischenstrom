@@ -2,7 +2,7 @@
 # Kombiniert:
 #  1. Mosquitto MQTT-Broker (empfängt Daten von WiCAN Pro OBD2 & CarConnectivity)
 #  2. CarConnectivity-MQTT (zieht Live-SoC, GPS & Ladestatus vom VW ID.3)
-#  3. Ortinga-Bridge (leitet Live-SoC & Akkutemperatur sicher an https://drive.example.com/api/telemetry/push weiter)
+#  3. Zwischenstrom-Bridge (leitet Live-SoC & Akkutemperatur sicher an https://drive.example.com/api/telemetry/push weiter)
 #
 # Einrichtung in Portainer:
 #  - Als neuen Stack anlegen
@@ -37,7 +37,7 @@ services:
     volumes:
       - ./carconnectivity/carconnectivity.json:/carconnectivity.json:ro
 
-  # Leichtgewichtige MQTT -> Ortinga Drive Webhook-Bridge
+  # Leichtgewichtige MQTT -> Zwischenstrom Webhook-Bridge
   # Lauscht auf WiCAN Pro (wican/+/can/status) und CarConnectivity (carconnectivity/garage/+/drives/primary/level)
   telemetry-bridge:
     image: node:22-alpine

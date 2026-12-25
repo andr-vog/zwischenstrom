@@ -89,7 +89,7 @@ export async function searchOcmAlongRoute(
             timeoutMs: 12_000,
             headers: {
               'X-API-Key': ocmApiKey,
-              'User-Agent': 'OrtingaDrive/1.0',
+              'User-Agent': 'Zwischenstrom/1.0',
             },
             signal: controller.signal,
           },

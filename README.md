@@ -1,6 +1,8 @@
-# ⚡ Ortinga Drive
+# ⚡ Zwischenstrom
 
-[![CI](https://github.com/punkueberfall/ortinga-drive/actions/workflows/ci.yml/badge.svg)](https://github.com/punkueberfall/ortinga-drive/actions/workflows/ci.yml)
+**Based on [Ortinga Drive](https://github.com/punkueberfall/ortinga-drive)** by punkueberfall, licensed under AGPL-3.0. This is a modified version, see [FORK.md](FORK.md) for the differences.
+
+[![CI](https://github.com/andr-vog/zwischenstrom/actions/workflows/ci.yml/badge.svg)](https://github.com/andr-vog/zwischenstrom/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Self-Hosted](https://img.shields.io/badge/Self--Hosted-Cloudflare%20%7C%20Docker-10b981.svg)](#-quick-start--self-hosting)
 
@@ -12,7 +14,9 @@
 
 ## Screenshots
 
-![Ortinga Drive — Route overview with smart charging stops, alternative comparison, live weather and arrival SoC range](docs/screenshots/route-overview.png)
+The screenshots show the original.
+
+![Zwischenstrom — Route overview with smart charging stops, alternative comparison, live weather and arrival SoC range](docs/screenshots/route-overview.png)
 
 | Physics, Elevation & Live Weather | Built-in EV Catalog (31 Models / 16 Brands) |
 | :---: | :---: |
@@ -20,7 +24,7 @@
 
 ---
 
-## Why Ortinga Drive?
+## Why Zwischenstrom?
 
 - **100% Self-Hosted & Free:** Runs on Cloudflare Workers Free Tier or a single Docker Compose container — no subscriptions, no tracking, your vehicle telemetry & favorites stay on your own server.
 - **Physics-Based Consumption Model:** Models aerodynamic drag (air density by temperature & altitude + real headwind/tailwind vector), rolling resistance, elevation gain & regen, heat-pump COP in winter, battery preconditioning, and bike-rack drag.
@@ -37,8 +41,8 @@
 ### Option A — Local Development
 
 ```bash
-git clone https://github.com/punkueberfall/ortinga-drive.git
-cd ortinga-drive
+git clone https://github.com/andr-vog/zwischenstrom.git
+cd zwischenstrom
 npm install
 cp .env.example .env   # optional — works out of the box without any keys
 npm run dev

@@ -439,7 +439,7 @@ out body center;`;
           method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
-            'User-Agent': 'OrtingaDrive/1.0',
+            'User-Agent': 'Zwischenstrom/1.0',
           },
           body: `data=${encodeURIComponent(query)}`,
         });
@@ -671,7 +671,7 @@ out body 25;`;
             method: 'POST',
             headers: {
               'Content-Type': 'application/x-www-form-urlencoded',
-              'User-Agent': 'OrtingaDrive/1.0',
+              'User-Agent': 'Zwischenstrom/1.0',
             },
             body: `data=${encodeURIComponent(query)}`,
           });

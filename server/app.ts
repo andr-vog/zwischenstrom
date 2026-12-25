@@ -28,7 +28,7 @@ export function createApiApp(getEnv: () => AppEnv, overrides: Partial<PlanningPr
     const env = getEnv();
     return c.json({
       status: 'ok',
-      service: 'Ortinga Drive',
+      service: 'Zwischenstrom',
       serverTomTomConfigured: Boolean(env.TOMTOM_API_KEY),
       serverEControlConfigured: Boolean(env.ECONTROL_API_KEY),
       serverOcmConfigured: Boolean(env.OCM_API_KEY),

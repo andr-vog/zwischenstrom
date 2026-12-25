@@ -9,7 +9,7 @@ describe('Hono API Endpoints', () => {
     expect(res.status).toBe(200);
     const data = (await res.json()) as { status: string; service: string };
     expect(data.status).toBe('ok');
-    expect(data.service).toBe('Ortinga Drive');
+    expect(data.service).toBe('Zwischenstrom');
   });
 
   it('POST /api/telemetry/push stores WiCAN batteryTempC and returns latest live SoC reading', async () => {

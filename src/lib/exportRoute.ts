@@ -137,7 +137,7 @@ export function buildGpx(plan: RoutePlanResponse): string {
     .join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Ortinga Drive" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Zwischenstrom" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escapeXml(`${plan.origin.label} → ${plan.destination.label}`)}</name>
     <time>${plan.computedAt}</time>
@@ -158,7 +158,7 @@ export function downloadGpxFile(plan: RoutePlanResponse): void {
   const a = document.createElement('a');
   a.href = url;
   a.download =
-    `OrtingaDrive_${plan.origin.label.slice(0, 18)}_${plan.destination.label.slice(0, 18)}.gpx`.replace(
+    `Zwischenstrom_${plan.origin.label.slice(0, 18)}_${plan.destination.label.slice(0, 18)}.gpx`.replace(
       /[^a-zA-Z0-9äöüÄÖÜß._-]/g,
       '_',
     );

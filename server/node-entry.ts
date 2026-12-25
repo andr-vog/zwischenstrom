@@ -36,7 +36,7 @@ if (fs.existsSync(distDir)) {
 
 const port = Number(process.env.PORT || 8787);
 
-console.log(`⚡ Ortinga Drive server listening on http://0.0.0.0:${port}`);
+console.log(`⚡ Zwischenstrom server listening on http://0.0.0.0:${port}`);
 
 serve({
   fetch: app.fetch,

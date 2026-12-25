@@ -38,7 +38,7 @@ jobs:
       - run: ./gradlew lintDebug testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: ortinga-drive-debug-apk
+          name: zwischenstrom-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
 
@@ -74,6 +74,6 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ortinga-drive-release-aab
+          name: zwischenstrom-release-aab
           path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
