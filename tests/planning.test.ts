@@ -94,6 +94,14 @@ describe('Route planning API with simulated providers', () => {
       expect(routeStatus(r, DEFAULT_TRIP_OPTIONS, ['chosen'])).toBe('ready');
     }
   });
+  it('says when only the route through the chargers fell back to OSRM', async () => {
+    const fallback = 'TomTom-Routing fehlgeschlagen';
+    vi.mocked(calculateRawRoute).mockImplementationOnce(async (points) => ({
+      ...road(points[1].lat),
+      warnings: [fallback],
+    }));
+    expect((await plan(['chosen'])).warnings).toContain(fallback);
+  });
   it('keeps an unverified route out of navigation when the detour service fails', async () => {
     vi.mocked(calculateRawRoute).mockRejectedValue(new Error('offline'));
     const result = await plan([]);

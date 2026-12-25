@@ -204,6 +204,8 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       finalDistanceKm = Number(rerouted.totalDistanceKm.toFixed(1));
       finalDrivingTimeMin = opt.drivingTimeMin;
       reroutedThroughChargers = true;
+      // This route is the one shown, so a fallback to OSRM here must not stay silent.
+      rerouteWarnings.push(...rerouted.warnings.filter((w) => !rawRoute.warnings.includes(w)));
     } catch (err) {
       logEvent('warn', 'reroute_through_chargers_failed', { error: errorName(err) });
       rerouteWarnings.push(
