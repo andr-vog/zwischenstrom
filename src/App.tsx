@@ -64,7 +64,12 @@ export default function App() {
       data-theme={theme}
       style={
         {
-          '--map-inset': sheet.level === 0 ? '76px' : sheet.level === 1 ? '48dvh' : '88dvh',
+          '--map-inset':
+            sheet.level === 0
+              ? '76px'
+              : sheet.level === 1
+                ? 'calc(48dvh / var(--page-zoom, 1))'
+                : 'calc(88dvh / var(--page-zoom, 1))',
         } as React.CSSProperties
       }
     >

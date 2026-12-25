@@ -190,7 +190,7 @@ export function SettingsModal({
         aria-modal="true"
         aria-label={t('Einstellungen', 'Settings')}
         tabIndex={-1}
-        className="max-h-[calc(92dvh-env(safe-area-inset-top))] w-full max-w-2xl overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border border-white/10 bg-surface shadow-2xl"
+        className="max-h-[calc(92dvh/var(--page-zoom,1)-env(safe-area-inset-top))] w-full max-w-2xl overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border border-white/10 bg-surface shadow-2xl"
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/8 bg-surface/95 px-5 py-4 backdrop-blur-md">

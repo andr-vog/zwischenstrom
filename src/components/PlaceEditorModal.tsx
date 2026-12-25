@@ -91,7 +91,7 @@ export function PlaceEditorModal({
         aria-modal="true"
         aria-label="Ort bearbeiten"
         tabIndex={-1}
-        className="flex max-h-[calc(92dvh-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] border border-white/10 bg-surface shadow-2xl"
+        className="flex max-h-[calc(92dvh/var(--page-zoom,1)-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] border border-white/10 bg-surface shadow-2xl"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">

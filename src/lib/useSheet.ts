@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { pageZoom } from './phoneZoom';
 
-const sizes = ['max-h-[76px]', 'max-h-[48dvh]', 'max-h-[88dvh]'];
+const sizes = [
+  'max-h-[76px]',
+  'max-h-[calc(48dvh/var(--page-zoom,1))]',
+  'max-h-[calc(88dvh/var(--page-zoom,1))]',
+];
 const COLLAPSED_PX = 76;
 /** Snap heights in px for the three sheet levels. */
 function snapHeights(): number[] {
-  const vh = window.innerHeight;
+  const vh = window.innerHeight / pageZoom();
   return [COLLAPSED_PX, vh * 0.48, vh * 0.88];
 }
+/** Pointer position in the same px as the sheet heights. */
+const pointerY = (e: PointerEvent) => e.clientY / pageZoom();
 /** Flick speed (px/ms) above which the sheet moves one level in the flick direction. */
 const FLICK_VELOCITY = 0.5;
 
@@ -65,9 +72,11 @@ export function useSheet(view: string) {
         e.currentTarget.setPointerCapture(e.pointerId);
         const sheetEl = e.currentTarget.parentElement;
         drag.current = {
-          startY: e.clientY,
-          startHeight: sheetEl?.getBoundingClientRect().height ?? snapHeights()[level],
-          lastY: e.clientY,
+          startY: pointerY(e),
+          startHeight: sheetEl
+            ? sheetEl.getBoundingClientRect().height / pageZoom()
+            : snapHeights()[level],
+          lastY: pointerY(e),
           lastT: e.timeStamp,
           v: 0,
         };
@@ -76,12 +85,12 @@ export function useSheet(view: string) {
       onPointerMove(e: PointerEvent<HTMLButtonElement>) {
         const d = drag.current;
         if (!d) return;
-        const dy = d.startY - e.clientY;
+        const dy = d.startY - pointerY(e);
         if (!moved.current && Math.abs(dy) < 6) return;
         moved.current = true;
         const dt = Math.max(1, e.timeStamp - d.lastT);
-        d.v = (d.lastY - e.clientY) / dt;
-        d.lastY = e.clientY;
+        d.v = (d.lastY - pointerY(e)) / dt;
+        d.lastY = pointerY(e);
         d.lastT = e.timeStamp;
         const snaps = snapHeights();
         setDragHeight(Math.max(COLLAPSED_PX, Math.min(snaps[2], d.startHeight + dy)));
@@ -95,7 +104,7 @@ export function useSheet(view: string) {
         drag.current = null;
         if (!d) return;
         if (moved.current) {
-          const height = d.startHeight + (d.startY - e.clientY);
+          const height = d.startHeight + (d.startY - pointerY(e));
           setLevel(
             settleLevel({ level, heightPx: height, velocityPxPerMs: d.v, snaps: snapHeights() }),
           );

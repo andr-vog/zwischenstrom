@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
+/* A phone that lays the page out at desktop width keeps the phone layout (lib/phoneZoom.ts). */
+@custom-variant sm { @media (width >= 40rem) { :where(html:not([data-phone-zoom])) & { @slot; } } }
+@custom-variant md { @media (width >= 48rem) { :where(html:not([data-phone-zoom])) & { @slot; } } }
+@custom-variant lg { @media (width >= 64rem) { :where(html:not([data-phone-zoom])) & { @slot; } } }
+
 /*
  * Semantic colour tokens. Components use bg-surface, bg-card, text-brand, ... and the values
  * switch with [data-theme] below, so light mode needs no per-class overrides.
