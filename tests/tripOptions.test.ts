@@ -10,6 +10,7 @@ import {
   futureDepartureOrUndefined,
   preferencesOf,
   withPreferences,
+  withoutPrices,
 } from '../src/lib/tripOptions.js';
 
 describe('#19: trip draft is kept apart from preferences', () => {
@@ -50,6 +51,16 @@ describe('#19: trip draft is kept apart from preferences', () => {
     ).toEqual(['ionity', 'smatrics', 'aral-pulse']);
     const active = loadVehicles().find((v) => v.id === loadActiveVehicleId());
     expect(active?.name).toContain('Elroq 85');
+  });
+
+  it('plans without prices even if an older profile asks for them', () => {
+    const old = { ...draft, showCosts: true, routeOptimizationGoal: 'cheapest' as const };
+    for (const options of [withPreferences(draft, old), withoutPrices(old)]) {
+      expect(options.showCosts).toBe(false);
+      expect(options.routeOptimizationGoal).toBe('fastest');
+    }
+    const scenic = { ...old, routeOptimizationGoal: 'scenic' as const };
+    expect(withPreferences(draft, scenic).routeOptimizationGoal).toBe('scenic');
   });
 
   it('syncs preferences without trip fields', () => {

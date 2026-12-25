@@ -450,7 +450,7 @@ export function DestinationsPanel({
 
       <TripTimePicker value={options} onChange={(time) => setOptions({ ...options, ...time })} />
 
-      {/* Quick Goal (Fastest vs Cheapest) */}
+      {/* Quick Goal (fastest or scenic) */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="inline-flex rounded-full bg-card p-0.5 text-[11px] font-semibold">
           <button
@@ -463,17 +463,6 @@ export function DestinationsPanel({
             }`}
           >
             {t('Schnellste', 'Fastest')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setOptions({ ...options, routeOptimizationGoal: 'cheapest' })}
-            className={`rounded-full px-3 py-1 transition cursor-pointer ${
-              options.routeOptimizationGoal === 'cheapest'
-                ? 'bg-brand-fill text-on-brand-fill'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            {t('Günstigste', 'Cheapest')}
           </button>
           <button
             type="button"

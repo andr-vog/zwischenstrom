@@ -85,7 +85,7 @@ npx wrangler secret put WEBHOOK_SECRET   # Optional: protects POST /api/telemetr
 
 ## 🇩🇪 Deutsch — Funktionen & Self-Hosting
 
-Ein kostenloser, datenschutzfreundlicher **Open-Source-EV-Routenplaner zum Selbst-Hosten** — mit echtem Physikmodell, Live-Wetter & Höhenprofil, dynamischer Ladeplanung, Live-Lade-Assistent, Ladekarten-Vergleich, OBD2/WiCAN-Telemetrie und optionaler **Android-Auto-App**.
+Ein kostenloser, datenschutzfreundlicher **Open-Source-EV-Routenplaner zum Selbst-Hosten** — mit echtem Physikmodell, Live-Wetter & Höhenprofil, dynamischer Ladeplanung, Live-Lade-Assistent, OBD2/WiCAN-Telemetrie und optionaler **Android-Auto-App**.
 
 > **Self-Host First (Single-User):** Jede Instanz gehört genau dir. Alle API-Keys, Favoriten, Fahrtenbücher und Fahrzeugdaten bleiben in deinem eigenen Cloudflare-Account (Free Tier) oder auf deinem eigenen Docker-/NAS-Server.
 

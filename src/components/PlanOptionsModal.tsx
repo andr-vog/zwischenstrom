@@ -57,7 +57,6 @@ export function PlanOptionsModal({
   const preferredCount = CHARGING_NETWORKS.filter(
     (n) => draft.networkPreferences[n.id] === 'prefer',
   ).length;
-  const activeCardsCount = (draft.chargingCards ?? []).filter((c) => c.enabled).length;
   const strategies: Array<{ id: ChargeStopStrategy; label: string; hint: string }> = [
     {
       id: 'optimal',
@@ -211,12 +210,12 @@ export function PlanOptionsModal({
                 ))}
               </div>
             </section>
-            {/* Optimization Goal: Fastest vs Cheapest vs Scenic */}
+            {/* Optimization Goal: fastest or scenic */}
             <div className="space-y-2">
               <div className="text-sm font-semibold text-white">
                 {t('Optimierungsziel', 'Optimization goal')}
               </div>
-              <div className="grid grid-cols-3 rounded-full bg-raised p-1 gap-0.5">
+              <div className="grid grid-cols-2 rounded-full bg-raised p-1 gap-0.5">
                 <button
                   type="button"
                   onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'fastest' })}
@@ -228,19 +227,6 @@ export function PlanOptionsModal({
                 >
                   ⚡ {t('Schnellste', 'Fastest')}
                 </button>
-                {draft.showCosts && (
-                  <button
-                    type="button"
-                    onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'cheapest' })}
-                    className={`h-10 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                      draft.routeOptimizationGoal === 'cheapest'
-                        ? 'bg-brand-fill text-on-brand-fill shadow'
-                        : 'text-slate-200 hover:text-white'
-                    }`}
-                  >
-                    💶 {t('Günstigste', 'Cheapest')}
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'scenic' })}
@@ -254,20 +240,15 @@ export function PlanOptionsModal({
                 </button>
               </div>
               <p className="text-xs leading-relaxed text-slate-400">
-                {draft.routeOptimizationGoal === 'cheapest'
+                {draft.routeOptimizationGoal === 'scenic'
                   ? t(
-                      'Minimiert deine gesamten Ladekosten (€) anhand deiner Ladekarten.',
-                      'Minimizes total charging cost (€) using your charging cards & live ad-hoc tariffs.',
+                      'Panoramaroute abseits der Autobahn: bevorzugt kurvige & hügelige Nebenstraßen (mit TomTom-Key inkl. Thrilling-Routing).',
+                      'Scenic route off the highway: favors winding & hilly secondary roads (uses TomTom Thrilling routing when available).',
                     )
-                  : draft.routeOptimizationGoal === 'scenic'
-                    ? t(
-                        'Panoramaroute abseits der Autobahn: bevorzugt kurvige & hügelige Nebenstraßen (mit TomTom-Key inkl. Thrilling-Routing).',
-                        'Scenic route off the highway: favors winding & hilly secondary roads (uses TomTom Thrilling routing when available).',
-                      )
-                    : t(
-                        'Minimiert die gesamte Reisezeit (Fahrt + Ladezeit + Umwege) über alle Stopp-Kombinationen.',
-                        'Minimizes total trip time (driving + charging + detours) across stop combinations.',
-                      )}
+                  : t(
+                      'Minimiert die gesamte Reisezeit (Fahrt + Ladezeit + Umwege) über alle Stopp-Kombinationen.',
+                      'Minimizes total trip time (driving + charging + detours) across stop combinations.',
+                    )}
               </p>
             </div>
 
@@ -620,41 +601,6 @@ export function PlanOptionsModal({
                 {t('Ladepräferenzen', 'Charger preferences')}
               </div>
               <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
-                <label className="flex min-h-[54px] items-center justify-between gap-3 text-sm text-slate-100">
-                  <span>{t('Preise & Ladekarten anzeigen', 'Show prices & charging cards')}</span>
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-emerald-500"
-                    checked={draft.showCosts ?? false}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        showCosts: e.target.checked,
-                        routeOptimizationGoal:
-                          !e.target.checked && draft.routeOptimizationGoal === 'cheapest'
-                            ? 'fastest'
-                            : draft.routeOptimizationGoal,
-                      })
-                    }
-                  />
-                </label>
-
-                {draft.showCosts && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSave();
-                      onEditNetworks();
-                    }}
-                    className="flex min-h-[54px] w-full items-center justify-between text-sm text-slate-100 hover:text-emerald-300 transition cursor-pointer"
-                  >
-                    <span>{t('Ladekarten-Wallet', 'Charging cards')}</span>
-                    <span className="flex items-center gap-1.5 text-slate-400 num">
-                      {activeCardsCount} {t('aktiv', 'active')} <ChevronRight className="h-4 w-4" />
-                    </span>
-                  </button>
-                )}
-
                 <button
                   type="button"
                   onClick={() => {

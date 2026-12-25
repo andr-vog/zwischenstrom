@@ -9,6 +9,7 @@ import {
   DEFAULT_NETWORK_PRICES_EUR,
 } from '../../shared/networks';
 import { DEFAULT_CHARGING_CARDS } from '../../shared/pricing';
+import { withoutPrices } from './tripOptions';
 import type { TripLog } from '../../shared/tripLog';
 import type {
   CalibrationEntry,
@@ -179,7 +180,7 @@ export function loadTripOptions(): TripOptions {
     chargeTargets: _chargeTargets,
     ...saved
   } = safeRead<Partial<TripOptions>>(KEYS.OPTIONS, {});
-  return {
+  return withoutPrices({
     ...DEFAULT_TRIP_OPTIONS,
     ...saved,
     avoid: {
@@ -202,7 +203,7 @@ export function loadTripOptions(): TripOptions {
       Array.isArray(saved.chargingCards) && saved.chargingCards.length > 0
         ? saved.chargingCards
         : DEFAULT_CHARGING_CARDS.map((c) => ({ ...c, enabled: false })),
-  };
+  });
 }
 
 /** Persists preferences plus the last known battery level; other trip draft fields are not kept. */

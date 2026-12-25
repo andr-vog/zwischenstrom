@@ -1,13 +1,10 @@
 import {
   CheckCircle2,
-  CreditCard,
   Download,
   Globe,
   KeyRound,
   Loader2,
-  Plus,
   Settings,
-  Trash2,
   X,
   XCircle,
   Zap,
@@ -15,8 +12,7 @@ import {
 import { useState } from 'react';
 import { useI18n } from '../lib/i18n';
 import { CHARGING_NETWORKS } from '../../shared/networks';
-import type { ChargingCard, NetworkPreference, TripOptions } from '../../shared/types';
-import { Switch } from './Controls';
+import type { NetworkPreference, TripOptions } from '../../shared/types';
 import { apiFetch, readJson } from '../lib/apiClient';
 import { ServerAccessSection } from './settings/ServerAccessSection';
 import { UpdateSection } from './settings/UpdateSection';
@@ -98,39 +94,6 @@ export function SettingsModal({
   const setPreferredOperators = (names: string[]) =>
     onUpdateOptions({ ...options, preferredOperators: names });
 
-  const updateCard = (id: string, patch: Partial<ChargingCard>) => {
-    onUpdateOptions({
-      ...options,
-      chargingCards: (options.chargingCards ?? []).map((c) =>
-        c.id === id ? { ...c, ...patch } : c,
-      ),
-    });
-  };
-
-  const addCustomCard = () => {
-    const custom: ChargingCard = {
-      id: `custom-${Date.now()}`,
-      name: 'Meine Ladekarte',
-      enabled: true,
-      color: '#6ed684',
-      partnerNetworkIds: [],
-      billingMode: 'kwh',
-      ownRateEur: 0.52,
-      notes: 'Gilt überall (eigenes Tarif-Profil)',
-    };
-    onUpdateOptions({
-      ...options,
-      chargingCards: [...(options.chargingCards ?? []), custom],
-    });
-  };
-
-  const deleteCard = (id: string) => {
-    onUpdateOptions({
-      ...options,
-      chargingCards: (options.chargingCards ?? []).filter((c) => c.id !== id),
-    });
-  };
-
   const { lang, setLang, t } = useI18n();
 
   return (
@@ -185,8 +148,8 @@ export function SettingsModal({
             },
             {
               id: 'networks',
-              label: t('Ladekarten & Netze', 'Charging Cards & Networks'),
-              icon: CreditCard,
+              label: t('Ladenetze', 'Charging networks'),
+              icon: Zap,
             },
             { id: 'update', label: 'Update', icon: Download },
           ].map((item) => {
@@ -434,131 +397,8 @@ export function SettingsModal({
 
           {tab === 'networks' && (
             <div className="space-y-5 text-xs">
-              {/* Ladekarten-Wallet */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-white">
-                      {t('Dein Ladekarten-Wallet', 'Your Charging Card Wallet')}
-                    </div>
-                    <p className="text-slate-400">
-                      {t(
-                        'Aktivierte Karten werden an jedem Stopp automatisch verglichen (kWh- & Minutentarife anhand der echten Fahrzeug-Ladezeit!).',
-                        'Enabled cards are automatically compared at every stop (kWh & per-minute tariffs using actual vehicle charge duration).',
-                      )}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addCustomCard}
-                    className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-card px-3 font-semibold text-brand hover:bg-card-hover cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> {t('Karte', 'Card')}
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {(options.chargingCards ?? []).map((card) => (
-                    <div
-                      key={card.id}
-                      className={`rounded-2xl border p-3 space-y-2 transition ${
-                        card.enabled
-                          ? 'border-white/10 bg-card'
-                          : 'border-white/5 bg-field opacity-60'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span
-                            className="h-3 w-3 shrink-0 rounded-full"
-                            style={{ backgroundColor: card.color }}
-                          />
-                          <input
-                            type="text"
-                            value={card.name}
-                            onChange={(e) => updateCard(card.id, { name: e.target.value })}
-                            className="w-full bg-transparent text-sm font-bold text-white outline-none"
-                          />
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={card.enabled}
-                            ariaLabel={card.name}
-                            onChange={(enabled) => updateCard(card.id, { enabled })}
-                          />
-                          {card.id.startsWith('custom-') && (
-                            <button
-                              type="button"
-                              onClick={() => deleteCard(card.id)}
-                              className="text-slate-400 hover:text-rose-400 cursor-pointer"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <select
-                          value={card.billingMode}
-                          onChange={(e) =>
-                            updateCard(card.id, {
-                              billingMode: e.target.value as 'kwh' | 'minute',
-                            })
-                          }
-                          className="h-8 rounded-lg border border-white/10 bg-field px-2 text-[11px] font-semibold text-slate-200"
-                        >
-                          <option value="kwh">€/kWh</option>
-                          <option value="minute">
-                            {t('€/Min (Zeittarif)', '€/min (time tariff)')}
-                          </option>
-                        </select>
-
-                        <label className="flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-field px-2 text-[11px] text-slate-300">
-                          <span className="text-slate-500">{t('Eigennetz:', 'Own network:')}</span>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            max="2"
-                            value={card.ownRateEur}
-                            onChange={(e) =>
-                              updateCard(card.id, { ownRateEur: Number(e.target.value) || 0 })
-                            }
-                            className="w-12 bg-transparent text-right font-bold text-brand outline-none num"
-                          />
-                          <span>€</span>
-                        </label>
-
-                        <label className="flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-field px-2 text-[11px] text-slate-300">
-                          <span className="text-slate-500">Roaming:</span>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            max="2"
-                            placeholder="—"
-                            value={card.roamingRateEur ?? ''}
-                            onChange={(e) =>
-                              updateCard(card.id, {
-                                roamingRateEur:
-                                  e.target.value === '' ? undefined : Number(e.target.value),
-                              })
-                            }
-                            className="w-12 bg-transparent text-right font-bold text-slate-200 outline-none num"
-                          />
-                          <span>€</span>
-                        </label>
-                      </div>
-
-                      {card.notes && <div className="text-[11px] text-slate-400">{card.notes}</div>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
               {/* Network Preferences */}
-              <div className="space-y-2 border-t border-white/8 pt-4">
+              <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-white">
                   <Zap className="h-4 w-4 text-amber-400" />
                   {t('Bevorzugte Ladenetze', 'Charging Network Priority')}

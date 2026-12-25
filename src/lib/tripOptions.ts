@@ -18,13 +18,26 @@ export function preferencesOf(options: TripOptions | TripPreferences): TripPrefe
   return preferences;
 }
 
+/**
+ * The app plans without prices. Profiles from older versions may still ask for them, which would
+ * steer the choice of chargers without the user seeing why.
+ */
+export function withoutPrices(options: TripOptions): TripOptions {
+  return {
+    ...options,
+    showCosts: false,
+    routeOptimizationGoal:
+      options.routeOptimizationGoal === 'cheapest' ? 'fastest' : options.routeOptimizationGoal,
+  };
+}
+
 /** Applies preferences from storage or another device while keeping this trip's draft fields. */
 export function withPreferences(
   current: TripOptions,
   incoming: Partial<TripOptions> | TripPreferences | undefined,
 ): TripOptions {
   if (!incoming) return current;
-  return { ...current, ...preferencesOf(incoming as TripPreferences) };
+  return withoutPrices({ ...current, ...preferencesOf(incoming as TripPreferences) });
 }
 
 /** A departure time that already passed means "now". */

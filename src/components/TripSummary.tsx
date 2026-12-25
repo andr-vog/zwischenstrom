@@ -31,12 +31,10 @@ import {
   RefreshCw,
   Route as RouteIcon,
   Share2,
-  Sparkles,
   Thermometer,
   ThumbsUp,
   Utensils,
   Wind,
-  Zap,
 } from 'lucide-react';
 import { useState } from 'react';
 import { getNetworkById } from '../../shared/networks';
@@ -84,7 +82,6 @@ interface TripSummaryProps {
   onSetChargeTarget: (chargerId: string, targetSocPct: number | null) => void;
   /** Charge level for stops without a level of their own; 0 = as much as needed. */
   standardChargeTarget?: number;
-  showCosts?: boolean;
   onSetDestinationReserve: (minSocPct: number) => void;
   onSelectAlternative?: (altId: string) => void;
   onStartLiveDrive?: () => void;
@@ -132,7 +129,6 @@ export function TripSummary({
   chargeTargets,
   onSetChargeTarget,
   standardChargeTarget = 0,
-  showCosts = false,
   onSetDestinationReserve,
   onSelectAlternative,
   onStartLiveDrive,
@@ -373,7 +369,7 @@ export function TripSummary({
           </div>
         </div>
 
-        {/* Compact At-a-Glance Strip (Consumption, Cost, Live Weather) */}
+        {/* Compact At-a-Glance Strip (Consumption, Live Weather) */}
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/90 pt-2.5 text-xs text-slate-300 num">
           <span className="flex items-center gap-1 rounded-lg bg-slate-950/70 px-2 py-1">
             <Gauge className="h-3.5 w-3.5 text-sky-400" />
@@ -382,14 +378,6 @@ export function TripSummary({
             </strong>{' '}
             kWh/100
           </span>
-          {showCosts && plan.chargingStops.length > 0 && (
-            <span className="flex items-center gap-1 rounded-lg bg-slate-950/70 px-2 py-1">
-              <Zap className="h-3.5 w-3.5 text-amber-400" />
-              <strong className="text-emerald-300">
-                ~{summary.estimatedChargingCostEur.toFixed(2).replace('.', ',')} €
-              </strong>
-            </span>
-          )}
           <button
             type="button"
             onClick={() => setActiveTab('physics')}
@@ -536,7 +524,6 @@ export function TripSummary({
 
       {!outdated && onSelectAlternative && (
         <RouteComparison
-          showCosts={showCosts}
           plan={plan}
           select={onSelectAlternative}
           minDestinationSocPct={destinationReserve}
@@ -568,17 +555,6 @@ export function TripSummary({
       )}
 
       {/* Holiday Subscription Break-Even Advice ("Lohnt sich ein 1-Monats-Abo?") */}
-      {showCosts && plan.subscriptionAdvice && plan.subscriptionAdvice.length > 0 && (
-        <div className="flex items-start gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-          <div>
-            <div className="font-bold text-emerald-100">Urlaubs-Abo-Tipp</div>
-            <div className="text-[11px] text-emerald-200/90">
-              {plan.subscriptionAdvice[0].summary}
-            </div>
-          </div>
-        </div>
-      )}
 
       {canStart && onApplyCalibration && (
         <details open={reviewTrip || undefined} className="rounded-xl border border-slate-700">
@@ -794,11 +770,6 @@ export function TripSummary({
                       <span className="font-bold text-amber-300">
                         ~{Math.round(stop.chargeTimeMin)} Min
                       </span>
-                      {showCosts && (
-                        <span className="font-semibold text-emerald-300">
-                          ~{stop.estimatedCostEur.toFixed(2).replace('.', ',')} €
-                        </span>
-                      )}
                       <span className="hidden sm:flex items-center gap-1 text-slate-400">
                         <Flame className="h-3 w-3 text-orange-400" /> Ø{' '}
                         {Math.round(stop.avgChargePowerKw)} kW
@@ -863,45 +834,9 @@ export function TripSummary({
                     </div>
                   )}
 
-                  {showCosts && stop.bestCardQuote?.idleFeeWarning && (
-                    <div className="flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                      <span>{stop.bestCardQuote.idleFeeWarning}</span>
-                    </div>
-                  )}
-
-                  {/* Best Card Recommendation + E-Control Live Ad-hoc + 1-Click Verification Links */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {showCosts && stop.bestCardQuote && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 font-semibold text-emerald-200">
-                          {t('Beste Karte:', 'Best card:')} {stop.bestCardQuote.cardName} (
-                          {stop.bestCardQuote.billingLabel})
-                        </span>
-                      )}
-                      {showCosts &&
-                        stop.adHocQuote &&
-                        stop.bestCardQuote &&
-                        !stop.bestCardQuote.isAdHoc &&
-                        stop.adHocQuote.estimatedCostEur >
-                          stop.bestCardQuote.estimatedCostEur + 0.5 && (
-                          <span className="text-slate-400 num">
-                            Ad-hoc {stop.adHocQuote.estimatedCostEur.toFixed(2).replace('.', ',')} €
-                          </span>
-                        )}
-                    </div>
+                  {/* 1-click verification links */}
+                  <div className="flex flex-wrap items-center justify-end gap-2 text-[11px]">
                     <div className="flex items-center gap-2.5">
-                      {showCosts && (
-                        <a
-                          href={`https://www.chargeprice.app/?poi_lat=${stop.station.lat.toFixed(5)}&poi_lng=${stop.station.lng.toFixed(5)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-0.5 text-sky-400 hover:text-sky-300 font-semibold"
-                          title="Alle Ladekarten-Tarife vergleichen"
-                        >
-                          Chargeprice <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                      )}
                       <a
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${stop.station.name} ${stop.station.lat.toFixed(5)},${stop.station.lng.toFixed(5)}`)}`}
                         target="_blank"
@@ -1158,9 +1093,6 @@ export function TripSummary({
                         <div className="text-[10px] text-slate-400 num">
                           {ch.operator} • {ch.maxPowerKw} kW ({ch.connectorTypes.join('/')}) •{' '}
                           {ch.distanceFromRouteKm.toFixed(1)} km
-                          {showCosts && ch.adHocPrice?.pricePerKwhEur
-                            ? ` • Ad-hoc ${ch.adHocPrice.pricePerKwhEur.toFixed(2).replace('.', ',')} €/kWh`
-                            : ''}
                         </div>
                       </div>
                       <a
