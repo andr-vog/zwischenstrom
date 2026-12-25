@@ -66,7 +66,7 @@ export function ServerAccessSection() {
           placeholder={t('Zugangstoken...', 'Access token...')}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="h-10 flex-1 rounded-xl border border-white/10 bg-field px-3 text-sm text-slate-100 outline-none focus:border-brand"
+          className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-field px-3 text-sm text-slate-100 outline-none focus:border-brand"
         />
         <button
           type="button"
