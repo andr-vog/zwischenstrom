@@ -9,6 +9,11 @@ permissions:
   contents: read
   packages: write
 
+# One after the other, so that "latest" always ends up as the newest commit.
+concurrency:
+  group: image
+  cancel-in-progress: false
+
 jobs:
   image:
     if: github.repository != 'punkueberfall/ortinga-drive'
@@ -25,6 +30,7 @@ jobs:
         with:
           context: .
           push: true
+          build-args: GIT_SHA=${{ github.sha }}
           tags: |
             ghcr.io/${{ github.repository }}:latest
             ghcr.io/${{ github.repository }}:${{ github.sha }}

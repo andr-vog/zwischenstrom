@@ -1,0 +1,154 @@
+#!/bin/bash
+# Installs the newest published version of Zwischenstrom. Runs as root on the host, started by
+# systemd when the app asks for it (see "Updating the server from the app" in FORK.md).
+#
+#   zwischenstrom-update install   set up the updater and install the newest version
+#   zwischenstrom-update           install the newest version
+#
+# The app can only say "update now". What gets installed is decided here, and nothing the app
+# writes is read, so access to the app never becomes access to the host.
+set -uo pipefail
+
+DIR=${ZWISCHENSTROM_DIR:-/opt/zwischenstrom}
+IMAGE=ghcr.io/andr-vog/zwischenstrom
+SERVICE=zwischenstrom
+UNIT=zwischenstrom-update
+STATE_DIR=$DIR/data/update
+
+die() {
+  echo "Fehler: $*" >&2
+  exit 1
+}
+
+[ "$(id -u)" = 0 ] || die 'Bitte mit sudo starten.'
+cd "$DIR" 2>/dev/null || die "$DIR fehlt."
+[ -f .env ] || die "$DIR/.env fehlt."
+owner=$(stat -c '%u:%g' data 2>/dev/null) || die "$DIR/data fehlt."
+[ "${owner%:*}" != 0 ] || die "$DIR/data darf nicht root gehören."
+
+# The app can write to the data folder, for example links to other files. Everything in there is
+# therefore done with the rights of the app, never as root.
+as_app() {
+  setpriv --reuid="${owner%:*}" --regid="${owner#*:}" --clear-groups -- "$@"
+}
+
+report() { # state [version] [reason]
+  local json
+  json=$(printf '{"state":"%s","version":"%s","reason":"%s","at":"%s"}' \
+    "$1" "${2:-}" "${3:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+  echo "$json"
+  # shellcheck disable=SC2016
+  as_app sh -c 'cd "$1" && t=$(mktemp .status.XXXXXX) && printf "%s\n" "$2" > "$t" &&
+    mv -fT "$t" status.json' _ "$STATE_DIR" "$json"
+}
+
+set_tag() {
+  if grep -q '^ZWISCHENSTROM_TAG=' .env; then
+    sed -i "s/^ZWISCHENSTROM_TAG=.*/ZWISCHENSTROM_TAG=$1/" .env
+  else
+    printf '\nZWISCHENSTROM_TAG=%s\n' "$1" >> .env
+  fi
+}
+
+# Starts the version from .env and waits until it answers.
+start() {
+  docker compose up -d --no-deps "$SERVICE" || return 1
+  local answer
+  for _ in $(seq 30); do
+    sleep 2
+    answer=$(docker compose exec -T "$SERVICE" \
+      wget -qO- -T 3 http://127.0.0.1:8787/api/health 2> /dev/null)
+    [[ $answer == *'"status":"ok"'* ]] && return 0
+  done
+  return 1
+}
+
+update() {
+  exec 9> "/run/$UNIT.lock"
+  flock -n 9 || die 'Es läuft schon ein Update.'
+  # First of all, otherwise systemd would start this again and again.
+  as_app rm -f "$STATE_DIR/request" || die 'Anforderung lässt sich nicht löschen.'
+
+  local previous new
+  previous=$(sed -n 's/^ZWISCHENSTROM_TAG=//p' .env | tail -n 1)
+  report running
+
+  if ! docker pull -q "$IMAGE:latest"; then
+    report failed '' pull
+    return 1
+  fi
+  new=$(docker image inspect \
+    -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE:latest")
+  if ! [[ $new =~ ^[0-9a-f]{40}$ ]]; then
+    report failed '' version
+    return 1
+  fi
+  if ! docker pull -q "$IMAGE:$new"; then
+    report failed "$new" pull
+    return 1
+  fi
+
+  set_tag "$new"
+  if start; then
+    report 'done' "$new"
+    return 0
+  fi
+  if [[ $previous =~ ^[0-9a-f]{40}$ && $previous != "$new" ]]; then
+    set_tag "$previous"
+    if start; then
+      report rolled_back "$new" start
+      return 1
+    fi
+  fi
+  report failed "$new" start
+  return 1
+}
+
+install_updater() {
+  docker compose config -q || die 'Die Compose-Datei ist fehlerhaft.'
+  as_app mkdir -p "$STATE_DIR" || die "$STATE_DIR lässt sich nicht anlegen."
+  install -o root -g root -m 755 "$1" "/usr/local/sbin/$UNIT" || die 'Kopieren fehlgeschlagen.'
+
+  cat > "/etc/systemd/system/$UNIT.service" << EOF
+[Unit]
+Description=Update Zwischenstrom
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+Environment=ZWISCHENSTROM_DIR=$DIR
+ExecStart=/usr/local/sbin/$UNIT
+TimeoutStartSec=15min
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+EOF
+  cat > "/etc/systemd/system/$UNIT.path" << EOF
+[Unit]
+Description=Update Zwischenstrom when the app asks for it
+
+[Path]
+PathExists=$STATE_DIR/request
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  report idle > /dev/null || die 'Der Status lässt sich nicht schreiben.'
+  systemctl daemon-reload && systemctl enable --now "$UNIT.path" ||
+    die 'systemd hat die Einrichtung abgelehnt.'
+
+  echo 'Eingerichtet. Die neueste Version wird installiert, das dauert ein bis zwei Minuten ...'
+  if systemctl start "$UNIT.service"; then
+    echo 'Fertig. Ab jetzt geht das in der App unter Einstellungen > Update.'
+  else
+    journalctl -u "$UNIT.service" -n 20 --no-pager
+    die 'Das Update hat nicht geklappt, siehe oben.'
+  fi
+}
+
+case ${1:-} in
+  '') update ;;
+  install) cd "$OLDPWD" && script=$(realpath "$0") && cd "$DIR" && install_updater "$script" ;;
+  *) die "Unbekannt: $1" ;;
+esac

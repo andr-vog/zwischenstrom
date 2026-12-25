@@ -149,8 +149,8 @@ export function Toolbar({
           }}
           className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-surface/90 text-slate-200 shadow-xl backdrop-blur-xl hover:bg-field transition cursor-pointer"
           title={t(
-            'Sprache, API-Keys, Ladekarten & Live-SoC Einstellungen',
-            'Language, API keys, charging cards & Live SoC settings',
+            'Sprache, API-Keys, Ladekarten & Update',
+            'Language, API keys, charging cards & update',
           )}
         >
           <Settings className="h-4 w-4 text-slate-200" />

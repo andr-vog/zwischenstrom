@@ -74,7 +74,7 @@ export interface PlannerState {
   excludedChargerIds: string[];
   showVehicleModal: boolean;
   showSettingsModal: boolean;
-  settingsInitialTab: 'tomtom' | 'networks' | 'livesoc';
+  settingsInitialTab: 'tomtom' | 'networks' | 'update';
   showPlanOptionsModal: boolean;
   planOptionsSection: 'routing' | 'charging';
   panelOpen: boolean;

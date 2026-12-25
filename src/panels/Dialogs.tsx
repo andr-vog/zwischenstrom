@@ -2,7 +2,7 @@ import { PlaceEditorModal } from '../components/PlaceEditorModal';
 import { PlanOptionsModal } from '../components/PlanOptionsModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { VehicleModal } from '../components/VehicleModal';
-import { saveActiveVehicleId, saveLiveSocConfig, saveOcmKey, saveTomTomKey } from '../lib/storage';
+import { saveActiveVehicleId, saveOcmKey, saveTomTomKey } from '../lib/storage';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
 
@@ -14,7 +14,6 @@ export function Dialogs({
     | 'activeVehicle'
     | 'plan'
     | 'runPlan'
-    | 'applyLiveSocReading'
     | 'handleSavePlace'
     | 'handleDeletePlace'
     | 'updateVehicle'
@@ -31,8 +30,6 @@ export function Dialogs({
     setTomtomKey,
     ocmKey,
     setOcmKey,
-    liveSocConfig,
-    setLiveSocConfig,
     origin,
     destination,
     cardView,
@@ -60,8 +57,6 @@ export function Dialogs({
     'setTomtomKey',
     'ocmKey',
     'setOcmKey',
-    'liveSocConfig',
-    'setLiveSocConfig',
     'origin',
     'destination',
     'cardView',
@@ -85,7 +80,6 @@ export function Dialogs({
     activeVehicle,
     plan,
     runPlan,
-    applyLiveSocReading,
     handleSavePlace,
     handleDeletePlace,
     updateVehicle,
@@ -166,12 +160,6 @@ export function Dialogs({
           serverOcmActive={serverOcmActive}
           options={options}
           onUpdateOptions={setOptions}
-          liveSocConfig={liveSocConfig}
-          onSaveLiveSocConfig={(cfg) => {
-            setLiveSocConfig(cfg);
-            saveLiveSocConfig(cfg);
-          }}
-          onApplyLiveSoc={applyLiveSocReading}
           onClose={() => setShowSettingsModal(false)}
         />
       )}

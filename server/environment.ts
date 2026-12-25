@@ -1,4 +1,5 @@
 import { type TelemetryKVLike } from './services/liveSoc.js';
+import { type Updater } from './services/updater.js';
 export interface AppEnv {
   TOMTOM_API_KEY?: string;
   ECONTROL_API_KEY?: string;
@@ -16,4 +17,8 @@ export interface AppEnv {
   /** Allow live-SoC requests to client-supplied EVCC/Home Assistant URLs (SSRF risk). */
   ALLOW_CLIENT_TELEMETRY_URLS?: string;
   TELEMETRY_KV?: TelemetryKVLike;
+  /** Commit this server was built from. */
+  APP_VERSION?: string;
+  /** Only on a server with a data folder. */
+  UPDATER?: Updater;
 }
