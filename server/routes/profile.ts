@@ -227,6 +227,7 @@ export function registerProfile(
       ...(profile?.options ?? {}),
       roundTrip: false,
       departureTimeIso: undefined,
+      arrivalTimeIso: undefined,
       startSocPct: Math.round(body.currentSocPct),
       liveBatteryTempC:
         typeof body.batteryTempC === 'number' && Number.isFinite(body.batteryTempC)

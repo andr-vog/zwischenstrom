@@ -1,4 +1,4 @@
-import type { LatLng, RoutePlanRequest } from '../../shared/types.js';
+import type { LatLng, RoutePlanRequest, StayOptions } from '../../shared/types.js';
 import { enrichStopsWithNearbyAmenities } from '../services/amenities.js';
 import { enrichStopsWithTomTomAvailability, findCorridorChargers } from '../services/chargers.js';
 import { enrichChargersWithEControl } from '../services/econtrol.js';
@@ -40,4 +40,7 @@ export type PlanningContext = ReturnType<typeof providerConfig> & {
   providers: PlanningProviders;
   baseRoutePoints: LatLng[];
   useLiveTraffic: boolean;
+  departureMs: number;
+  /** Stays by the index of their place in `baseRoutePoints`, in driving order. */
+  stays: Array<StayOptions & { pointIndex: number; label: string }>;
 };

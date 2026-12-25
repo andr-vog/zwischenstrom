@@ -9,6 +9,7 @@ export function preferencesOf(options: TripOptions | TripPreferences): TripPrefe
   const {
     startSocPct: _startSocPct,
     departureTimeIso: _departureTimeIso,
+    arrivalTimeIso: _arrivalTimeIso,
     roundTrip: _roundTrip,
     liveBatteryTempC: _liveBatteryTempC,
     chargeTargets: _chargeTargets,

@@ -68,7 +68,8 @@ export function useTelemetry() {
         cardView: view,
         startSocPct: options.startSocPct,
         lastKnownSocPct: lastKnownSoc.current,
-        departureTimeIso: options.departureTimeIso,
+        // Close enough here: a wanted arrival lies even later than the departure.
+        departureTimeIso: options.departureTimeIso ?? options.arrivalTimeIso,
       });
       if (!adopt) return;
       lastKnownSoc.current = reading.socPct;

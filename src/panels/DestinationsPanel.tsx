@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ArrowUpDown,
   Briefcase,
-  CalendarClock,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -16,6 +15,8 @@ import {
 } from 'lucide-react';
 import { useRef } from 'react';
 import { PlaceInput } from '../components/PlaceInput';
+import { StayEditor } from '../components/StayEditor';
+import { TripTimePicker } from '../components/TripTimePicker';
 import { isSameCoords } from '../lib/places';
 import { useFields } from '../state/planner';
 import { useI18n } from '../lib/i18n';
@@ -183,59 +184,72 @@ export function DestinationsPanel({
         </div>
 
         {waypoints.map((wp, idx) => (
-          <div key={waypointKeys.current[idx]} className="flex items-center gap-1.5 py-1">
-            {waypoints.length > 1 && (
-              <div className="flex flex-col">
-                {[-1, 1].map((delta) => (
-                  <button
-                    type="button"
-                    key={delta}
-                    aria-label={delta < 0 ? 'Zwischenstopp nach oben' : 'Zwischenstopp nach unten'}
-                    disabled={!(idx + delta in waypoints)}
-                    className="flex h-11 w-9 items-center justify-center disabled:opacity-20"
-                    onClick={() => {
-                      const next = [...waypoints];
-                      const keys = [...waypointKeys.current];
-                      [next[idx], next[idx + delta]] = [next[idx + delta], next[idx]];
-                      [keys[idx], keys[idx + delta]] = [keys[idx + delta], keys[idx]];
-                      editWaypoints(next, keys);
-                    }}
-                  >
-                    {delta < 0 ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                  </button>
-                ))}
+          <div key={waypointKeys.current[idx]}>
+            <div className="flex items-center gap-1.5 py-1">
+              {waypoints.length > 1 && (
+                <div className="flex flex-col">
+                  {[-1, 1].map((delta) => (
+                    <button
+                      type="button"
+                      key={delta}
+                      aria-label={
+                        delta < 0 ? 'Zwischenstopp nach oben' : 'Zwischenstopp nach unten'
+                      }
+                      disabled={!(idx + delta in waypoints)}
+                      className="flex h-11 w-9 items-center justify-center disabled:opacity-20"
+                      onClick={() => {
+                        const next = [...waypoints];
+                        const keys = [...waypointKeys.current];
+                        [next[idx], next[idx + delta]] = [next[idx + delta], next[idx]];
+                        [keys[idx], keys[idx + delta]] = [keys[idx + delta], keys[idx]];
+                        editWaypoints(next, keys);
+                      }}
+                    >
+                      {delta < 0 ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <PlaceInput
+                  placeholder={t(
+                    `Zwischenstopp ${idx + 1} oder Favorit...`,
+                    `Stop ${idx + 1} or favorite...`,
+                  )}
+                  dotColor="#a855f7"
+                  value={wp}
+                  onChange={(p) => {
+                    const next = [...waypoints];
+                    next[idx] = p;
+                    setWaypoints(next);
+                  }}
+                  tomtomApiKey={tomtomKey}
+                  localPlaces={localPlaceOptions}
+                />
               </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <PlaceInput
-                placeholder={t(
-                  `Zwischenstopp ${idx + 1} oder Favorit...`,
-                  `Stop ${idx + 1} or favorite...`,
-                )}
-                dotColor="#a855f7"
-                value={wp}
-                onChange={(p) => {
-                  const next = [...waypoints];
-                  next[idx] = p;
-                  setWaypoints(next);
-                }}
-                tomtomApiKey={tomtomKey}
-                localPlaces={localPlaceOptions}
-              />
+              <button
+                type="button"
+                onClick={() =>
+                  editWaypoints(
+                    waypoints.filter((_, i) => i !== idx),
+                    waypointKeys.current.filter((_, i) => i !== idx),
+                  )
+                }
+                aria-label={`Zwischenstopp ${idx + 1} entfernen`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:text-rose-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                editWaypoints(
-                  waypoints.filter((_, i) => i !== idx),
-                  waypointKeys.current.filter((_, i) => i !== idx),
-                )
-              }
-              aria-label={`Zwischenstopp ${idx + 1} entfernen`}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:text-rose-300 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {wp && (
+              <StayEditor
+                place={wp.label}
+                stay={wp.stay}
+                onChange={(stay) =>
+                  setWaypoints(waypoints.map((w, i) => (i === idx ? { ...wp, stay } : w)))
+                }
+              />
+            )}
           </div>
         ))}
 
@@ -271,6 +285,13 @@ export function DestinationsPanel({
             <Star className={`h-4 w-4 ${isFavorite(destination) ? 'fill-amber-400' : ''}`} />
           </button>
         </div>
+        {options.roundTrip && destination && (
+          <StayEditor
+            place={destination.label}
+            stay={destination.stay}
+            onChange={(stay) => setDestination({ ...destination, stay })}
+          />
+        )}
       </div>
 
       {/* + Stopp hinzufügen | Hin & Zurück | Route umkehren */}
@@ -427,7 +448,9 @@ export function DestinationsPanel({
         </div>
       </div>
 
-      {/* Quick Goal (Fastest vs Cheapest) + Departure Time Strip */}
+      <TripTimePicker value={options} onChange={(time) => setOptions({ ...options, ...time })} />
+
+      {/* Quick Goal (Fastest vs Cheapest) */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="inline-flex rounded-full bg-card p-0.5 text-[11px] font-semibold">
           <button
@@ -464,29 +487,6 @@ export function DestinationsPanel({
             {t('Scenic', 'Scenic')}
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => openOptions('routing')}
-          className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition cursor-pointer ${
-            options.departureTimeIso
-              ? 'bg-sky-400/15 text-sky-300'
-              : 'bg-card text-slate-300 hover:text-white'
-          }`}
-          title="Abfahrtszeit für stündliche Wetterprognose wählen"
-        >
-          <CalendarClock className="h-3.5 w-3.5" />
-          <span>
-            {options.departureTimeIso
-              ? new Date(options.departureTimeIso).toLocaleString('de-AT', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : t('Abfahrt: Jetzt', 'Departure: Now')}
-          </span>
-        </button>
       </div>
 
       {/* Signature Vehicle Card */}

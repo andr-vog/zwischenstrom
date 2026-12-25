@@ -80,6 +80,7 @@ async function fetchTomTomRoutes(
   useLiveTraffic = true,
   maxAlternatives = 0,
   scenic = false,
+  departAt?: string,
 ): Promise<RawRouteResult[]> {
   const locations = points.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join(':');
   const buildParams = (useThrilling: boolean) => {
@@ -92,6 +93,8 @@ async function fetchTomTomRoutes(
       computeTravelTimeFor: 'all',
     });
     params.append('sectionType', 'speedLimit');
+    // Typical traffic of that weekday and hour; without it TomTom calculates for right now.
+    if (departAt) params.set('departAt', departAt);
     if (useThrilling) {
       params.set('hilliness', 'normal');
       params.set('windingness', 'normal');
@@ -331,6 +334,7 @@ export async function calculateRawRoute(
   avoid?: RouteAvoidOptions,
   useLiveTraffic = true,
   scenic = false,
+  departAt?: string,
 ): Promise<RawRouteResult> {
   const routes = await calculateRouteAlternatives(
     points,
@@ -339,6 +343,7 @@ export async function calculateRawRoute(
     useLiveTraffic,
     0,
     scenic,
+    departAt,
   );
   return routes[0];
 }
@@ -350,6 +355,7 @@ export async function calculateRouteAlternatives(
   useLiveTraffic = true,
   maxAlternatives = 2,
   scenic = false,
+  departAt?: string,
 ): Promise<RawRouteResult[]> {
   const warnings: string[] = [];
 
@@ -362,6 +368,7 @@ export async function calculateRouteAlternatives(
         useLiveTraffic,
         maxAlternatives,
         scenic,
+        departAt,
       );
     } catch (err) {
       warnings.push(

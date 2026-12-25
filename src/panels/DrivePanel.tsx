@@ -81,6 +81,7 @@ export function DrivePanel({
           ...options,
           roundTrip: false,
           departureTimeIso: undefined,
+          arrivalTimeIso: undefined,
           startSocPct: currentSocPct,
           liveBatteryTempC:
             typeof liveSocReading?.batteryTempC === 'number'

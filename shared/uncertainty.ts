@@ -14,11 +14,16 @@ export interface SocBand {
  * be normally distributed with a relative spread of LEG_ENERGY_SIGMA_REL.
  */
 export function arrivalSocBand(
-  plan: Pick<RoutePlanResponse, 'summary' | 'chargingStops'>,
+  plan: Pick<RoutePlanResponse, 'summary' | 'chargingStops' | 'stays'>,
   sigmaRel = LEG_ENERGY_SIGMA_REL,
 ): SocBand | null {
   const arrival = plan.summary.arrivalSocPct;
-  const lastStop = plan.chargingStops.at(-1);
+  const lastStop = [
+    ...plan.chargingStops,
+    ...(plan.stays ?? []).filter((s) => s.energyAddedKwh > 0),
+  ]
+    .sort((a, b) => a.distanceFromStartKm - b.distanceFromStartKm)
+    .at(-1);
   const legStart = lastStop ? lastStop.departureSocPct : plan.summary.startSocPct;
   const legUse = legStart - arrival;
   if (![arrival, legStart].every(Number.isFinite) || legUse <= 0) return null;

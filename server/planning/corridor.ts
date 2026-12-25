@@ -4,9 +4,14 @@ import { type RawRoutePoint } from '../services/routing.js';
 import { enrichRouteWithElevationAndWeather } from '../services/weatherElevation.js';
 import type { PlanningContext } from './providers.js';
 import type { RawRouteResult } from '../services/routing.js';
-export async function loadCorridor(rawRoute: RawRouteResult, context: PlanningContext) {
+import type { RouteBreak } from '../services/weatherElevation.js';
+export async function loadCorridor(
+  rawRoute: RawRouteResult,
+  context: PlanningContext,
+  breaks: RouteBreak[] = [],
+) {
   const { req, env, providers, tomtomApiKey, ocmApiKey, econtrolApiKey, econtrolReferer } = context;
-  const weatherKeyExtra = `${req.options.weatherMode}:${req.options.departureTimeIso?.slice(0, 16) ?? 'now'}:${req.options.manualTempC}:${req.options.manualHeadwindMode}:${req.options.manualWindKmh}`;
+  const weatherKeyExtra = `${req.options.weatherMode}:${req.options.departureTimeIso?.slice(0, 16) ?? 'now'}:${req.options.manualTempC}:${req.options.manualHeadwindMode}:${req.options.manualWindKmh}:${breaks.map((b) => b.minutes).join(',')}`;
   const weatherCacheKey = buildCorridorCacheKey('wx', rawRoute.sampledPoints, weatherKeyExtra);
   const chargerCacheKey = buildCorridorCacheKey(
     'chg',
@@ -17,12 +22,17 @@ export async function loadCorridor(rawRoute: RawRouteResult, context: PlanningCo
   const loadWeather = async (
     points: RawRoutePoint[] = rawRoute.sampledPoints,
     cacheKey: string = weatherCacheKey,
+    breaksOnRoute: RouteBreak[] = breaks,
   ) => {
     const cached = await providers.cache?.get<
       Awaited<ReturnType<typeof enrichRouteWithElevationAndWeather>>
     >(cacheKey, env.TELEMETRY_KV);
     if (cached) return cached;
-    const fresh = await providers.enrichRouteWithElevationAndWeather(points, req.options);
+    const fresh = await providers.enrichRouteWithElevationAndWeather(
+      points,
+      req.options,
+      breaksOnRoute,
+    );
     // Degraded results (interpolated elevation, manual weather fallback) would otherwise
     // pin the fallback for 15 minutes even after the provider recovered.
     if (!fresh.degraded) await providers.cache?.put(cacheKey, fresh, 900, env.TELEMETRY_KV);

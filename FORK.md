@@ -14,6 +14,9 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - The blood glucose and insulin features of the original are removed, in the web app and in the Android app.
 - The battery level of the parked car is taken over when the app is opened. Any automation can push it to `POST /api/telemetry/push`, for example n8n with the official MyŠkoda API. `updatedAt` says when the level was valid; it is used for planning for 45 minutes. A level set by hand, a planned route and a departure more than an hour away stay as they are.
 - On motorways the plan uses the preferred speed wherever the limit allows it. The original used lower speeds from the routing service, so consumption came out too low.
+- Travel times use the typical traffic at the chosen departure (needs a TomTom key). Instead of a departure, a latest arrival can be given; the plan then says when to leave. On a round trip that is the arrival at the turning point.
+- Stays: a waypoint, or the turning point of a round trip, can have a duration and a socket or wallbox to charge at. Traffic and weather behind it are those of the later time.
+- Every charging stop names a backup charger that can still be reached with the battery level at that stop. Chargers out of reach are no longer offered.
 - Prices and charging cards are hidden by default and then do not influence the choice of chargers. One switch in the options brings them back.
 - Škoda Elroq 85 (77 kWh) in the vehicle catalog and as the first vehicle. Its charging curve is taken from the Enyaq 85.
 - Overpass queries only go to `overpass-api.de` servers.

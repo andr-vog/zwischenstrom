@@ -32,7 +32,10 @@ function minutesUntilArrival(
   const charged = opt.chargingStops
     .slice(0, index)
     .reduce((sum, s) => sum + s.chargeTimeMin + s.overheadTimeMin, 0);
-  return wait + opt.drivingTimeMin * share + charged;
+  const stayed = opt.stays
+    .filter((s) => s.distanceFromStartKm <= opt.chargingStops[index].distanceFromStartKm)
+    .reduce((sum, s) => sum + s.minutes, 0);
+  return wait + opt.drivingTimeMin * share + charged + stayed;
 }
 
 function isDefective(status: ChargerAvailability | undefined, now: number): boolean {
@@ -127,4 +130,30 @@ export async function avoidUnusableStops({
     }
   }
   return { opt, chargers: pool, excludedIds: excluded, warnings };
+}
+
+/** How many backups per stop get their live status checked. */
+const BACKUPS_TO_CHECK = 2;
+
+/** Adds the live status to the best backups and removes those that are out of order. */
+export async function dropDefectiveBackups(
+  stops: PlannedChargingStop[],
+  loadStatus: LoadStatus,
+  now = Date.now(),
+): Promise<void> {
+  await Promise.all(
+    stops.map(async (stop) => {
+      const checked = await Promise.all(
+        stop.alternatives.slice(0, BACKUPS_TO_CHECK).map(async (backup) => {
+          const availability = await loadStatus(backup);
+          if (!availability) return backup;
+          return isDefective(availability, now) ? null : { ...backup, availability };
+        }),
+      );
+      stop.alternatives = [
+        ...checked.filter((b) => b !== null),
+        ...stop.alternatives.slice(BACKUPS_TO_CHECK),
+      ];
+    }),
+  );
 }

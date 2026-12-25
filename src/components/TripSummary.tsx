@@ -3,8 +3,10 @@ import { RouteComparison } from './RouteComparison';
 import type { Measurement, TripCalibration } from '../../shared/calibration';
 import type { LiveSocReading } from '../../shared/types';
 import { itinerary, routeStatus } from '../../shared/journey';
-import { stopArrivalMs } from '../../shared/journey';
+import { minutesToDestination, stopArrivalMs } from '../../shared/journey';
 import { arrivalSocBand } from '../../shared/uncertainty';
+import { BackupLine } from './BackupLine';
+import { backupDistance, formatStay } from '../lib/tripText';
 import { AvailabilityLine, TypicalLoad } from './ChargerLive';
 import {
   Activity,
@@ -245,11 +247,30 @@ export function TripSummary({
   const missingChargers =
     status === 'unreachable' && plan.chargerProvider === 'none' && plan.chargingStops.length === 0;
   const canStart = !outdated && (status === 'ready' || (status === 'reserve' && accepted === plan));
-  const departure = Date.parse(departureTimeIso || plan.computedAt);
+  const departure = Date.parse(plan.departureTimeIso ?? (departureTimeIso || plan.computedAt));
   const eta = new Date(departure + summary.totalTripTimeMin * 60000);
-  const arrivalLabel = Number.isFinite(eta.getTime())
-    ? eta.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-    : '';
+  const clock = (at: Date) =>
+    Number.isFinite(at.getTime())
+      ? at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+      : '';
+  const departureDate = new Date(departure);
+  const arrivalLabel =
+    eta.toDateString() === departureDate.toDateString()
+      ? clock(eta)
+      : `${eta.toLocaleDateString('de-DE', { weekday: 'short' })} ${clock(eta)}`;
+  const departsAnotherDay = departureDate.toDateString() !== new Date().toDateString();
+  const departureLabel = [
+    departsAnotherDay &&
+      departureDate.toLocaleDateString('de-DE', {
+        weekday: 'short',
+        day: '2-digit',
+        month: '2-digit',
+      }),
+    clock(departureDate),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const destinationMinutes = plan.roundTrip ? minutesToDestination(plan) : null;
   return (
     <div className="space-y-4">
       {/* Hero Summary Card */}
@@ -318,6 +339,11 @@ export function TripSummary({
               {plan.chargingStops.length > 0 && (
                 <span>
                   {t('Fahrt', 'Drive')} {formatDuration(summary.drivingTimeMin)}
+                </span>
+              )}
+              {Boolean(summary.stayTimeMin) && (
+                <span className="text-violet-200">
+                  {t('Aufenthalt', 'Stay')} {formatStay(summary.stayTimeMin!)}
                 </span>
               )}
               {summary.trafficDelayMin >= 2 && (
@@ -673,7 +699,9 @@ export function TripSummary({
             </span>
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-white">{plan.origin.label}</div>
-              <div className="text-[11px] text-slate-400">{t('Abfahrt', 'Departure')}</div>
+              <div className="text-[11px] text-slate-400 num">
+                {t('Abfahrt', 'Departure')} {departureLabel}
+              </div>
             </div>
             <span
               className={`num shrink-0 rounded-lg border px-2 py-0.5 text-xs font-bold ${socBadgeClass(
@@ -687,7 +715,10 @@ export function TripSummary({
           {/* Charging Stops */}
           {visits.map(({ place, stopIndex: idx, km }, i) => {
             const legKm = Math.max(0, km - (visits[i - 1]?.km ?? 0));
-            if (idx < 0)
+            if (idx < 0) {
+              const stay = plan.stays?.find(
+                (s) => s.label === place.label && Math.abs(s.distanceFromStartKm - km) < 1,
+              );
               return (
                 <div key={'via-' + i} className="space-y-2">
                   <div className="text-xs text-slate-400">
@@ -698,9 +729,24 @@ export function TripSummary({
                       {t('Zwischenziel', 'Waypoint')} · km {Math.round(km)}
                     </div>
                     <strong>{place.label}</strong>
+                    {destinationMinutes !== null && place === plan.destination && (
+                      <div className="text-xs text-slate-300 num">
+                        {t('Ankunft', 'Arrival')}{' '}
+                        {clock(new Date(departure + destinationMinutes * 60000))}
+                      </div>
+                    )}
+                    {stay && (
+                      <div className="mt-1 text-xs text-slate-200 num">
+                        {t('Aufenthalt', 'Stay')} {formatStay(stay.minutes)} ·{' '}
+                        {stay.energyAddedKwh > 0
+                          ? `${Math.round(stay.arrivalSocPct)} → ${Math.round(stay.departureSocPct)} % (+${stay.energyAddedKwh.toFixed(1).replace('.', ',')} kWh, ${String(stay.chargePowerKw).replace('.', ',')} kW)`
+                          : `${t('Akku', 'Battery')} ${Math.round(stay.arrivalSocPct)} %`}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
+            }
             const stop = plan.chargingStops[idx];
             const net = getNetworkById(stop.station.networkId);
             const avail = stop.station.availability;
@@ -939,6 +985,8 @@ export function TripSummary({
                     </div>
                   </div>
 
+                  <BackupLine backup={stop.alternatives[0]} />
+
                   <details>
                     <summary className="cursor-pointer py-2 text-sm text-slate-200">
                       {t('Notizen & alternative Lader', 'Notes & backup chargers')} (
@@ -1061,7 +1109,8 @@ export function TripSummary({
                             onClick={() => onSwapCharger(stop.station.id, alt.id)}
                             className="rounded-lg border border-slate-700/80 bg-slate-800/70 px-2 py-1 text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer"
                           >
-                            {alt.operator} ({alt.maxPowerKw} kW)
+                            {alt.operator} ({alt.maxPowerKw} kW, {backupDistance(alt.offsetKm)},{' '}
+                            {Math.round(alt.arrivalSocPct)} %)
                           </button>
                         ))}
                       </div>
