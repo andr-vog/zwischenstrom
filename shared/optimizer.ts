@@ -437,6 +437,8 @@ function solveChargingStopsDp(params: {
   staysById: Map<string, StayVisit>;
   /** Second attempt when the chosen levels allow no plan: they become lower bounds. */
   chargeTargetsAreMinimum?: boolean;
+  /** The standard level is a lower bound, to find a plan with fewer stops. */
+  aboveStandard?: boolean;
 }): DpChoice[] | null {
   const {
     evaluated,
@@ -452,6 +454,7 @@ function solveChargingStopsDp(params: {
     minSafeMidwaySoc,
     staysById,
     chargeTargetsAreMinimum = false,
+    aboveStandard = false,
   } = params;
 
   const N = candidates.length;
@@ -462,7 +465,17 @@ function solveChargingStopsDp(params: {
   );
   const strategy = options.chargeStopStrategy ?? 'optimal';
   const goal = options.routeOptimizationGoal ?? 'fastest';
-  const stopPenaltyMin = strategy === 'fewest' ? 16 : strategy === 'fewer' ? 7 : 2.5;
+  // Looking for fewer stops, a stop weighs more than the slow charging near full, but for 'fewer'
+  // still less than a network the driver avoids.
+  const stopPenaltyMin = aboveStandard
+    ? strategy === 'fewest'
+      ? 60
+      : 30
+    : strategy === 'fewest'
+      ? 16
+      : strategy === 'fewer'
+        ? 7
+        : 2.5;
 
   // Node coordinates (km) and one-way detour energy (kWh)
   const nodeKm = (idx: number): number => {
@@ -671,7 +684,9 @@ function solveChargingStopsDp(params: {
         // A level that is nearly reached is no reason to stop, unless the stop itself is fixed.
         const mustStop = lockedSet.has(stationV.id);
         if (chosenTarget !== undefined && !mustStop && chosenTarget <= arrivalSocV + 4) continue;
-        const exactTarget = chargeTargetsAreMinimum ? undefined : chosenTarget;
+        const isStandard = standardFloorAt(v) > 0;
+        const exactTarget =
+          chargeTargetsAreMinimum || (aboveStandard && isStandard) ? undefined : chosenTarget;
         const chargeLimit = Math.max(userMaxLimit, chosenTarget ?? 0);
         const minChargeTo = Math.min(
           chargeLimit,
@@ -687,7 +702,6 @@ function solveChargingStopsDp(params: {
           targetSet.add(Math.max(exactTarget, Math.ceil(arrivalSocV)));
         }
 
-        const isStandard = standardFloorAt(v) > 0;
         for (const exactFinish of exactTarget === undefined || isStandard
           ? levelsWithoutFurtherStop(v)
           : []) {
@@ -1290,7 +1304,56 @@ export function replanStopsOnRoute(
   };
 }
 
+/** Extra trip time that 'fewer' accepts for saving a charging stop; 'fewest' has no limit. */
+const MAX_EXTRA_MIN_FOR_FEWER_STOPS = 15;
+
+/**
+ * Plans the charging stops. With the strategies 'fewer' and 'fewest' the plan may charge above
+ * the standard level, but only if that saves a stop.
+ */
 export function optimizeChargingStops(
+  ...args: Parameters<typeof planChargingStops>
+): OptimizationOutput {
+  const plan = planChargingStops(...args);
+  const [samples, chargers, vehicle, options, locked, excluded, favorites, stays] = args;
+  const standard = options.standardChargeTargetSocPct;
+  const strategy = options.chargeStopStrategy ?? 'optimal';
+  if (strategy === 'optimal' || !standard || plan.chargingStops.length < 2) return plan;
+
+  const fewer = planChargingStops(
+    samples,
+    chargers,
+    vehicle,
+    options,
+    locked,
+    excluded,
+    favorites,
+    stays,
+    true,
+  );
+  const saved = plan.chargingStops.length - fewer.chargingStops.length;
+  if (fewer.chargingStops.length === 0 || saved <= 0) return plan;
+  const extraMin = Math.round(
+    fewer.drivingTimeMin + fewer.chargingTimeMin - plan.drivingTimeMin - plan.chargingTimeMin,
+  );
+  if (strategy === 'fewer' && extraMin > MAX_EXTRA_MIN_FOR_FEWER_STOPS) return plan;
+
+  const higher = fewer.chargingStops
+    .filter((s) => s.departureSocPct > standard + 0.5)
+    .map((s) => `„${s.station.name}“ auf ${Math.round(s.departureSocPct)} %`);
+  const time =
+    extraMin === 0
+      ? 'dauert etwa gleich lang'
+      : `dauert etwa ${Math.abs(extraMin)} min ${extraMin > 0 ? 'länger' : 'kürzer'}`;
+  if (higher.length > 0) {
+    fewer.warnings.push(
+      `Lädt an ${higher.join(' und ')} statt auf ${standard} %. Das spart ${saved === 1 ? 'einen Ladestopp' : `${saved} Ladestopps`} und ${time}.`,
+    );
+  }
+  return fewer;
+}
+
+function planChargingStops(
   samples: RouteSample[],
   corridorChargers: ChargerStation[],
   vehicle: VehicleProfile,
@@ -1299,6 +1362,8 @@ export function optimizeChargingStops(
   excludedChargerIds: string[] = [],
   favoriteChargerIds: string[] = [],
   stays: StayVisit[] = [],
+  /** Only plans that keep every reserve, with the standard level as a lower bound. */
+  aboveStandard = false,
 ): OptimizationOutput {
   const warnings: string[] = [];
   let effectiveOptions = options;
@@ -1450,14 +1515,18 @@ export function optimizeChargingStops(
     const hasChargeTargets =
       Boolean(options.standardChargeTargetSocPct) ||
       lockedChargerIds.some((id) => options.chargeTargets?.[id] !== undefined);
-    const attempts = hasChargeTargets
-      ? [
-          ...stages
-            .filter((s) => s.floorSoc >= options.minChargerArrivalSocPct)
-            .map((stage) => ({ stage, chargeTargetsAreMinimum: false })),
-          ...stages.map((stage) => ({ stage, chargeTargetsAreMinimum: true })),
-        ]
-      : stages.map((stage) => ({ stage, chargeTargetsAreMinimum: false }));
+    const attempts = aboveStandard
+      ? stages
+          .filter((stage) => !stage.warning)
+          .map((stage) => ({ stage, chargeTargetsAreMinimum: false }))
+      : hasChargeTargets
+        ? [
+            ...stages
+              .filter((s) => s.floorSoc >= options.minChargerArrivalSocPct)
+              .map((stage) => ({ stage, chargeTargetsAreMinimum: false })),
+            ...stages.map((stage) => ({ stage, chargeTargetsAreMinimum: true })),
+          ]
+        : stages.map((stage) => ({ stage, chargeTargetsAreMinimum: false }));
 
     let dpSolution: DpChoice[] | null = null;
     for (const { stage, chargeTargetsAreMinimum } of attempts) {
@@ -1481,6 +1550,7 @@ export function optimizeChargingStops(
         minSafeMidwaySoc: Math.min(stage.floorSoc, options.minDestinationSocPct),
         staysById,
         chargeTargetsAreMinimum,
+        aboveStandard,
       });
       // An empty solution is valid: with this stage's floor the destination is reachable
       // without a stop. Only null means "no feasible plan".
@@ -1491,6 +1561,7 @@ export function optimizeChargingStops(
           if (stop.stay) continue;
           const target = chargeTargetFor(stop.station.id, options, lockedSet);
           if (target === undefined || stop.departureSocPct <= target + 0.5) continue;
+          if (aboveStandard) continue; // the caller explains the higher level
           warnings.push(
             stop.arrivalSocPct >= target
               ? `Ladeziel ${target} % an „${stop.station.name}“ ist bei der Ankunft schon erreicht.`

@@ -172,6 +172,60 @@ describe('#17: optimizer edge cases', () => {
     });
   });
 
+  describe('fewer stops', () => {
+    const plan = (km: number, extra = {}, locked: string[] = []) =>
+      optimizeChargingStops(
+        syntheticSamples(km, { speedKmh: 110 }),
+        syntheticChargers(km, 50, 300),
+        vehicle,
+        { ...options, minDestinationSocPct: 20, standardChargeTargetSocPct: 80, ...extra },
+        locked,
+      );
+    const minutes = (r: ReturnType<typeof plan>) => r.drivingTimeMin + r.chargingTimeMin;
+    const distances = Array.from({ length: 14 }, (_, i) => 350 + i * 50);
+
+    it('charges above the standard level only where that saves a stop', () => {
+      let saved = 0;
+      for (const km of distances) {
+        const usual = plan(km);
+        const fewer = plan(km, { chargeStopStrategy: 'fewer' });
+        const highest = Math.max(...fewer.chargingStops.map((s) => s.departureSocPct));
+        expect(fewer.arrivalSocPct).toBeGreaterThanOrEqual(19.5);
+        expect(fewer.chargingStops.length).toBeLessThanOrEqual(usual.chargingStops.length);
+        if (fewer.chargingStops.length === usual.chargingStops.length) {
+          expect(highest).toBeLessThanOrEqual(80.5);
+          continue;
+        }
+        saved++;
+        expect(highest).toBeGreaterThan(80);
+        expect(minutes(fewer) - minutes(usual)).toBeLessThanOrEqual(15.5);
+        expect(fewer.warnings.join(' ')).toMatch(
+          /statt auf 80 %. Das spart (einen Ladestopp|\d Ladestopps)/,
+        );
+        for (const stop of fewer.chargingStops) {
+          expect(stop.arrivalSocPct).toBeGreaterThanOrEqual(options.minChargerArrivalSocPct - 0.5);
+        }
+      }
+      expect(saved).toBeGreaterThan(0);
+    });
+
+    it('keeps the maximum charge limit and a level chosen for one stop', () => {
+      for (const km of distances) {
+        const limited = plan(km, { chargeStopStrategy: 'fewest', maxChargeTargetSocPct: 80 });
+        expect(
+          Math.max(...limited.chargingStops.map((s) => s.departureSocPct)),
+        ).toBeLessThanOrEqual(80.5);
+        const chosen = plan(
+          km,
+          { chargeStopStrategy: 'fewest', chargeTargets: { 'chg-200': 70 } },
+          ['chg-200'],
+        );
+        const stop = chosen.chargingStops.find((s) => s.station.id === 'chg-200');
+        if (km > 450) expect(stop?.departureSocPct).toBe(70);
+      }
+    });
+  });
+
   describe('charge target per stop', () => {
     const plan = (
       km: number,

@@ -793,7 +793,9 @@ export function TripSummary({
                       }
                     >
                       <option value="">
-                        {standardChargeTarget && stop !== plan.chargingStops.at(-1)
+                        {standardChargeTarget &&
+                        stop !== plan.chargingStops.at(-1) &&
+                        stop.departureSocPct <= standardChargeTarget + 0.5
                           ? `Standard (${standardChargeTarget} %)`
                           : t('Nach Bedarf', 'As needed')}
                       </option>
