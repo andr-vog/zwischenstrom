@@ -89,7 +89,7 @@ export function registerStations(app: Hono, getEnv: () => AppEnv) {
     }
 
     try {
-      const url = `https://api.tomtom.com/search/2/search/Wien.json?key=${encodeURIComponent(apiKey)}&limit=1`;
+      const url = `https://api.tomtom.com/search/2/search/Berlin.json?key=${encodeURIComponent(apiKey)}&limit=1`;
       const res = await providerFetch(url, { provider: 'tomtom', timeoutMs: 8000, retries: 0 });
       if (!res.ok) {
         return c.json(

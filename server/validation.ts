@@ -80,7 +80,8 @@ export function validateRoutePlanRequest(body: unknown): string | null {
   if (
     !isStringList(req.lockedChargerIds) ||
     !isStringList(req.excludedChargerIds) ||
-    !isStringList(req.favoriteChargerIds)
+    !isStringList(req.favoriteChargerIds) ||
+    !isStringList(o.preferredOperators)
   ) {
     return 'Ungültige Liste fixierter, favorisierter oder ausgeschlossener Lader.';
   }

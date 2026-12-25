@@ -83,6 +83,7 @@ interface TripSummaryProps {
   /** Charge level for stops without a level of their own; 0 = as much as needed. */
   standardChargeTarget?: number;
   showCosts?: boolean;
+  onSetDestinationReserve: (minSocPct: number) => void;
   onSelectAlternative?: (altId: string) => void;
   onStartLiveDrive?: () => void;
   onSendToCar?: () => Promise<CarHandoffResult>;
@@ -90,6 +91,7 @@ interface TripSummaryProps {
   onApplyCalibration?: (m: Measurement) => void;
 }
 
+const DESTINATION_RESERVE_CHOICES = [10, 15, 20, 25, 30, 40, 50, 60, 70, 80];
 const CHARGE_TARGET_CHOICES = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
 
 function socBadgeClass(soc: number): string {
@@ -124,6 +126,7 @@ export function TripSummary({
   onSetChargeTarget,
   standardChargeTarget = 0,
   showCosts = false,
+  onSetDestinationReserve,
   onSelectAlternative,
   onStartLiveDrive,
   onSendToCar,
@@ -237,7 +240,7 @@ export function TripSummary({
   const departure = Date.parse(departureTimeIso || plan.computedAt);
   const eta = new Date(departure + summary.totalTripTimeMin * 60000);
   const arrivalLabel = Number.isFinite(eta.getTime())
-    ? eta.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })
+    ? eta.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
     : '';
   return (
     <div className="space-y-4">
@@ -817,7 +820,7 @@ export function TripSummary({
                       }
                     >
                       <option value="">
-                        {standardChargeTarget
+                        {standardChargeTarget && stop !== plan.chargingStops.at(-1)
                           ? `Standard (${standardChargeTarget} %)`
                           : t('Nach Bedarf', 'As needed')}
                       </option>
@@ -904,7 +907,7 @@ export function TripSummary({
                         className="inline-flex items-center gap-0.5 text-slate-300 hover:text-white font-semibold"
                         title="Google Maps Bewertungen & StreetView prüfen"
                       >
-                        Reviews <ExternalLink className="h-2.5 w-2.5" />
+                        {t('Bewertungen', 'Reviews')} <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                       <a
                         href={`https://www.plugshare.com/?latitude=${stop.station.lat.toFixed(5)}&longitude=${stop.station.lng.toFixed(5)}&spanLat=0.02&spanLng=0.02`}
@@ -1082,6 +1085,26 @@ export function TripSummary({
                 {summary.arrivalSocPct < 0 ? '—' : Math.round(summary.arrivalSocPct) + ' %'}
               </span>
             </div>
+
+            <label className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-slate-950/90 px-3 text-xs">
+              <span className="font-semibold text-slate-200">
+                {t('Ankommen mit mindestens', 'Arrive with at least')}
+              </span>
+              <select
+                className="min-h-9 rounded-lg border border-slate-700 bg-slate-900 px-2 text-sm font-bold text-white num"
+                value={destinationReserve}
+                disabled={outdated}
+                onChange={(e) => onSetDestinationReserve(Number(e.target.value))}
+              >
+                {[...new Set([...DESTINATION_RESERVE_CHOICES, destinationReserve])]
+                  .sort((a, b) => a - b)
+                  .map((pct) => (
+                    <option key={pct} value={pct}>
+                      {pct} %
+                    </option>
+                  ))}
+              </select>
+            </label>
 
             {/* Destination Charger Finder ("Lader am Ziel") */}
             <button

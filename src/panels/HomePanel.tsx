@@ -244,7 +244,7 @@ export function HomePanel({
         <VehicleCard planner={planner} />
       </details>
 
-      {/* Recent Destinations (or Quick Start AT/DACH when empty) */}
+      {/* Recent Destinations (or quick start when empty) */}
       {recentPlaces.length > 0 ? (
         <div className="space-y-2 pt-0.5">
           <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">

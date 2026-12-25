@@ -24,7 +24,7 @@ import type { AppEnv } from '../environment.js';
 const FALLBACK_TRIP_OPTIONS: TripOptions = {
   startSocPct: 80,
   minChargerArrivalSocPct: 12,
-  minDestinationSocPct: 15,
+  minDestinationSocPct: 20,
   maxChargeTargetSocPct: 100,
   standardChargeTargetSocPct: 80,
   chargeStopStrategy: 'optimal',

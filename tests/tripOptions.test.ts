@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_TRIP_OPTIONS, loadTripOptions, saveTripOptions } from '../src/lib/storage.js';
+import {
+  DEFAULT_TRIP_OPTIONS,
+  loadActiveVehicleId,
+  loadTripOptions,
+  loadVehicles,
+  saveTripOptions,
+} from '../src/lib/storage.js';
 import {
   futureDepartureOrUndefined,
   preferencesOf,
@@ -38,6 +44,12 @@ describe('#19: trip draft is kept apart from preferences', () => {
     expect(fresh.standardChargeTargetSocPct).toBe(80);
     expect(fresh.chargingCards.filter((c) => c.enabled)).toEqual([]);
     expect(fresh.showCosts).toBe(false);
+    expect(fresh.minDestinationSocPct).toBe(20);
+    expect(
+      Object.keys(fresh.networkPreferences).filter((n) => fresh.networkPreferences[n] === 'prefer'),
+    ).toEqual(['ionity', 'smatrics', 'aral-pulse']);
+    const active = loadVehicles().find((v) => v.id === loadActiveVehicleId());
+    expect(active?.name).toContain('Elroq 85');
   });
 
   it('syncs preferences without trip fields', () => {

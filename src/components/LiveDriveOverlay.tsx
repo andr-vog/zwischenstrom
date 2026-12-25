@@ -196,7 +196,7 @@ export function LiveDriveOverlay({
     setDynamicBanner({
       headline: dynamicDecision.headline,
       detail: dynamicDecision.detail,
-      at: new Date(now).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }),
+      at: new Date(now).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
     });
     replanRef.current({ lat: gpsPos.lat, lng: gpsPos.lng }, socForReplan, currentRouteKm);
   }, [dynamicDecision, gpsPos, pending, actualSoc, inputSoc, expected, now, currentRouteKm]);

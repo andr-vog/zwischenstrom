@@ -9,32 +9,22 @@ export interface LocalPlaceOption extends SelectedPlace {
   kind: 'home' | 'work' | 'favorite' | 'recent';
 }
 export type PlaceEditorMode = 'home' | 'work' | 'favorite';
+const FRANKFURT: SelectedPlace = { label: 'Frankfurt am Main', lat: 50.1109, lng: 8.6821 };
+
 export const QUICK_ROUTES: Array<{
   label: string;
   origin: SelectedPlace;
   destination: SelectedPlace;
 }> = [
-  {
-    label: 'Graz → Wien',
-    origin: { label: 'Graz', lat: 47.0707, lng: 15.4395 },
-    destination: { label: 'Wien', lat: 48.2082, lng: 16.3738 },
-  },
-  {
-    label: 'Graz → Salzburg',
-    origin: { label: 'Graz', lat: 47.0707, lng: 15.4395 },
-    destination: { label: 'Salzburg', lat: 47.8095, lng: 13.055 },
-  },
-  {
-    label: 'Graz → Innsbruck',
-    origin: { label: 'Graz', lat: 47.0707, lng: 15.4395 },
-    destination: { label: 'Innsbruck', lat: 47.2692, lng: 11.4041 },
-  },
-  {
-    label: 'Graz → München',
-    origin: { label: 'Graz', lat: 47.0707, lng: 15.4395 },
-    destination: { label: 'München', lat: 48.1351, lng: 11.582 },
-  },
-];
+  { label: 'Berlin', lat: 52.52, lng: 13.405 },
+  { label: 'Hamburg', lat: 53.5511, lng: 9.9937 },
+  { label: 'Köln', lat: 50.9375, lng: 6.9603 },
+  { label: 'München', lat: 48.1351, lng: 11.582 },
+].map((destination) => ({
+  label: `Frankfurt → ${destination.label}`,
+  origin: FRANKFURT,
+  destination,
+}));
 
 export type CardView = 'home' | 'destinations' | 'places' | 'saved' | 'result' | 'drive';
 

@@ -4,7 +4,7 @@ import { routeStatus } from '../../shared/journey';
 import { formatDuration } from '../lib/exportRoute';
 import { useI18n } from '../lib/i18n';
 
-const euro = new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' });
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
 interface Props {
   plan: RoutePlanResponse;

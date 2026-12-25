@@ -5,9 +5,13 @@ Fork of [Ortinga Drive](https://github.com/punkueberfall/ortinga-drive), adapted
 ## Differences to the original
 
 - Charge level per stop: choose for each charging stop how far to charge, for example to 80 or 90 %. Charging time follows the charging curve, and the other stops are planned around it.
-- Every stop charges to a standard level, 80 % by default. It can be changed or set to "as needed".
+- Every stop charges to a standard level, 80 % by default. It can be changed or set to "as needed". The last stop only charges what the arrival level needs.
+- The arrival level (20 % by default) can be changed directly in the planned route.
+- IONITY, EnBW and Aral pulse are preferred by default. Other networks can be preferred or avoided, and further operators can be added by name.
+- Tailored to Germany: German networks, place search, tunnel tolls and quick starts. Notes for Austria and Switzerland no longer appear for trips in southern Germany.
+- The blood glucose and insulin features of the original are removed, in the web app and in the Android app.
 - Prices and charging cards are hidden by default and then do not influence the choice of chargers. One switch in the options brings them back.
-- Škoda Elroq 85 (77 kWh) in the vehicle catalog. Its charging curve is taken from the Enyaq 85.
+- Škoda Elroq 85 (77 kWh) in the vehicle catalog and as the first vehicle. Its charging curve is taken from the Enyaq 85.
 - Overpass queries only go to `overpass-api.de` servers.
 - The Docker build uses `--legacy-peer-deps`, because `npm ci` fails otherwise with npm 10.
 - GitHub Actions publishes a Docker image; `docker-compose.proxy.yml` runs it behind a reverse proxy.

@@ -2,13 +2,7 @@ import { PlaceEditorModal } from '../components/PlaceEditorModal';
 import { PlanOptionsModal } from '../components/PlanOptionsModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { VehicleModal } from '../components/VehicleModal';
-import {
-  saveActiveVehicleId,
-  saveEControlKey,
-  saveLiveSocConfig,
-  saveOcmKey,
-  saveTomTomKey,
-} from '../lib/storage';
+import { saveActiveVehicleId, saveLiveSocConfig, saveOcmKey, saveTomTomKey } from '../lib/storage';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
 
@@ -35,8 +29,6 @@ export function Dialogs({
     setOptions,
     tomtomKey,
     setTomtomKey,
-    econtrolKey,
-    setEcontrolKey,
     ocmKey,
     setOcmKey,
     liveSocConfig,
@@ -58,7 +50,6 @@ export function Dialogs({
     setShowPlanOptionsModal,
     planOptionsSection,
     serverTomTomActive,
-    serverEControlActive,
     serverOcmActive,
   } = useFields(
     'vehicles',
@@ -67,8 +58,6 @@ export function Dialogs({
     'setOptions',
     'tomtomKey',
     'setTomtomKey',
-    'econtrolKey',
-    'setEcontrolKey',
     'ocmKey',
     'setOcmKey',
     'liveSocConfig',
@@ -90,7 +79,6 @@ export function Dialogs({
     'setShowPlanOptionsModal',
     'planOptionsSection',
     'serverTomTomActive',
-    'serverEControlActive',
     'serverOcmActive',
   );
   const {
@@ -169,18 +157,12 @@ export function Dialogs({
             setTomtomKey(k);
             saveTomTomKey(k);
           }}
-          econtrolKey={econtrolKey}
-          onSaveEControlKey={(k) => {
-            setEcontrolKey(k);
-            saveEControlKey(k);
-          }}
           ocmKey={ocmKey}
           onSaveOcmKey={(k) => {
             setOcmKey(k);
             saveOcmKey(k);
           }}
           serverTomTomActive={serverTomTomActive}
-          serverEControlActive={serverEControlActive}
           serverOcmActive={serverOcmActive}
           options={options}
           onUpdateOptions={setOptions}

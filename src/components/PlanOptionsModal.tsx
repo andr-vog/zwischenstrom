@@ -188,8 +188,8 @@ export function PlanOptionsModal({
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { label: t('Alltag', 'Daily'), speed: 130, rack: false, reserve: 15 },
-                  { label: 'Eco', speed: 110, rack: false, reserve: 15 },
+                  { label: t('Alltag', 'Daily'), speed: 130, rack: false, reserve: 20 },
+                  { label: 'Eco', speed: 110, rack: false, reserve: 20 },
                   { label: t('Gravelbike', 'Bike rack'), speed: 120, rack: true, reserve: 20 },
                   { label: 'Winter', speed: 115, rack: false, reserve: 20 },
                 ].map(({ label, speed, rack, reserve }) => (
@@ -264,7 +264,7 @@ export function PlanOptionsModal({
               <p className="text-xs leading-relaxed text-slate-400">
                 {draft.routeOptimizationGoal === 'cheapest'
                   ? t(
-                      'Minimiert deine gesamten Ladekosten (€) anhand deiner Ladekarten & E-Control-Live-Preise.',
+                      'Minimiert deine gesamten Ladekosten (€) anhand deiner Ladekarten.',
                       'Minimizes total charging cost (€) using your charging cards & live ad-hoc tariffs.',
                     )
                   : draft.routeOptimizationGoal === 'scenic'

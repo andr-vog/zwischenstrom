@@ -19,25 +19,34 @@ describe('Charging Card Wallet & E-Control Pricing Engine', () => {
     expect(res.adHocQuote?.estimatedCostEur).toBeGreaterThan(res.bestQuote.estimatedCostEur);
   });
 
-  it('accurately evaluates Austrian minute-based tariffs using real charge minutes', () => {
-    const cardsWithMinute = DEFAULT_CHARGING_CARDS.map((c) =>
-      c.id === 'wien-energie-time' ? { ...c, enabled: true } : c,
-    );
+  it('accurately evaluates minute-based tariffs using real charge minutes', () => {
+    const cardsWithMinute = [
+      ...DEFAULT_CHARGING_CARDS,
+      {
+        id: 'minute-card',
+        name: 'Minutentarif',
+        enabled: true,
+        color: '#fff',
+        partnerNetworkIds: ['mer'],
+        billingMode: 'minute' as const,
+        ownRateEur: 0.45,
+      },
+    ];
     // 30 kWh in 20 minutes at 0.45 €/min = 9.00 € (effective ~0.28 €/kWh!)
     const res = evaluateStopPricing({
-      networkId: 'wien-energie',
+      networkId: 'mer',
       energyAddedKwh: 30,
       chargeTimeMin: 20,
       chargingCards: cardsWithMinute,
     });
-    expect(res.bestQuote.cardId).toBe('wien-energie-time');
+    expect(res.bestQuote.cardId).toBe('minute-card');
     expect(res.bestQuote.estimatedCostEur).toBeCloseTo(9.0, 2);
     expect(res.bestQuote.effectiveEurPerKwh).toBeLessThan(0.32);
   });
 
   it('flags idle-fee warning when session approaches or exceeds card grace period', () => {
     const res = evaluateStopPricing({
-      networkId: 'oeamtc',
+      networkId: 'smatrics',
       energyAddedKwh: 35,
       chargeTimeMin: 68, // exceeds 60 min grace period
       chargingCards: DEFAULT_CHARGING_CARDS,

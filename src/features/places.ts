@@ -6,7 +6,6 @@ import {
   type PlaceEditorMode,
   isSameCoords,
   toSelectedPlace,
-  QUICK_ROUTES,
 } from '../lib/places';
 import { useFields } from '../state/planner';
 import type { usePlanning } from './planning';
@@ -83,12 +82,7 @@ export function usePlaces({
       const prevHome = homePlace;
       setHomePlace(saved);
       saveHomePlace(saved);
-      if (
-        !plan ||
-        !origin ||
-        isSameCoords(origin, prevHome) ||
-        isSameCoords(origin, QUICK_ROUTES[0].origin)
-      ) {
+      if (!plan || !origin || isSameCoords(origin, prevHome)) {
         setOrigin(toSelectedPlace(saved));
       }
     } else if (saved.tag === 'work') {
@@ -151,7 +145,7 @@ export function usePlaces({
     lng: number;
   }) => {
     const target = toSelectedPlace(place);
-    const defaultOrigin = homePlace ? toSelectedPlace(homePlace) : QUICK_ROUTES[0].origin;
+    const defaultOrigin = homePlace ? toSelectedPlace(homePlace) : null;
     const candidateOrigin = origin && !isSameCoords(origin, target) ? origin : defaultOrigin;
 
     // If user clicked e.g. "Zuhause" while origin is also Zuhause, let them pick/GPS Start in Destinations view

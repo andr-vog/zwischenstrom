@@ -34,7 +34,6 @@ import {
   type PlaceEditorMode,
   type CardView,
   toSelectedPlace,
-  QUICK_ROUTES,
 } from '../lib/places';
 import { createStore, useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
@@ -116,7 +115,7 @@ export function initialState(): PlannerState {
     cloudSyncStatus: 'local',
     cloudSyncError: null,
     // journey
-    origin: homePlace ? toSelectedPlace(homePlace) : QUICK_ROUTES[0].origin,
+    origin: homePlace ? toSelectedPlace(homePlace) : null,
     destination: null,
     waypoints: [],
     // view

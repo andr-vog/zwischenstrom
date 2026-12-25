@@ -33,6 +33,7 @@ export function ResultPanel({
 }) {
   const {
     options,
+    setOptions,
     tomtomKey,
     econtrolKey,
     calibrationHistory,
@@ -46,6 +47,7 @@ export function ResultPanel({
     liveSocReading,
   } = useFields(
     'options',
+    'setOptions',
     'tomtomKey',
     'econtrolKey',
     'calibrationHistory',
@@ -202,6 +204,9 @@ export function ResultPanel({
         chargeTargets={options.chargeTargets}
         standardChargeTarget={options.standardChargeTargetSocPct}
         showCosts={options.showCosts}
+        onSetDestinationReserve={(minDestinationSocPct) =>
+          setOptions({ ...options, minDestinationSocPct })
+        }
         onSetChargeTarget={handleSetChargeTarget}
         onSelectAlternative={handleSelectAlternative}
         onStartLiveDrive={() => {

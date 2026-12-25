@@ -10,22 +10,8 @@ import { DC_CHARGING_LOSS_FACTOR } from './physicsConstants.js';
 
 export const DEFAULT_CHARGING_CARDS: ChargingCard[] = [
   {
-    id: 'oeamtc-epower',
-    name: 'ÖAMTC ePower',
-    enabled: true,
-    color: '#eab308',
-    partnerNetworkIds: ['oeamtc'],
-    billingMode: 'kwh',
-    ownRateEur: 0.49,
-    roamingRateEur: 0.69,
-    idleFeeAfterMin: 60,
-    idleFeePerMinEur: 0.1,
-    notes:
-      'Eigenes ÖAMTC Netz 0,49 €/kWh, Partner/Roaming ~0,69 €/kWh (DC Blockiergebühr ab 60 Min)',
-  },
-  {
     id: 'smatrics-enbw',
-    name: 'SMATRICS / EnBW',
+    name: 'EnBW mobility+',
     enabled: true,
     color: '#f59e0b',
     partnerNetworkIds: ['smatrics'],
@@ -34,7 +20,7 @@ export const DEFAULT_CHARGING_CARDS: ChargingCard[] = [
     roamingRateEur: 0.79,
     idleFeeAfterMin: 60,
     idleFeePerMinEur: 0.1,
-    notes: 'SMATRICS & EnBW HPC Netz in AT/DE (Standzeit ab 60 Min beachten)',
+    notes: 'EnBW-Netz (Standzeit ab 60 Min beachten)',
   },
   {
     id: 'ionity-passport',
@@ -48,16 +34,6 @@ export const DEFAULT_CHARGING_CARDS: ChargingCard[] = [
       'Mit Passport Motion (~5,99 €/Monat) oder Standard 0,69 € anpassbar — keine Blockiergebühr',
   },
   {
-    id: 'wien-energie-time',
-    name: 'Wien Energie (Minutentarif)',
-    enabled: false,
-    color: '#ec4899',
-    partnerNetworkIds: ['wien-energie'],
-    billingMode: 'minute',
-    ownRateEur: 0.45,
-    notes: 'AT-Zeittarif: Bei 90 kW Ø-Leistung effektiv ~0,30 €/kWh!',
-  },
-  {
     id: 'tesla-app',
     name: 'Tesla App (Fremdmarken)',
     enabled: true,
@@ -68,7 +44,7 @@ export const DEFAULT_CHARGING_CARDS: ChargingCard[] = [
     idleFeeAfterMin: 45,
     idleFeePerMinEur: 0.5,
     notes:
-      'Geöffnete Tesla Supercharger in AT/EU (Blockiergebühr ab 5 Min nach Ladeende bei Auslastung)',
+      'Geöffnete Tesla Supercharger in DE/EU (Blockiergebühr ab 5 Min nach Ladeende bei Auslastung)',
   },
   {
     id: 'ewe-go',

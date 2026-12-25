@@ -210,6 +210,7 @@ describe('Navigation actions in rendered results', () => {
         plan,
         showCosts,
         standardChargeTarget: 80,
+        onSetDestinationReserve: vi.fn(),
         status,
         outdated,
         minChargerSoc: 12,
@@ -254,6 +255,10 @@ describe('Navigation actions in rendered results', () => {
     expect(long.chargingStops.length).toBeGreaterThan(0);
     expect(html.split('Laden bis').length - 1).toBe(long.chargingStops.length);
     expect(html).toContain('Standard (80 %)');
+    expect(html).toContain('Ankommen mit mindestens');
+    // The last stop charges only what the arrival level needs.
+    expect(html.split('Standard (80 %)').length - 1).toBe(long.chargingStops.length - 1);
+    expect(html).toContain('Nach Bedarf');
   });
   it('shows prices and charging cards only on request', () => {
     const long = optimizeChargingStops(

@@ -88,7 +88,7 @@ export type NetworkPreference = 'prefer' | 'neutral' | 'avoid';
 export interface ChargingNetworkDef {
   id: string;
   name: string;
-  region: 'AT' | 'DACH' | 'EU';
+  region: 'DE' | 'EU';
   color: string;
   defaultPriceEurPerKwh: number;
   keywords: string[];
@@ -300,7 +300,10 @@ export interface TripOptions {
   minChargerArrivalSocPct: number;
   minDestinationSocPct: number;
   maxChargeTargetSocPct: number;
-  /** Charge level (%) for every stop without a level of its own; 0 or missing = as much as needed. */
+  /**
+   * Charge level (%) for stops without a level of their own; 0 or missing = as much as needed.
+   * The last stop charges only what the arrival level needs.
+   */
   standardChargeTargetSocPct?: number;
   /** Show prices and charging cards; false also keeps prices out of the choice of chargers. */
   showCosts?: boolean;
@@ -328,6 +331,8 @@ export interface TripOptions {
   manualHeadwindMode: 'headwind' | 'tailwind' | 'calm';
   minChargerPowerKw: number;
   networkPreferences: Record<string, NetworkPreference>;
+  /** Operators added by the driver; matched as part of the operator or station name. */
+  preferredOperators?: string[];
   networkPricesEurPerKwh: Record<string, number>;
   chargingCards: ChargingCard[];
   defaultFallbackPriceEurPerKwh: number;

@@ -269,7 +269,7 @@ describe('Charging Stop Optimizer', () => {
         id: 'cheap-hub',
         name: 'Günstiger E-Control Lader',
         operator: 'ÖAMTC',
-        networkId: 'oeamtc',
+        networkId: 'pfalzwerke',
         lat: 47.52,
         lng: 14.48,
         maxPowerKw: 150,
@@ -285,9 +285,9 @@ describe('Charging Stop Optimizer', () => {
     const cheapOpts = {
       ...baseOptions,
       routeOptimizationGoal: 'cheapest' as const,
-      networkPreferences: { ionity: 'neutral' as const, oeamtc: 'neutral' as const },
+      networkPreferences: { ionity: 'neutral' as const, pfalzwerke: 'neutral' as const },
       chargingCards: [],
-      networkPricesEurPerKwh: { ionity: 0.79, oeamtc: 0.35 },
+      networkPricesEurPerKwh: { ionity: 0.79, pfalzwerke: 0.35 },
     };
 
     const res = optimizeChargingStops(samples, chargers, id3NeoLife, cheapOpts);

@@ -1,3 +1,4 @@
+import { toVehicleProfile, VEHICLE_CATALOG } from '../../shared/vehicleCatalog';
 import {
   DEFAULT_FALLBACK_PRICE_EUR,
   DEFAULT_NETWORK_PREFERENCES,
@@ -47,7 +48,7 @@ const KEYS = {
 export const DEFAULT_TRIP_OPTIONS: TripOptions = {
   startSocPct: 90,
   minChargerArrivalSocPct: 12,
-  minDestinationSocPct: 15,
+  minDestinationSocPct: 20,
   maxChargeTargetSocPct: 100,
   standardChargeTargetSocPct: 80,
   showCosts: false,
@@ -138,10 +139,16 @@ function safeRead<T>(key: string, fallback: T): T {
   }
 }
 
+/** This fork starts with the Elroq 85; other vehicles stay available. */
+const START_VEHICLES: VehicleProfile[] = [
+  ...VEHICLE_CATALOG.filter((v) => v.id === 'skoda-elroq-85-77-nmc').map(toVehicleProfile),
+  ...DEFAULT_VEHICLES,
+];
+
 export function loadVehicles(): VehicleProfile[] {
   const saved = safeRead<VehicleProfile[] | null>(KEYS.VEHICLES, null);
   if (!saved || !Array.isArray(saved) || saved.length === 0) {
-    return DEFAULT_VEHICLES;
+    return START_VEHICLES;
   }
   return saved;
 }
@@ -151,7 +158,7 @@ export function saveVehicles(vehicles: VehicleProfile[]): void {
 }
 
 export function loadActiveVehicleId(): string {
-  return localStorage.getItem(KEYS.ACTIVE_VEHICLE) || DEFAULT_VEHICLES[0].id;
+  return localStorage.getItem(KEYS.ACTIVE_VEHICLE) || START_VEHICLES[0].id;
 }
 
 export function saveActiveVehicleId(id: string): void {

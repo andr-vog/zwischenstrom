@@ -241,9 +241,12 @@ function computeStationPreferencePenaltyMin(
   let penalty = 0;
 
   // Network preference (non-negative relative penalty so extra stops never yield negative cost)
-  const pref = station.networkId
-    ? (options.networkPreferences[station.networkId] ?? 'neutral')
-    : 'neutral';
+  const label = `${station.operator} ${station.name}`.toLowerCase();
+  const pref = options.preferredOperators?.some((o) => label.includes(o.toLowerCase()))
+    ? 'prefer'
+    : station.networkId
+      ? (options.networkPreferences[station.networkId] ?? 'neutral')
+      : 'neutral';
   if (pref === 'neutral') penalty += 3.5;
   if (pref === 'avoid') penalty += 38;
 
@@ -459,6 +462,13 @@ function solveChargingStopsDp(params: {
     nodeDriveMin.push(sample.cumDurationSec / 60);
   }
 
+  /** Lowest level to leave a stop with when another stop follows. */
+  const standardFloorAt = (u: number): number => {
+    const id = candidates[u - 1].id;
+    const chosen = lockedSet.has(id) ? options.chargeTargets?.[id] : undefined;
+    return chosen === undefined ? (options.standardChargeTargetSocPct ?? 0) : 0;
+  };
+
   for (let u = 0; u <= N; u++) {
     const statesU = dp[u];
     if (statesU.size === 0) continue;
@@ -479,6 +489,8 @@ function solveChargingStopsDp(params: {
         const kmU = nodeKm(u);
         const kmV = nodeKm(v);
         if (u > 0 && v < DEST && kmV - kmU < 8) continue;
+        // Charging less than the standard level is meant for the last stop only.
+        if (u > 0 && v < DEST && depSocU < standardFloorAt(u)) continue;
 
         const entryDetourV = nodeDetourKwh(v);
         const precondKwhV =
@@ -550,14 +562,19 @@ function solveChargingStopsDp(params: {
           targetSet.add(Math.max(exactTarget, Math.ceil(arrivalSocV)));
         }
 
-        if (exactTarget === undefined && !hasLockedBetween(v, DEST)) {
+        const isStandard = standardFloorAt(v) > 0;
+        if ((exactTarget === undefined || isStandard) && !hasLockedBetween(v, DEST)) {
           const remEndKwh = legEndKwh[v * stride + DEST] + nodeDetourKwh(v);
           const remPeakKwh = Math.max(remEndKwh, legPeakKwh[v * stride + DEST] + nodeDetourKwh(v));
           const needDest = options.minDestinationSocPct + (remEndKwh / usableKwh) * 100;
           const needPeak = minSafeMidwaySoc + (remPeakKwh / usableKwh) * 100;
           const exactFinish = Math.ceil(Math.max(needDest, needPeak) + 0.5);
-          if (exactFinish >= minChargeTo && exactFinish <= chargeLimit) {
-            targetSet.add(exactFinish);
+          const lowest = isStandard ? Math.ceil(arrivalSocV + 6) : minChargeTo;
+          const highest = isStandard && exactTarget !== undefined ? exactTarget : chargeLimit;
+          if (
+            isStandard ? exactFinish <= highest : exactFinish >= lowest && exactFinish <= highest
+          ) {
+            targetSet.add(Math.min(highest, Math.max(lowest, exactFinish)));
           }
         }
 

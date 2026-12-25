@@ -108,6 +108,22 @@ describe('#17: optimizer edge cases', () => {
     expect(ids(priced(9)).length).toBeGreaterThan(0);
   });
 
+  it('prefers operators the driver added by name', () => {
+    const chargers = syntheticChargers(500, 25, 300).map((c, i) => ({
+      ...c,
+      operator: i % 2 ? 'Stadtwerke Musterstadt' : 'Other',
+      networkId: null,
+    }));
+    const operators = (preferredOperators: string[]) =>
+      optimizeChargingStops(syntheticSamples(500), chargers, vehicle, {
+        ...options,
+        preferredOperators,
+      }).chargingStops.map((s) => s.station.operator);
+    const count = (preferred: string[]) =>
+      operators(preferred).filter((o) => o === 'Stadtwerke Musterstadt').length;
+    expect(count(['stadtwerke'])).toBeGreaterThan(count(['other']));
+  });
+
   describe('standard charge level', () => {
     const plan = (km: number, extra = {}, locked: string[] = [], everyKm = 50) =>
       optimizeChargingStops(
@@ -118,19 +134,29 @@ describe('#17: optimizer edge cases', () => {
         locked,
       );
 
-    it('charges to the standard level at every stop', () => {
-      const result = plan(700);
-      expect(result.chargingStops.length).toBeGreaterThan(1);
-      expect(result.chargingStops.map((s) => s.departureSocPct)).toEqual(
-        result.chargingStops.map(() => 80),
-      );
+    it('charges to the standard level, but only as much as needed at the last stop', () => {
+      const result = plan(700, { minDestinationSocPct: 20 });
+      const levels = result.chargingStops.map((s) => s.departureSocPct);
+      expect(levels.length).toBeGreaterThan(1);
+      expect(levels.slice(0, -1)).toEqual(levels.slice(0, -1).map(() => 80));
+      expect(levels.at(-1)).toBeLessThan(80);
+      expect(result.arrivalSocPct).toBeGreaterThanOrEqual(19.5);
+      expect(result.arrivalSocPct).toBeLessThan(30);
       expect(result.warnings).toEqual([]);
+    });
+
+    it('charges more at the last stop for a higher arrival level', () => {
+      const low = plan(700, { minDestinationSocPct: 20 });
+      const high = plan(700, { minDestinationSocPct: 40 });
+      expect(high.arrivalSocPct).toBeGreaterThanOrEqual(39.5);
+      expect(high.arrivalSocPct).toBeGreaterThan(low.arrivalSocPct);
     });
 
     it('lets a level chosen for one stop win over the standard', () => {
       const result = plan(700, { chargeTargets: { 'chg-200': 90 } }, ['chg-200']);
-      for (const stop of result.chargingStops)
-        expect(stop.departureSocPct).toBe(stop.station.id === 'chg-200' ? 90 : 80);
+      expect(result.chargingStops.find((s) => s.station.id === 'chg-200')?.departureSocPct).toBe(
+        90,
+      );
     });
 
     it('charges as much as needed with 0', () => {

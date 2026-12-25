@@ -11,10 +11,10 @@ async function searchTomTom(query: string, apiKey: string): Promise<PlaceSuggest
   const params = new URLSearchParams({
     key: apiKey,
     limit: '6',
-    language: 'de-AT',
-    lat: '47.6965',
-    lon: '13.3457',
-    countrySet: 'AT,DE,CH,IT,SI,CZ,SK,HU,HR,FR,NL,BE,LU',
+    language: 'de-DE',
+    lat: '50.1109',
+    lon: '8.6821',
+    countrySet: 'DE,AT,CH,IT,SI,CZ,SK,HU,HR,FR,NL,BE,LU',
   });
   const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(query)}.json?${params.toString()}`;
   const res = await fetchWithTimeout(url);
@@ -55,8 +55,8 @@ async function searchPhoton(query: string): Promise<PlaceSuggestion[]> {
     q: query,
     limit: '6',
     lang: 'de',
-    lat: '47.6965',
-    lon: '13.3457',
+    lat: '50.1109',
+    lon: '8.6821',
   });
   const url = `https://photon.komoot.io/api/?${params.toString()}`;
   const res = await fetchWithTimeout(url, {
@@ -184,7 +184,7 @@ async function reverseTomTom(
 ): Promise<ReverseGeocodeResult | null> {
   const params = new URLSearchParams({
     key: apiKey,
-    language: 'de-AT',
+    language: 'de-DE',
     returnSpeedLimit: 'false',
   });
   const url = `https://api.tomtom.com/search/2/reverseGeocode/${lat.toFixed(6)},${lng.toFixed(6)}.json?${params.toString()}`;

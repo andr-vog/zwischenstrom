@@ -35,8 +35,8 @@ export function PlacesPanel({
   const matches = (p: SavedPlace) =>
     [p.label, p.address]
       .join(' ')
-      .toLocaleLowerCase('de-AT')
-      .includes(query.trim().toLocaleLowerCase('de-AT'));
+      .toLocaleLowerCase('de-DE')
+      .includes(query.trim().toLocaleLowerCase('de-DE'));
   function row(kind: PlaceEditorMode | 'recent', place: SavedPlace | null) {
     const Icon = { home: Home, work: Briefcase, favorite: Star, recent: Clock }[kind];
     const label =

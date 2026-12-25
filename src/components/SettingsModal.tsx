@@ -31,12 +31,9 @@ interface SettingsModalProps {
   initialTab?: 'tomtom' | 'networks' | 'livesoc';
   tomtomKey: string;
   onSaveTomTomKey: (key: string) => void;
-  econtrolKey: string;
-  onSaveEControlKey: (key: string) => void;
   ocmKey: string;
   onSaveOcmKey: (key: string) => void;
   serverTomTomActive?: boolean;
-  serverEControlActive?: boolean;
   serverOcmActive?: boolean;
   options: TripOptions;
   onUpdateOptions: (opts: TripOptions) => void;
@@ -50,12 +47,9 @@ export function SettingsModal({
   initialTab = 'tomtom',
   tomtomKey,
   onSaveTomTomKey,
-  econtrolKey,
-  onSaveEControlKey,
   ocmKey,
   onSaveOcmKey,
   serverTomTomActive = false,
-  serverEControlActive = false,
   serverOcmActive = false,
   options,
   onUpdateOptions,
@@ -71,11 +65,6 @@ export function SettingsModal({
   const [keyDraft, setKeyDraft] = useState(tomtomKey);
   const [testingKey, setTestingKey] = useState(false);
   const [keyResult, setKeyResult] = useState<{ ok: boolean; message: string } | null>(null);
-
-  // E-Control Austria state
-  const [ecDraft, setEcDraft] = useState(econtrolKey);
-  const [testingEc, setTestingEc] = useState(false);
-  const [ecResult, setEcResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   // Open Charge Map (EU holiday coverage)
   const [ocmDraft, setOcmDraft] = useState(ocmKey);
@@ -107,30 +96,6 @@ export function SettingsModal({
       });
     } finally {
       setTestingKey(false);
-    }
-  };
-
-  const testEControl = async () => {
-    setTestingEc(true);
-    setEcResult(null);
-    try {
-      const res = await apiFetch('/api/test-econtrol', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey: ecDraft }),
-      });
-      const data = await readJson<{ ok: boolean; message: string }>(res);
-      setEcResult(data);
-      if (data.ok) {
-        onSaveEControlKey(ecDraft);
-      }
-    } catch (e) {
-      setEcResult({
-        ok: false,
-        message: e instanceof Error ? e.message : 'Server nicht erreichbar.',
-      });
-    } finally {
-      setTestingEc(false);
     }
   };
 
@@ -174,6 +139,11 @@ export function SettingsModal({
       },
     });
   };
+
+  const [operatorDraft, setOperatorDraft] = useState('');
+  const preferredOperators = options.preferredOperators ?? [];
+  const setPreferredOperators = (names: string[]) =>
+    onUpdateOptions({ ...options, preferredOperators: names });
 
   const updateCard = (id: string, patch: Partial<ChargingCard>) => {
     onUpdateOptions({
@@ -250,7 +220,7 @@ export function SettingsModal({
           {[
             {
               id: 'tomtom',
-              label: t('Live-APIs (TomTom & E-Control)', 'Live APIs (TomTom & E-Control)'),
+              label: t('Live-Dienste (TomTom)', 'Live services (TomTom)'),
               icon: KeyRound,
             },
             {
@@ -424,110 +394,7 @@ export function SettingsModal({
                 )}
               </div>
 
-              {/* 2. E-Control Austria Section */}
-              <div className="rounded-2xl bg-card p-4 space-y-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
-                    <span>
-                      {t(
-                        'E-Control Österreich API (Ad-hoc Live-Preise & AT-Säulen)',
-                        'E-Control Austria API (Live Ad-hoc Prices & Status)',
-                      )}
-                    </span>
-                    {serverEControlActive ? (
-                      <span className="rounded-full bg-brand-fill/15 px-2 py-0.5 text-[10px] font-bold text-brand">
-                        {t('Server-Secret aktiv', 'Server secret active')}
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300">
-                        {t('AT Gratis', 'AT Free')}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-slate-400">
-                    {t(
-                      'Offizielle österreichische Ladestellen-API (',
-                      'Official Austrian charging directory API (',
-                    )}
-                    <a
-                      href="https://admin.ladestellen.at/#/api/registrieren"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sky-400 underline"
-                    >
-                      admin.ladestellen.at
-                    </a>
-                    , Domain{' '}
-                    <code className="text-slate-200">{originUrl.replace(/^https?:\/\//, '')}</code>
-                    ).{' '}
-                    {t(
-                      'Liefert gesetzliche Ad-hoc-Livepreise & Live-Status an österreichischen Ladestopps.',
-                      'Provides official live ad-hoc prices & stall status across Austria.',
-                    )}
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    placeholder={
-                      serverEControlActive
-                        ? t(
-                            'Server-Secret aktiv (optional überschreiben)...',
-                            'Server secret active (optional override)...',
-                          )
-                        : t('E-Control API-Key...', 'E-Control API key...')
-                    }
-                    value={ecDraft}
-                    onChange={(e) => setEcDraft(e.target.value)}
-                    className="h-10 flex-1 rounded-xl border border-white/10 bg-field px-3 text-sm text-slate-100 outline-none focus:border-brand"
-                  />
-                  <button
-                    type="button"
-                    onClick={testEControl}
-                    disabled={testingEc || (!ecDraft.trim() && !serverEControlActive)}
-                    className="flex h-10 items-center gap-1.5 rounded-xl bg-brand-fill px-4 font-bold text-on-brand-fill hover:bg-brand-fill-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    {testingEc && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {!ecDraft.trim() && serverEControlActive
-                      ? t('Server-Key testen', 'Test server key')
-                      : t('Testen & Speichern', 'Test & Save')}
-                  </button>
-                </div>
-
-                {ecResult && (
-                  <div
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${
-                      ecResult.ok
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                        : 'border-rose-500/40 bg-rose-500/10 text-rose-300'
-                    }`}
-                  >
-                    {ecResult.ok ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    ) : (
-                      <XCircle className="h-4 w-4 shrink-0" />
-                    )}
-                    <span>{ecResult.message}</span>
-                  </div>
-                )}
-
-                {econtrolKey && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEcDraft('');
-                      onSaveEControlKey('');
-                      setEcResult(null);
-                    }}
-                    className="text-rose-400 hover:underline cursor-pointer"
-                  >
-                    {t('E-Control Key aus Browser entfernen', 'Remove E-Control key from browser')}
-                  </button>
-                )}
-              </div>
-
-              {/* 3. Open Charge Map (EU Holiday Coverage: IT, HR, SI, DE, CH) */}
+              {/* 2. Open Charge Map */}
               <div className="rounded-2xl bg-card p-4 space-y-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
@@ -616,7 +483,7 @@ export function SettingsModal({
                     </div>
                     <p className="text-slate-400">
                       {t(
-                        'Aktivierte Karten werden an jedem Stopp automatisch verglichen (kWh- & AT-Minutentarife anhand der echten Fahrzeug-Ladezeit!).',
+                        'Aktivierte Karten werden an jedem Stopp automatisch verglichen (kWh- & Minutentarife anhand der echten Fahrzeug-Ladezeit!).',
                         'Enabled cards are automatically compared at every stop (kWh & per-minute tariffs using actual vehicle charge duration).',
                       )}
                     </p>
@@ -683,7 +550,7 @@ export function SettingsModal({
                         >
                           <option value="kwh">€/kWh</option>
                           <option value="minute">
-                            {t('€/Min (AT Zeittarif)', '€/min (time tariff)')}
+                            {t('€/Min (Zeittarif)', '€/min (time tariff)')}
                           </option>
                         </select>
 
@@ -734,7 +601,7 @@ export function SettingsModal({
               <div className="space-y-2 border-t border-white/8 pt-4">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-white">
                   <Zap className="h-4 w-4 text-amber-400" />
-                  {t('Ladenetzwerk-Priorisierung (AT & DACH)', 'Charging Network Priority')}
+                  {t('Bevorzugte Ladenetze', 'Charging Network Priority')}
                 </div>
                 <div className="space-y-1.5">
                   {CHARGING_NETWORKS.map((net) => {
@@ -781,6 +648,63 @@ export function SettingsModal({
                       </div>
                     );
                   })}
+                </div>
+                <div className="space-y-2 rounded-xl bg-card px-3 py-3">
+                  <div className="text-sm font-semibold text-slate-100">
+                    {t('Weitere bevorzugte Anbieter', 'More preferred operators')}
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {t(
+                      'Name oder Teil davon, zum Beispiel „Stadtwerke“.',
+                      'Name or part of it, for example “Stadtwerke”.',
+                    )}
+                  </p>
+                  {preferredOperators.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {preferredOperators.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          onClick={() =>
+                            setPreferredOperators(preferredOperators.filter((o) => o !== name))
+                          }
+                          aria-label={`${name} ${t('entfernen', 'remove')}`}
+                          className="min-h-9 rounded-full bg-raised px-3 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          {name} ✕
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const name = operatorDraft.trim();
+                      if (name.length < 3) return;
+                      const known = preferredOperators.some(
+                        (o) => o.toLowerCase() === name.toLowerCase(),
+                      );
+                      if (!known) setPreferredOperators([...preferredOperators, name]);
+                      setOperatorDraft('');
+                    }}
+                  >
+                    <input
+                      value={operatorDraft}
+                      onChange={(e) => setOperatorDraft(e.target.value)}
+                      minLength={3}
+                      maxLength={40}
+                      placeholder={t('Anbieter', 'Operator')}
+                      aria-label={t('Anbieter hinzufügen', 'Add operator')}
+                      className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-11 rounded-full bg-brand-fill px-4 text-sm font-semibold text-on-brand-fill cursor-pointer"
+                    >
+                      {t('Hinzufügen', 'Add')}
+                    </button>
+                  </form>
                 </div>
               </div>
             </div>
@@ -929,8 +853,8 @@ Content-Type: application/json
   "soc": 78,
   "batteryTempC": 14.5,
   "isCharging": false,
-  "lat": 47.0707,
-  "lng": 15.4395,
+  "lat": 50.1109,
+  "lng": 8.6821,
   "source": "WiCAN Pro"
 }`}
                   </pre>
