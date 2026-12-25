@@ -49,6 +49,8 @@ export const DEFAULT_TRIP_OPTIONS: TripOptions = {
   minChargerArrivalSocPct: 12,
   minDestinationSocPct: 15,
   maxChargeTargetSocPct: 100,
+  standardChargeTargetSocPct: 80,
+  showCosts: false,
   chargeStopStrategy: 'optimal',
   routeOptimizationGoal: 'fastest',
   mealBreak: {
@@ -85,7 +87,7 @@ export const DEFAULT_TRIP_OPTIONS: TripOptions = {
   minChargerPowerKw: 100,
   networkPreferences: { ...DEFAULT_NETWORK_PREFERENCES },
   networkPricesEurPerKwh: { ...DEFAULT_NETWORK_PRICES_EUR },
-  chargingCards: DEFAULT_CHARGING_CARDS.map((c) => ({ ...c })),
+  chargingCards: DEFAULT_CHARGING_CARDS.map((c) => ({ ...c, enabled: false })),
   defaultFallbackPriceEurPerKwh: DEFAULT_FALLBACK_PRICE_EUR,
   preferSingleFastStops: true,
   batteryPreconditioning: true,
@@ -187,7 +189,7 @@ export function loadTripOptions(): TripOptions {
     chargingCards:
       Array.isArray(saved.chargingCards) && saved.chargingCards.length > 0
         ? saved.chargingCards
-        : DEFAULT_CHARGING_CARDS.map((c) => ({ ...c })),
+        : DEFAULT_CHARGING_CARDS.map((c) => ({ ...c, enabled: false })),
   };
 }
 

@@ -200,6 +200,8 @@ export function ResultPanel({
         onSwapCharger={handleSwapCharger}
         onExcludeCharger={handleExcludeCharger}
         chargeTargets={options.chargeTargets}
+        standardChargeTarget={options.standardChargeTargetSocPct}
+        showCosts={options.showCosts}
         onSetChargeTarget={handleSetChargeTarget}
         onSelectAlternative={handleSelectAlternative}
         onStartLiveDrive={() => {

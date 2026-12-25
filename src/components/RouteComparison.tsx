@@ -11,9 +11,10 @@ interface Props {
   select: (id: string) => void;
   minDestinationSocPct: number;
   minChargerArrivalSocPct: number;
+  showCosts?: boolean;
 }
 
-export function RouteComparison({ plan, select, ...limits }: Props) {
+export function RouteComparison({ plan, select, showCosts = false, ...limits }: Props) {
   const { t } = useI18n();
   if (!plan.alternatives?.length) return null;
   const active = plan.summary;
@@ -36,7 +37,8 @@ export function RouteComparison({ plan, select, ...limits }: Props) {
               ? t('Prüfen', 'Check')
               : s.totalTripTimeMin === fastest && fastest < active.totalTripTimeMin
                 ? t('Schnellste', 'Fastest')
-                : s.estimatedChargingCostEur === cheapest &&
+                : showCosts &&
+                    s.estimatedChargingCostEur === cheapest &&
                     cheapest < active.estimatedChargingCostEur
                   ? t('Günstigste', 'Cheapest')
                   : r.label;
@@ -66,7 +68,7 @@ export function RouteComparison({ plan, select, ...limits }: Props) {
                 {r.chargingStops.length}× {t('Laden', 'Charging')} · {Math.round(s.chargingTimeMin)}{' '}
                 min
               </span>
-              <span>{euro.format(s.estimatedChargingCostEur)}</span>
+              {showCosts && <span>{euro.format(s.estimatedChargingCostEur)}</span>}
               <span>
                 {t('Ziel', 'Arrival')} {Math.round(s.arrivalSocPct)} %
               </span>
@@ -75,20 +77,24 @@ export function RouteComparison({ plan, select, ...limits }: Props) {
               {minutes === 0
                 ? t('Gleiche Dauer', 'Same duration')
                 : `${Math.abs(minutes)} min ${minutes < 0 ? t('schneller', 'faster') : t('länger', 'longer')}`}
-              {' · '}
-              {cost === 0
-                ? t('gleiche Ladekosten', 'same charging cost')
-                : `${euro.format(Math.abs(cost))} ${cost < 0 ? t('günstiger', 'cheaper') : t('teurer', 'more')}`}
+              {showCosts &&
+                ` · ${
+                  cost === 0
+                    ? t('gleiche Ladekosten', 'same charging cost')
+                    : `${euro.format(Math.abs(cost))} ${cost < 0 ? t('günstiger', 'cheaper') : t('teurer', 'more')}`
+                }`}
             </span>
           </button>
         );
       })}
-      <p className="px-1 text-xs text-slate-400">
-        {t(
-          'Preise für Ladestopps unterwegs, ohne Maut und Startladung.',
-          'En-route fast charging estimates, excluding tolls and starting charge.',
-        )}
-      </p>
+      {showCosts && (
+        <p className="px-1 text-xs text-slate-400">
+          {t(
+            'Preise für Ladestopps unterwegs, ohne Maut und Startladung.',
+            'En-route fast charging estimates, excluding tolls and starting charge.',
+          )}
+        </p>
+      )}
     </section>
   );
 }

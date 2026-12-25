@@ -9,7 +9,12 @@ import { DEFAULT_TRIP_OPTIONS } from '../src/lib/storage';
 import { syntheticChargers, syntheticSamples } from './support/syntheticRoute';
 
 const vehicle = DEFAULT_VEHICLES[0];
-const options = { ...DEFAULT_TRIP_OPTIONS, startSocPct: 90, minDestinationSocPct: 15 };
+const options = {
+  ...DEFAULT_TRIP_OPTIONS,
+  startSocPct: 90,
+  minDestinationSocPct: 15,
+  standardChargeTargetSocPct: 0,
+};
 
 describe('#17: optimizer edge cases', () => {
   it('plans a long trip with stops and never arrives below the charger floor', () => {
@@ -84,6 +89,61 @@ describe('#17: optimizer edge cases', () => {
       },
     );
     for (const stop of result.chargingStops) expect(stop.departureSocPct).toBeLessThanOrEqual(70.5);
+  });
+
+  it('leaves prices out of the choice of chargers when costs are hidden', () => {
+    const chargers = syntheticChargers(500, 50, 300);
+    const priced = (eur: number) =>
+      chargers.map((c, i) => ({
+        ...c,
+        adHocPrice: { pricePerKwhEur: i % 2 ? eur : 0.3, source: 'e-control' as const },
+      }));
+    const ids = (list: typeof chargers) =>
+      optimizeChargingStops(syntheticSamples(500), list, vehicle, {
+        ...options,
+        chargingCards: [],
+        showCosts: false,
+      }).chargingStops.map((s) => s.station.id);
+    expect(ids(priced(9))).toEqual(ids(priced(0.3)));
+    expect(ids(priced(9)).length).toBeGreaterThan(0);
+  });
+
+  describe('standard charge level', () => {
+    const plan = (km: number, extra = {}, locked: string[] = [], everyKm = 50) =>
+      optimizeChargingStops(
+        syntheticSamples(km, { speedKmh: 110 }),
+        syntheticChargers(km, everyKm, 300),
+        vehicle,
+        { ...options, standardChargeTargetSocPct: 80, ...extra },
+        locked,
+      );
+
+    it('charges to the standard level at every stop', () => {
+      const result = plan(700);
+      expect(result.chargingStops.length).toBeGreaterThan(1);
+      expect(result.chargingStops.map((s) => s.departureSocPct)).toEqual(
+        result.chargingStops.map(() => 80),
+      );
+      expect(result.warnings).toEqual([]);
+    });
+
+    it('lets a level chosen for one stop win over the standard', () => {
+      const result = plan(700, { chargeTargets: { 'chg-200': 90 } }, ['chg-200']);
+      for (const stop of result.chargingStops)
+        expect(stop.departureSocPct).toBe(stop.station.id === 'chg-200' ? 90 : 80);
+    });
+
+    it('charges as much as needed with 0', () => {
+      const result = plan(500, { standardChargeTargetSocPct: 0 });
+      expect(result.chargingStops.at(-1)!.departureSocPct).not.toBe(80);
+      expect(result.arrivalSocPct).toBeLessThan(25);
+    });
+
+    it('charges more and says so when the next charger is too far away', () => {
+      const result = plan(520, { standardChargeTargetSocPct: 60 }, [], 230);
+      expect(Math.max(...result.chargingStops.map((s) => s.departureSocPct))).toBeGreaterThan(60);
+      expect(result.warnings.join(' ')).toMatch(/Ladeziel 60 %.*angehoben/);
+    });
   });
 
   describe('charge target per stop', () => {

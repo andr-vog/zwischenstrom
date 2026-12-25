@@ -203,10 +203,13 @@ describe('Navigation actions in rendered results', () => {
     status: 'ready' | 'reserve' | 'incomplete' | 'unreachable',
     outdated = false,
     plan = journey(status === 'unreachable' ? 500 : 30),
+    showCosts = false,
   ) {
     return renderToStaticMarkup(
       createElement(TripSummary, {
         plan,
+        showCosts,
+        standardChargeTarget: 80,
         status,
         outdated,
         minChargerSoc: 12,
@@ -250,6 +253,18 @@ describe('Navigation actions in rendered results', () => {
     const html = render('ready', false, { ...journey(30), chargingStops: long.chargingStops });
     expect(long.chargingStops.length).toBeGreaterThan(0);
     expect(html.split('Laden bis').length - 1).toBe(long.chargingStops.length);
+    expect(html).toContain('Standard (80 %)');
+  });
+  it('shows prices and charging cards only on request', () => {
+    const long = optimizeChargingStops(
+      syntheticSamples(500),
+      syntheticChargers(500),
+      DEFAULT_VEHICLES[0],
+      opts,
+    );
+    const plan = { ...journey(30), chargingStops: long.chargingStops };
+    expect(render('ready', false, plan)).not.toMatch(/Beste Karte|Chargeprice|€/);
+    expect(render('ready', false, plan, true)).toMatch(/Beste Karte[^]*€/);
   });
   it('offers navigation and export for current, valid plans', () => {
     const html = render('ready');

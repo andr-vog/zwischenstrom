@@ -300,6 +300,10 @@ export interface TripOptions {
   minChargerArrivalSocPct: number;
   minDestinationSocPct: number;
   maxChargeTargetSocPct: number;
+  /** Charge level (%) for every stop without a level of its own; 0 or missing = as much as needed. */
+  standardChargeTargetSocPct?: number;
+  /** Show prices and charging cards; false also keeps prices out of the choice of chargers. */
+  showCosts?: boolean;
   /** Charge level (%) chosen by the driver per fixed charger id. Applies to fixed chargers only. */
   chargeTargets?: Record<string, number>;
   chargeStopStrategy: ChargeStopStrategy;

@@ -33,6 +33,7 @@ export function PlannerMap({
     setCardView,
     setPanelOpen,
     tomtomKey,
+    options,
   } = useFields(
     'liveGpsPos',
     'cardView',
@@ -44,6 +45,7 @@ export function PlannerMap({
     'setCardView',
     'setPanelOpen',
     'tomtomKey',
+    'options',
   );
   const {
     sheet,
@@ -143,6 +145,7 @@ export function PlannerMap({
         panelOpen={panelOpen}
         liveGpsPos={liveGpsPos}
         tomtomKey={tomtomKey}
+        showCosts={options.showCosts}
         onExcludeCharger={isDriving ? undefined : handleExcludeCharger}
         onLockCharger={isDriving ? undefined : handleLockCharger}
         onSelectAlternative={isDriving ? undefined : handleSelectAlternative}

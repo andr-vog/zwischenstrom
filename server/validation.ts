@@ -66,6 +66,7 @@ export function validateRoutePlanRequest(body: unknown): string | null {
     ['Mindest-SoC am Lader', o.minChargerArrivalSocPct],
     ['Mindest-SoC am Ziel', o.minDestinationSocPct],
     ['Max. Ladeziel', o.maxChargeTargetSocPct],
+    ['Standard-Ladestand', o.standardChargeTargetSocPct ?? 0],
   ] as const) {
     if (!isFiniteNumber(value) || value < 0 || value > 100) {
       return `Ungültiger Wert für ${name} (0–100 %).`;

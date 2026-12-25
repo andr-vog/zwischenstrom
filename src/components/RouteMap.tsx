@@ -42,6 +42,7 @@ interface RouteMapProps {
   panelOpen?: boolean;
   liveGpsPos?: { lat: number; lng: number } | null;
   tomtomKey?: string;
+  showCosts?: boolean;
   onExcludeCharger?: (chargerId: string) => void;
   onLockCharger?: (chargerId: string) => void;
   onSelectAlternative?: (altId: string) => void;
@@ -104,6 +105,7 @@ export function RouteMap({
   panelOpen = true,
   liveGpsPos = null,
   tomtomKey,
+  showCosts = false,
   onExcludeCharger,
   onLockCharger,
   onSelectAlternative,
@@ -577,7 +579,7 @@ export function RouteMap({
           <div class="min-w-0 rounded-xl bg-slate-800/90 px-2.5 py-1.5">
             <div class="text-slate-400">Ladedauer</div>
             <div class="font-bold text-amber-300">~${Math.round(stop.chargeTimeMin)} Min</div>
-            <div class="text-slate-300">~${stop.estimatedCostEur.toFixed(2).replace('.', ',')} €</div>
+            ${showCosts ? `<div class="text-slate-300">~${stop.estimatedCostEur.toFixed(2).replace('.', ',')} €</div>` : ''}
           </div>
         </div>
       `;
@@ -765,7 +767,7 @@ export function RouteMap({
     return () => {
       cleanups.forEach((fn) => fn());
     };
-  }, [plan, showCorridorChargers, styleVersion, driving, lang]);
+  }, [plan, showCorridorChargers, styleVersion, driving, lang, showCosts]);
 
   // Clear dropped pin when entering drive mode
   useEffect(() => {

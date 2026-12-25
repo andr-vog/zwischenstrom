@@ -33,6 +33,13 @@ describe('#19: trip draft is kept apart from preferences', () => {
     chargeTargets: { 'chg-1': 90 },
   };
 
+  it('starts with 80 % per stop and without assumed charging cards', () => {
+    const fresh = loadTripOptions();
+    expect(fresh.standardChargeTargetSocPct).toBe(80);
+    expect(fresh.chargingCards.filter((c) => c.enabled)).toEqual([]);
+    expect(fresh.showCosts).toBe(false);
+  });
+
   it('syncs preferences without trip fields', () => {
     const prefs = preferencesOf(draft);
     expect(prefs).not.toHaveProperty('startSocPct');

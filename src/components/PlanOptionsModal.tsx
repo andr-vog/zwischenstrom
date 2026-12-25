@@ -236,17 +236,19 @@ export function PlanOptionsModal({
                 >
                   ⚡ {t('Schnellste', 'Fastest')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'cheapest' })}
-                  className={`h-10 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                    draft.routeOptimizationGoal === 'cheapest'
-                      ? 'bg-brand-fill text-on-brand-fill shadow'
-                      : 'text-slate-200 hover:text-white'
-                  }`}
-                >
-                  💶 {t('Günstigste', 'Cheapest')}
-                </button>
+                {draft.showCosts && (
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'cheapest' })}
+                    className={`h-10 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                      draft.routeOptimizationGoal === 'cheapest'
+                        ? 'bg-brand-fill text-on-brand-fill shadow'
+                        : 'text-slate-200 hover:text-white'
+                    }`}
+                  >
+                    💶 {t('Günstigste', 'Cheapest')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setDraft({ ...draft, routeOptimizationGoal: 'scenic' })}
@@ -656,19 +658,40 @@ export function PlanOptionsModal({
                 {t('Ladepräferenzen', 'Charger preferences')}
               </div>
               <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSave();
-                    onEditNetworks();
-                  }}
-                  className="flex min-h-[54px] w-full items-center justify-between text-sm text-slate-100 hover:text-emerald-300 transition cursor-pointer"
-                >
-                  <span>{t('Ladekarten-Wallet', 'Charging cards')}</span>
-                  <span className="flex items-center gap-1.5 text-slate-400 num">
-                    {activeCardsCount} {t('aktiv', 'active')} <ChevronRight className="h-4 w-4" />
-                  </span>
-                </button>
+                <label className="flex min-h-[54px] items-center justify-between gap-3 text-sm text-slate-100">
+                  <span>{t('Preise & Ladekarten anzeigen', 'Show prices & charging cards')}</span>
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-emerald-500"
+                    checked={draft.showCosts ?? false}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        showCosts: e.target.checked,
+                        routeOptimizationGoal:
+                          !e.target.checked && draft.routeOptimizationGoal === 'cheapest'
+                            ? 'fastest'
+                            : draft.routeOptimizationGoal,
+                      })
+                    }
+                  />
+                </label>
+
+                {draft.showCosts && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSave();
+                      onEditNetworks();
+                    }}
+                    className="flex min-h-[54px] w-full items-center justify-between text-sm text-slate-100 hover:text-emerald-300 transition cursor-pointer"
+                  >
+                    <span>{t('Ladekarten-Wallet', 'Charging cards')}</span>
+                    <span className="flex items-center gap-1.5 text-slate-400 num">
+                      {activeCardsCount} {t('aktiv', 'active')} <ChevronRight className="h-4 w-4" />
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -739,6 +762,24 @@ export function PlanOptionsModal({
                     ))}
                   </div>
                 </div>
+
+                <label className="flex items-center justify-between gap-3 py-3.5 text-sm font-semibold">
+                  <span>{t('Standard-Ladestand je Stopp', 'Standard charge level per stop')}</span>
+                  <select
+                    className="min-h-11 rounded-lg border border-slate-700 bg-slate-900 px-2 text-sm font-bold text-white num"
+                    value={draft.standardChargeTargetSocPct ?? 0}
+                    onChange={(e) =>
+                      setDraft({ ...draft, standardChargeTargetSocPct: Number(e.target.value) })
+                    }
+                  >
+                    <option value={0}>{t('Nach Bedarf', 'As needed')}</option>
+                    {[60, 65, 70, 75, 80, 85, 90, 95, 100].map((pct) => (
+                      <option key={pct} value={pct}>
+                        {pct} %
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
                 <div className="py-3.5">
                   <PillSlider

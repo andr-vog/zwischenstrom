@@ -26,6 +26,7 @@ const FALLBACK_TRIP_OPTIONS: TripOptions = {
   minChargerArrivalSocPct: 12,
   minDestinationSocPct: 15,
   maxChargeTargetSocPct: 100,
+  standardChargeTargetSocPct: 80,
   chargeStopStrategy: 'optimal',
   routeOptimizationGoal: 'fastest',
   avoid: { tolls: false, highways: false, ferriesAndCarTrains: false, borders: false },

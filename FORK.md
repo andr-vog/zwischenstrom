@@ -5,6 +5,8 @@ Fork of [Ortinga Drive](https://github.com/punkueberfall/ortinga-drive), adapted
 ## Differences to the original
 
 - Charge level per stop: choose for each charging stop how far to charge, for example to 80 or 90 %. Charging time follows the charging curve, and the other stops are planned around it.
+- Every stop charges to a standard level, 80 % by default. It can be changed or set to "as needed".
+- Prices and charging cards are hidden by default and then do not influence the choice of chargers. One switch in the options brings them back.
 - Škoda Elroq 85 (77 kWh) in the vehicle catalog. Its charging curve is taken from the Enyaq 85.
 - Overpass queries only go to `overpass-api.de` servers.
 - The Docker build uses `--legacy-peer-deps`, because `npm ci` fails otherwise with npm 10.

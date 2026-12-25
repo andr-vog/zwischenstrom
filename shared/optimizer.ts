@@ -327,6 +327,16 @@ interface DpChoice {
   departureSocPct: number;
 }
 
+/** The level to charge to at a station: chosen for this stop, else the standard, else open. */
+function chargeTargetFor(
+  stationId: string,
+  options: TripOptions,
+  lockedSet: Set<string>,
+): number | undefined {
+  const chosen = lockedSet.has(stationId) ? options.chargeTargets?.[stationId] : undefined;
+  return chosen ?? (options.standardChargeTargetSocPct || undefined);
+}
+
 /**
  * Dynamic Programming / Shortest-Path State-Space Solver over corridor chargers & discrete departure SoC buckets.
  * Globally optimizes total trip time ('fastest') or total charging cost ('cheapest') while strictly obeying
@@ -520,9 +530,10 @@ function solveChargingStopsDp(params: {
         }
 
         const stationV = candidates[v - 1];
-        const chosenTarget = lockedSet.has(stationV.id)
-          ? options.chargeTargets?.[stationV.id]
-          : undefined;
+        const chosenTarget = chargeTargetFor(stationV.id, options, lockedSet);
+        // A level that is nearly reached is no reason to stop, unless the stop itself is fixed.
+        const mustStop = lockedSet.has(stationV.id);
+        if (chosenTarget !== undefined && !mustStop && chosenTarget <= arrivalSocV + 4) continue;
         const exactTarget = chargeTargetsAreMinimum ? undefined : chosenTarget;
         const chargeLimit = Math.max(userMaxLimit, chosenTarget ?? 0);
         const minChargeTo = Math.min(
@@ -604,7 +615,7 @@ function solveChargingStopsDp(params: {
           const edgeCost =
             goal === 'cheapest'
               ? costEur * 5.0 + timeCostMin * 0.22 + prefPenaltyMin * 0.45
-              : timeCostMin + prefPenaltyMin + costEur * 0.12;
+              : timeCostMin + prefPenaltyMin + (options.showCosts === false ? 0 : costEur * 0.12);
 
           const nextCost = recU.cost + edgeCost;
           const existing = dp[v].get(depSocV);
@@ -1133,18 +1144,17 @@ export function optimizeChargingStops(
 
     // Chosen charge levels are tried with the full safety reserve first. Only if that allows no
     // plan do they become lower bounds, which is safer than arriving with less.
-    const chosenTargets = Object.entries(options.chargeTargets ?? {}).filter(([id]) =>
-      lockedSet.has(id),
-    );
-    const attempts =
-      chosenTargets.length > 0
-        ? [
-            ...stages
-              .filter((s) => s.floorSoc >= options.minChargerArrivalSocPct)
-              .map((stage) => ({ stage, chargeTargetsAreMinimum: false })),
-            ...stages.map((stage) => ({ stage, chargeTargetsAreMinimum: true })),
-          ]
-        : stages.map((stage) => ({ stage, chargeTargetsAreMinimum: false }));
+    const hasChargeTargets =
+      Boolean(options.standardChargeTargetSocPct) ||
+      lockedChargerIds.some((id) => options.chargeTargets?.[id] !== undefined);
+    const attempts = hasChargeTargets
+      ? [
+          ...stages
+            .filter((s) => s.floorSoc >= options.minChargerArrivalSocPct)
+            .map((stage) => ({ stage, chargeTargetsAreMinimum: false })),
+          ...stages.map((stage) => ({ stage, chargeTargetsAreMinimum: true })),
+        ]
+      : stages.map((stage) => ({ stage, chargeTargetsAreMinimum: false }));
 
     let dpSolution: DpChoice[] | null = null;
     for (const { stage, chargeTargetsAreMinimum } of attempts) {
@@ -1176,15 +1186,14 @@ export function optimizeChargingStops(
       if (sol) {
         dpSolution = sol;
         if (stage.warning) warnings.push(stage.warning);
-        for (const [id, target] of chosenTargets) {
-          const stop = sol.find((c) => c.station.id === id);
-          if (stop && stop.departureSocPct > target + 0.5) {
-            warnings.push(
-              stop.arrivalSocPct >= target
-                ? `Ladeziel ${target} % an „${stop.station.name}“ ist bei der Ankunft schon erreicht.`
-                : `Ladeziel ${target} % an „${stop.station.name}“ reicht nicht und wurde auf ${Math.round(stop.departureSocPct)} % angehoben.`,
-            );
-          }
+        for (const stop of sol) {
+          const target = chargeTargetFor(stop.station.id, options, lockedSet);
+          if (target === undefined || stop.departureSocPct <= target + 0.5) continue;
+          warnings.push(
+            stop.arrivalSocPct >= target
+              ? `Ladeziel ${target} % an „${stop.station.name}“ ist bei der Ankunft schon erreicht.`
+              : `Ladeziel ${target} % an „${stop.station.name}“ reicht nicht und wurde auf ${Math.round(stop.departureSocPct)} % angehoben.`,
+          );
         }
         break;
       }
