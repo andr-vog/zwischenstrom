@@ -20,5 +20,10 @@ RUN npm ci --omit=dev --legacy-peer-deps
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
 
+# Commit of this build: the app shows it, deploy/zwischenstrom-update pins it.
+ARG GIT_SHA=""
+ENV APP_VERSION=$GIT_SHA
+LABEL org.opencontainers.image.revision=$GIT_SHA
+
 EXPOSE 8787
 CMD ["node", "dist-server/server/node-entry.js"]

@@ -5,6 +5,7 @@ import { registerProfile } from './routes/profile.js';
 import { registerStations } from './routes/stations.js';
 import { registerPlanning } from './routes/planning.js';
 import { registerTrips } from './routes/trips.js';
+import { registerUpdate } from './routes/update.js';
 import { defaultProviders, type PlanningProviders } from './planning/providers.js';
 import type { AppEnv } from './environment.js';
 import { logEvent } from './lib/log.js';
@@ -72,6 +73,7 @@ export function createApiApp(getEnv: () => AppEnv, overrides: Partial<PlanningPr
   registerStations(app, getEnv);
   registerTelemetry(app, getEnv);
   registerTrips(app, getEnv);
+  registerUpdate(app, getEnv);
   registerPlanning(app, getEnv, providers);
   return app;
 }

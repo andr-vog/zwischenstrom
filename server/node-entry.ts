@@ -5,9 +5,11 @@ import path from 'node:path';
 import { createApiApp } from './app.js';
 import { startChargerHistory } from './services/chargerHistory.js';
 import { createFileKv } from './services/fileKv.js';
+import { createFileUpdater } from './services/updater.js';
 
 const dataDir = process.env.DATA_DIR?.trim();
 const localKv = dataDir ? createFileKv(path.resolve(dataDir)) : undefined;
+const updater = dataDir ? createFileUpdater(path.resolve(dataDir)) : undefined;
 
 const app = createApiApp(() => ({
   TOMTOM_API_KEY: process.env.TOMTOM_API_KEY,
@@ -23,6 +25,8 @@ const app = createApiApp(() => ({
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
   ALLOW_CLIENT_TELEMETRY_URLS: process.env.ALLOW_CLIENT_TELEMETRY_URLS,
   TELEMETRY_KV: localKv,
+  APP_VERSION: process.env.APP_VERSION,
+  UPDATER: updater,
 }));
 
 // In production (e.g. Synology Portainer Docker container), serve built Vite SPA from ./dist

@@ -25,8 +25,6 @@ export function useTelemetry() {
     setOrigin,
     cardView,
     reviewTrip,
-    setShowSettingsModal,
-    setSettingsInitialTab,
     setLiveSocReading,
     setFetchingSoc,
   } = useFields(
@@ -35,8 +33,6 @@ export function useTelemetry() {
     'setOrigin',
     'cardView',
     'reviewTrip',
-    'setShowSettingsModal',
-    'setSettingsInitialTab',
     'setLiveSocReading',
     'setFetchingSoc',
   );
@@ -117,11 +113,6 @@ export function useTelemetry() {
   );
 
   const handleFetchLiveSoc = useCallback(async () => {
-    if (liveSocConfig.provider === 'none') {
-      setSettingsInitialTab('livesoc');
-      setShowSettingsModal(true);
-      return;
-    }
     socRequest.current?.abort();
     const controller = new AbortController();
     socRequest.current = controller;
@@ -141,14 +132,7 @@ export function useTelemetry() {
     } finally {
       if (socRequest.current === controller) setFetchingSoc(false);
     }
-  }, [
-    liveSocConfig,
-    isDriving,
-    applyLiveSocReading,
-    setFetchingSoc,
-    setSettingsInitialTab,
-    setShowSettingsModal,
-  ]);
+  }, [liveSocConfig, isDriving, applyLiveSocReading, setFetchingSoc]);
 
   return { handleFetchLiveSoc, applyLiveSocReading, isDriving, socMessage };
 }

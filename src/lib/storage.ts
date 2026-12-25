@@ -363,11 +363,8 @@ export function saveProfileDirty(dirty: boolean): void {
 
 export function loadLiveSocConfig(): LiveSocConfig {
   const saved = safeRead<Partial<LiveSocConfig>>(KEYS.LIVE_SOC, {});
-  return { ...DEFAULT_LIVE_SOC_CONFIG, ...saved };
-}
-
-export function saveLiveSocConfig(cfg: LiveSocConfig): void {
-  safeWrite(KEYS.LIVE_SOC, JSON.stringify(cfg));
+  // The level is pushed to the server and there is no setting for another source.
+  return { ...DEFAULT_LIVE_SOC_CONFIG, ...saved, provider: 'webhook' };
 }
 
 export function loadMapTheme(): 'dark' | 'light' {

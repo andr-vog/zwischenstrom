@@ -22,6 +22,22 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - Overpass queries only go to `overpass-api.de` servers.
 - The Docker build uses `--legacy-peer-deps`, because `npm ci` fails otherwise with npm 10.
 - GitHub Actions publishes a Docker image; `docker-compose.proxy.yml` runs it behind a reverse proxy.
+- Settings have an "Update" tab instead of "Live SoC": it shows the changes since the running version and installs the newest one. The battery level always comes from `POST /api/telemetry/push`; Home Assistant and EVCC can no longer be chosen in the web app.
+
+## Updating the server from the app
+
+Needs `docker-compose.proxy.yml` as the compose file in `/opt/zwischenstrom`, systemd and `API_TOKEN`. Set up once on the server:
+
+    curl -fsSLO https://raw.githubusercontent.com/andr-vog/zwischenstrom/main/deploy/zwischenstrom-update
+    sudo bash zwischenstrom-update install
+
+This installs the newest version and from then on waits for the button in the app.
+
+- The app has no access to Docker or to the host. The button creates an empty file in the data folder; systemd then starts `/usr/local/sbin/zwischenstrom-update`. The script reads nothing the app wrote. Whoever gets into the app can at most install the newest published version.
+- The script takes the newest image, pins its commit as `ZWISCHENSTROM_TAG` in `.env` and restarts only this service. If the new version does not answer within about a minute, the previous one is started again.
+- It changes neither the compose file nor itself. When one of them changes, it has to be replaced by hand; for the script, run the two commands again.
+- Log: `journalctl -u zwischenstrom-update`. Old images stay on the disk.
+- Remove: `sudo systemctl disable --now zwischenstrom-update.path`, then delete `/etc/systemd/system/zwischenstrom-update.*`, `/usr/local/sbin/zwischenstrom-update` and `data/update`.
 
 ## Planned
 
