@@ -27,6 +27,7 @@ export function RouteComparison({ plan, select, showCosts = false, ...limits }: 
       {plan.alternatives.map((r) => {
         const s = r.summary;
         const minutes = Math.round(s.totalTripTimeMin - active.totalTripTimeMin);
+        const km = Math.round(s.totalDistanceKm - active.totalDistanceKm);
         const cost =
           Math.round((s.estimatedChargingCostEur - active.estimatedChargingCostEur) * 100) / 100;
         const state = routeStatus(r, limits);
@@ -77,6 +78,7 @@ export function RouteComparison({ plan, select, showCosts = false, ...limits }: 
               {minutes === 0
                 ? t('Gleiche Dauer', 'Same duration')
                 : `${Math.abs(minutes)} min ${minutes < 0 ? t('schneller', 'faster') : t('länger', 'longer')}`}
+              {` · ${km === 0 ? t('gleiche Strecke', 'same distance') : `${Math.abs(km)} km ${km < 0 ? t('kürzer', 'shorter') : t('länger', 'longer')}`}`}
               {showCosts &&
                 ` · ${
                   cost === 0

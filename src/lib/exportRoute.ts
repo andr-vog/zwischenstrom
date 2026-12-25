@@ -6,13 +6,20 @@ function buildSortedIntermediateCoords(plan: RoutePlanResponse): string[] {
   return itinerary(plan).map(({ place }) => place.lat.toFixed(6) + ',' + place.lng.toFixed(6));
 }
 
+/** Names the place input gives to the position of the device. */
+const DEVICE_POSITION_LABELS = ['Mein Standort', 'My location'];
+
+/**
+ * Google Maps link with every stop. A trip from the current position leaves the start out: Maps
+ * then uses the position of the phone and can start the navigation right away.
+ */
 export function buildGoogleMapsUrl(plan: RoutePlanResponse): string {
   const origin = `${plan.origin.lat.toFixed(6)},${plan.origin.lng.toFixed(6)}`;
   const destPt = plan.roundTrip ? plan.origin : plan.destination;
   const destination = `${destPt.lat.toFixed(6)},${destPt.lng.toFixed(6)}`;
   const params = new URLSearchParams({
     api: '1',
-    origin,
+    ...(DEVICE_POSITION_LABELS.includes(plan.origin.label) ? {} : { origin }),
     destination,
     travelmode: 'driving',
   });

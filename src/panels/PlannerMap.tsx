@@ -148,7 +148,7 @@ export function PlannerMap({
         showCosts={options.showCosts}
         onExcludeCharger={isDriving ? undefined : handleExcludeCharger}
         onLockCharger={isDriving ? undefined : handleLockCharger}
-        onSelectAlternative={isDriving ? undefined : handleSelectAlternative}
+        onSelectAlternative={isDriving ? undefined : (id) => handleSelectAlternative(id, false)}
         onMapSelectPlace={isDriving ? undefined : handleMapSelectPlace}
         onDragRouteWaypoint={isDriving ? undefined : handleDragRouteWaypoint}
       />

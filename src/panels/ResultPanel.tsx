@@ -26,7 +26,6 @@ export function ResultPanel({
     | 'toggleSaveCurrentPlan'
     | 'handleApplyCalibration'
     | 'handleSaveStationNote'
-    | 'handleSendActiveRouteToCar'
     | 'openOptions'
     | 'activeAvoidCount'
   >;
@@ -78,7 +77,6 @@ export function ResultPanel({
     toggleSaveCurrentPlan,
     handleApplyCalibration,
     handleSaveStationNote,
-    handleSendActiveRouteToCar,
     openOptions,
     activeAvoidCount,
   } = planner;
@@ -214,7 +212,6 @@ export function ResultPanel({
           setReviewTrip(false);
           setCardView('drive');
         }}
-        onSendToCar={handleSendActiveRouteToCar}
         onSaveStationNote={handleSaveStationNote}
         onApplyCalibration={handleApplyCalibration}
       />

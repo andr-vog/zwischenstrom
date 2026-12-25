@@ -1,3 +1,4 @@
+import { detourText, labelPoint } from '../lib/alternativeRoute';
 import { isWideLayout, pageZoom } from '../lib/phoneZoom';
 import maplibregl from 'maplibre-gl';
 import {
@@ -134,8 +135,10 @@ export function RouteMap({
     const map = mapRef.current;
     if (!map || !targetPlan || targetPlan.geometry.length < 2) return;
     const bounds = new maplibregl.LngLatBounds();
-    for (const [lng, lat] of targetPlan.geometry) {
-      bounds.extend([lng, lat]);
+    // Alternatives can only be chosen when they are in view; while driving only the route counts.
+    const others = driving ? [] : (targetPlan.alternatives ?? []);
+    for (const { geometry } of [targetPlan, ...others]) {
+      for (const [lng, lat] of geometry) bounds.extend([lng, lat]);
     }
     const isDesktop = isWideLayout();
     map.fitBounds(bounds, {
@@ -204,7 +207,7 @@ export function RouteMap({
       const origTarget = e.originalEvent?.target as HTMLElement | null;
       if (origTarget?.closest('.maplibregl-marker, .maplibregl-popup, .maplibregl-ctrl')) return;
 
-      const interactiveLayers = ['alt-routes-line', 'route-drag-hit'].filter((id) =>
+      const interactiveLayers = ['alt-routes-hit', 'route-drag-hit'].filter((id) =>
         Boolean(map.getLayer(id)),
       );
       if (interactiveLayers.length > 0) {
@@ -342,6 +345,7 @@ export function RouteMap({
       'route-line',
       'route-casing',
       'route-glow',
+      'alt-routes-hit',
       'alt-routes-line',
     ]) {
       if (map.getLayer(id)) map.removeLayer(id);
@@ -378,6 +382,14 @@ export function RouteMap({
             'line-opacity': 0.55,
             'line-dasharray': [2, 1.5],
           },
+        });
+        // Wide invisible line, so a fingertip hits the route.
+        map.addLayer({
+          id: 'alt-routes-hit',
+          type: 'line',
+          source: 'alt-routes-source',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#ffffff', 'line-width': 30, 'line-opacity': 0 },
         });
       }
     }
@@ -613,13 +625,32 @@ export function RouteMap({
 
     const cleanups: Array<() => void> = [];
 
-    if (latest.current.onSelectAlternative && map.getLayer('alt-routes-line')) {
+    if (latest.current.onSelectAlternative && map.getLayer('alt-routes-hit')) {
+      for (const alt of plan.alternatives ?? []) {
+        const point = labelPoint(plan.geometry, alt.geometry);
+        if (!point) continue;
+        const el = markerElement(
+          'rounded-full bg-slate-800 text-slate-100 font-bold text-xs px-3 py-2 shadow-2xl border-2 border-slate-400 whitespace-nowrap cursor-pointer hover:scale-105 transition',
+        );
+        el.firstElementChild!.textContent = detourText(plan.summary, alt.summary);
+        const title = en ? 'Use this route' : 'Diese Route wählen';
+        el.title = title;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', `${title}: ${el.textContent}`);
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          latest.current.onSelectAlternative?.(alt.id);
+        });
+        markersRef.current.push(new maplibregl.Marker({ element: el }).setLngLat(point).addTo(map));
+      }
       const select = (e: maplibregl.MapLayerMouseEvent) => {
+        // Where both routes share the road, the tap belongs to the active one.
+        if (map.queryRenderedFeatures(e.point, { layers: ['route-drag-hit'] }).length) return;
         const id = e.features?.[0]?.properties?.altId;
         if (id) latest.current.onSelectAlternative?.(id);
       };
-      map.on('click', 'alt-routes-line', select);
-      cleanups.push(() => map.off('click', 'alt-routes-line', select));
+      map.on('click', 'alt-routes-hit', select);
+      cleanups.push(() => map.off('click', 'alt-routes-hit', select));
     }
 
     // Drag-route-to-shape: hover over active route line -> grab handle -> drag to insert waypoint
