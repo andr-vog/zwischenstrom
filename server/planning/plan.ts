@@ -1,11 +1,6 @@
 import { minutesToDestination, routeStatus } from '../../shared/journey.js';
 import { haversineDistanceM } from '../../shared/physics.js';
-import type {
-  LatLng,
-  RouteAlternativeOption,
-  RoutePlanRequest,
-  RoutePlanResponse,
-} from '../../shared/types.js';
+import type { LatLng, RoutePlanRequest, RoutePlanResponse } from '../../shared/types.js';
 import type { AppEnv } from '../environment.js';
 import type { RawRouteResult } from '../services/routing.js';
 import { evaluateRoute } from './evaluate.js';
@@ -82,6 +77,20 @@ export async function planTrip(
   return { ...shown(plan), alternatives: plan.alternatives?.map(shown) };
 }
 
+/** Whether a route that keeps every reserve should be shown instead of the provider's first one. */
+function isBetter(
+  candidate: RoutePlanResponse,
+  first: RoutePlanResponse,
+  { options, lockedChargerIds }: RoutePlanRequest,
+): boolean {
+  if (routeStatus(first, options, lockedChargerIds) !== 'ready') return true;
+  const wantsFewerStops = (options.chargeStopStrategy ?? 'optimal') !== 'optimal';
+  const moreStops = candidate.chargingStops.length > first.chargingStops.length;
+  if (wantsFewerStops && moreStops) return false;
+  // Same rounding as in the comparison: "same duration" is no reason to swap.
+  return Math.round(candidate.summary.totalTripTimeMin - first.summary.totalTripTimeMin) < 0;
+}
+
 async function planForDeparture(
   req: RoutePlanRequest,
   env: AppEnv,
@@ -141,20 +150,25 @@ async function planForDeparture(
 
   if (!rawRoutes.length) throw new NoRouteError('Keine befahrbare Route gefunden.');
   const evaluate = (route: (typeof rawRoutes)[number]) => evaluateRoute(route, context);
-  const response = await evaluate(rawRoutes[0]);
-  const others: Array<RoutePlanResponse | null> = [];
+  const first = await evaluate(rawRoutes[0]);
+  const routes = [first];
   for (const altRoute of rawRoutes.slice(1, 2)) {
-    others.push(await evaluate(altRoute).catch(() => null));
-  }
-  const alternatives: RouteAlternativeOption[] = [];
-  for (const candidate of others) {
+    const candidate = await evaluate(altRoute).catch(() => null);
     if (!candidate) continue;
     const status = routeStatus(candidate, req.options, req.lockedChargerIds);
     if (status === 'incomplete' || status === 'unreachable') continue;
-    const number = alternatives.length + 1;
-    alternatives.push({ ...candidate, id: 'alt-' + number, label: 'Alternative ' + number });
+    // The provider ranks by driving time alone. Charging can turn that order around.
+    if (!scenic && status === 'ready' && isBetter(candidate, first, req)) routes.unshift(candidate);
+    else routes.push(candidate);
   }
-  if (alternatives.length) response.alternatives = alternatives;
-
-  return response;
+  const [response, ...others] = routes;
+  if (!others.length) return response;
+  return {
+    ...response,
+    alternatives: others.map((route, i) => ({
+      ...route,
+      id: `alt-${i + 1}`,
+      label: `Alternative ${i + 1}`,
+    })),
+  };
 }

@@ -94,6 +94,23 @@ describe('Route planning API with simulated providers', () => {
       expect(routeStatus(r, DEFAULT_TRIP_OPTIONS, ['chosen'])).toBe('ready');
     }
   });
+  it('shows the faster route first once charging is included', async () => {
+    const slowFirst = async (points: { lat: number }[]) => {
+      const { sampledPoints, ...rest } = road(points[1].lat);
+      const speedKmh = points[1].lat === 47 ? 105 : 110;
+      return { ...rest, sampledPoints: sampledPoints.map((p) => ({ ...p, speedKmh })) };
+    };
+    vi.mocked(calculateRawRoute)
+      .mockImplementationOnce(slowFirst)
+      .mockImplementationOnce(slowFirst);
+    const result = await plan(['chosen']);
+    expect(result.corridorChargers[0].lat).toBe(48);
+    expect(result.alternatives).toHaveLength(1);
+    const [other] = result.alternatives!;
+    expect(other).toMatchObject({ id: 'alt-1', label: 'Alternative 1' });
+    expect(other.corridorChargers[0].lat).toBe(47);
+    expect(other.summary.totalTripTimeMin).toBeGreaterThan(result.summary.totalTripTimeMin);
+  });
   it('says when only the route through the chargers fell back to OSRM', async () => {
     const fallback = 'TomTom-Routing fehlgeschlagen';
     vi.mocked(calculateRawRoute).mockImplementationOnce(async (points) => ({
