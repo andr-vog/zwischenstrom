@@ -1,11 +1,45 @@
 import { haversineDistanceM } from './physics.js';
 import type { LatLng, LiveSocReading, RoutePlanResponse } from './types.js';
 
+const DRIVING_MAX_AGE_MS = 3 * 60_000;
+// The parked car is polled every 15 minutes, so this allows two missed polls.
+const PLANNING_MAX_AGE_MS = 45 * 60_000;
+const DEPARTURE_SOON_MS = 60 * 60_000;
+
+/** A reading that is recent enough to compare it with the plan while driving. */
 export function freshReading(reading: LiveSocReading | null, now: number) {
+  return validReading(reading, now, DRIVING_MAX_AGE_MS);
+}
+
+/** A reading that is recent enough to start a plan with it. */
+export function planningReading(reading: LiveSocReading | null, now: number) {
+  return validReading(reading, now, PLANNING_MAX_AGE_MS);
+}
+
+/**
+ * Whether the level of the car may replace the start level without being asked:
+ * never over a level the driver has set, a planned route, a drive or a later departure.
+ */
+export function shouldAdoptSoc(input: {
+  reading: LiveSocReading | null;
+  now: number;
+  cardView: string;
+  startSocPct: number;
+  lastKnownSocPct: number;
+  departureTimeIso?: string;
+}): boolean {
+  if (!planningReading(input.reading, input.now)) return false;
+  if (input.cardView === 'result' || input.cardView === 'drive') return false;
+  if (input.startSocPct !== input.lastKnownSocPct) return false;
+  const departure = Date.parse(input.departureTimeIso ?? '');
+  return !(departure - input.now > DEPARTURE_SOON_MS);
+}
+
+function validReading(reading: LiveSocReading | null, now: number, maxAgeMs: number) {
   if (!reading) return null;
   const age = now - Date.parse(reading.updatedAt);
   return age >= -30_000 &&
-    age <= 180_000 &&
+    age <= maxAgeMs &&
     Number.isFinite(reading.socPct) &&
     reading.socPct >= 0 &&
     reading.socPct <= 100
