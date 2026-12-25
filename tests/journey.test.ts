@@ -148,6 +148,16 @@ describe('Round trips', () => {
       '47.000000,15.000000',
     );
   });
+  it('leads to a charger at the end of the trip past the planned stops', () => {
+    const charger = { label: 'Lader am Ziel', lat: 47.001, lng: 15.201 };
+    const plan = { ...loop(), roundTrip: false };
+    const params = new URL(buildGoogleMapsUrl(plan, [], charger)).searchParams;
+    expect(params.get('destination')).toBe('47.001000,15.201000');
+    expect(params.get('waypoints')).toBe('47.000000,15.100000');
+    // A round trip ends at home, so the destination stays in as a stop.
+    const round = new URL(buildGoogleMapsUrl(loop(), [], charger)).searchParams;
+    expect(round.get('waypoints')).toContain('47.000000,15.200000');
+  });
   it('retains stops in links without exporting private settings', () => {
     vi.stubGlobal('window', { location: { origin: 'https://example.org', pathname: '/' } });
     const url = new URL(buildShareRouteUrl(loop()));

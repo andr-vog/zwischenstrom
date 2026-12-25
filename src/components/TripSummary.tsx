@@ -1100,15 +1100,35 @@ export function TripSummary({
                           {ch.distanceFromRouteKm.toFixed(1)} km
                         </div>
                       </div>
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${ch.lat.toFixed(5)},${ch.lng.toFixed(5)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="shrink-0 text-sky-400 hover:text-sky-300"
-                        title="In Google Maps zeigen"
-                      >
-                        <MapPin className="h-3.5 w-3.5" />
-                      </a>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${ch.lat.toFixed(5)},${ch.lng.toFixed(5)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex h-10 w-10 items-center justify-center text-sky-400 hover:text-sky-300"
+                          aria-label={t(
+                            `${ch.name} in Google Maps zeigen`,
+                            `Show ${ch.name} in Google Maps`,
+                          )}
+                        >
+                          <MapPin className="h-4 w-4" />
+                        </a>
+                        {!outdated && visits.length <= 9 && (
+                          <a
+                            href={buildGoogleMapsUrl(plan, knownPlaces, {
+                              label: ch.name,
+                              lat: ch.lat,
+                              lng: ch.lng,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex h-10 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 text-xs font-bold text-sky-200 hover:bg-sky-500/25 transition"
+                            aria-label={t(`Zu ${ch.name} navigieren`, `Navigate to ${ch.name}`)}
+                          >
+                            <Navigation className="h-3.5 w-3.5" /> {t('Hinfahren', 'Go there')}
+                          </a>
+                        )}
+                      </div>
                     </div>
                   ))
                 )}
