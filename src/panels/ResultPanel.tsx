@@ -20,6 +20,7 @@ export function ResultPanel({
     | 'runPlan'
     | 'handleExcludeCharger'
     | 'handleSwapCharger'
+    | 'handleSetChargeTarget'
     | 'handleSelectAlternative'
     | 'isCurrentPlanSaved'
     | 'toggleSaveCurrentPlan'
@@ -69,6 +70,7 @@ export function ResultPanel({
     runPlan,
     handleExcludeCharger,
     handleSwapCharger,
+    handleSetChargeTarget,
     handleSelectAlternative,
     isCurrentPlanSaved,
     toggleSaveCurrentPlan,
@@ -197,6 +199,8 @@ export function ResultPanel({
         econtrolKey={econtrolKey}
         onSwapCharger={handleSwapCharger}
         onExcludeCharger={handleExcludeCharger}
+        chargeTargets={options.chargeTargets}
+        onSetChargeTarget={handleSetChargeTarget}
         onSelectAlternative={handleSelectAlternative}
         onStartLiveDrive={() => {
           if (stale || planning || error) return;

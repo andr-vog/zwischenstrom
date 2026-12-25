@@ -30,6 +30,7 @@ describe('#19: trip draft is kept apart from preferences', () => {
     departureTimeIso: '2030-01-01T08:00:00.000Z',
     liveBatteryTempC: 12,
     minDestinationSocPct: 25,
+    chargeTargets: { 'chg-1': 90 },
   };
 
   it('syncs preferences without trip fields', () => {
@@ -38,6 +39,7 @@ describe('#19: trip draft is kept apart from preferences', () => {
     expect(prefs).not.toHaveProperty('roundTrip');
     expect(prefs).not.toHaveProperty('departureTimeIso');
     expect(prefs).not.toHaveProperty('liveBatteryTempC');
+    expect(prefs).not.toHaveProperty('chargeTargets');
     expect(prefs.minDestinationSocPct).toBe(25);
   });
 
@@ -58,6 +60,7 @@ describe('#19: trip draft is kept apart from preferences', () => {
   it('remembers the battery level but starts departure time and round trip fresh', () => {
     saveTripOptions(draft);
     const loaded = loadTripOptions();
+    expect(loaded.chargeTargets).toBeUndefined();
     expect(loaded.startSocPct).toBe(42);
     expect(loaded.minDestinationSocPct).toBe(25);
     expect(loaded.departureTimeIso).toBeUndefined();

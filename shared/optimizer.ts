@@ -344,6 +344,8 @@ function solveChargingStopsDp(params: {
   favoriteSet: Set<string>;
   floorSoc: number;
   minSafeMidwaySoc: number;
+  /** Second attempt when the chosen levels allow no plan: they become lower bounds. */
+  chargeTargetsAreMinimum?: boolean;
 }): DpChoice[] | null {
   const {
     evaluated,
@@ -357,6 +359,7 @@ function solveChargingStopsDp(params: {
     favoriteSet,
     floorSoc,
     minSafeMidwaySoc,
+    chargeTargetsAreMinimum = false,
   } = params;
 
   const N = candidates.length;
@@ -517,30 +520,43 @@ function solveChargingStopsDp(params: {
         }
 
         const stationV = candidates[v - 1];
-        const minChargeTo = Math.min(userMaxLimit, Math.ceil(arrivalSocV + 6));
-        if (minChargeTo > userMaxLimit) continue;
+        const chosenTarget = lockedSet.has(stationV.id)
+          ? options.chargeTargets?.[stationV.id]
+          : undefined;
+        const exactTarget = chargeTargetsAreMinimum ? undefined : chosenTarget;
+        const chargeLimit = Math.max(userMaxLimit, chosenTarget ?? 0);
+        const minChargeTo = Math.min(
+          chargeLimit,
+          Math.max(Math.ceil(arrivalSocV + 6), chosenTarget ?? 0),
+        );
 
         // Build candidate departure SoC targets:
         // 1. Exact SoC needed to reach Destination directly (if feasible & no locked charger ahead)
         // 2. Discrete 5% buckets from minChargeTo up to userMaxLimit
+        // A level chosen by the driver replaces both; above it, there is nothing to charge.
         const targetSet = new Set<number>();
+        if (exactTarget !== undefined) {
+          targetSet.add(Math.max(exactTarget, Math.ceil(arrivalSocV)));
+        }
 
-        if (!hasLockedBetween(v, DEST)) {
+        if (exactTarget === undefined && !hasLockedBetween(v, DEST)) {
           const remEndKwh = legEndKwh[v * stride + DEST] + nodeDetourKwh(v);
           const remPeakKwh = Math.max(remEndKwh, legPeakKwh[v * stride + DEST] + nodeDetourKwh(v));
           const needDest = options.minDestinationSocPct + (remEndKwh / usableKwh) * 100;
           const needPeak = minSafeMidwaySoc + (remPeakKwh / usableKwh) * 100;
           const exactFinish = Math.ceil(Math.max(needDest, needPeak) + 0.5);
-          if (exactFinish >= minChargeTo && exactFinish <= userMaxLimit) {
+          if (exactFinish >= minChargeTo && exactFinish <= chargeLimit) {
             targetSet.add(exactFinish);
           }
         }
 
-        const firstBucket = Math.ceil(minChargeTo / 5) * 5;
-        for (let b = firstBucket; b <= userMaxLimit; b += 5) {
-          targetSet.add(b);
+        if (exactTarget === undefined) {
+          const firstBucket = Math.ceil(minChargeTo / 5) * 5;
+          for (let b = firstBucket; b <= chargeLimit; b += 5) {
+            targetSet.add(b);
+          }
+          targetSet.add(chargeLimit);
         }
-        targetSet.add(userMaxLimit);
 
         const overheadTimeMin = STOP_OVERHEAD_MIN;
         const detourMin = ((stationV.distanceFromRouteKm * 2) / DETOUR_AVG_SPEED_KMH) * 60;
@@ -554,7 +570,7 @@ function solveChargingStopsDp(params: {
         const driveTimeMinV = nodeDriveMin[v];
 
         for (const depSocV of targetSet) {
-          if (depSocV <= arrivalSocV + 4) continue;
+          if (exactTarget === undefined && depSocV <= arrivalSocV + 4) continue;
           const sim = simulateChargingSession(
             vehicle,
             arrivalSocV,
@@ -915,7 +931,7 @@ export function replanStopsOnRoute(
 
     let departure = Math.max(stop.departureSocPct, arrival);
     if (needed > departure) {
-      const raised = Math.min(userMaxLimit, needed);
+      const raised = Math.min(Math.max(userMaxLimit, departure), needed);
       if (raised > departure + 0.5) {
         warnings.push(
           `Ladeziel an „${stop.station.name}“ auf ${Math.round(raised)} % angehoben (reale Strecke braucht mehr Energie als geschätzt).`,
@@ -1115,8 +1131,23 @@ export function optimizeChargingStops(
       warning: `Knapper Streckenabschnitt: Ankunfts-SoC am Lader musste unter ${options.minChargerArrivalSocPct}% abgesenkt werden.`,
     });
 
+    // Chosen charge levels are tried with the full safety reserve first. Only if that allows no
+    // plan do they become lower bounds, which is safer than arriving with less.
+    const chosenTargets = Object.entries(options.chargeTargets ?? {}).filter(([id]) =>
+      lockedSet.has(id),
+    );
+    const attempts =
+      chosenTargets.length > 0
+        ? [
+            ...stages
+              .filter((s) => s.floorSoc >= options.minChargerArrivalSocPct)
+              .map((stage) => ({ stage, chargeTargetsAreMinimum: false })),
+            ...stages.map((stage) => ({ stage, chargeTargetsAreMinimum: true })),
+          ]
+        : stages.map((stage) => ({ stage, chargeTargetsAreMinimum: false }));
+
     let dpSolution: DpChoice[] | null = null;
-    for (const stage of stages) {
+    for (const { stage, chargeTargetsAreMinimum } of attempts) {
       const filtered = filterChargers(stage.minKw, stage.requireStalls);
       if (filtered.length === 0) continue;
       const dpCandidates = selectDpCandidates(
@@ -1138,12 +1169,23 @@ export function optimizeChargingStops(
         favoriteSet,
         floorSoc: stage.floorSoc,
         minSafeMidwaySoc: Math.min(stage.floorSoc, options.minDestinationSocPct),
+        chargeTargetsAreMinimum,
       });
       // An empty solution is valid: with this stage's floor the destination is reachable
       // without a stop. Only null means "no feasible plan".
       if (sol) {
         dpSolution = sol;
         if (stage.warning) warnings.push(stage.warning);
+        for (const [id, target] of chosenTargets) {
+          const stop = sol.find((c) => c.station.id === id);
+          if (stop && stop.departureSocPct > target + 0.5) {
+            warnings.push(
+              stop.arrivalSocPct >= target
+                ? `Ladeziel ${target} % an „${stop.station.name}“ ist bei der Ankunft schon erreicht.`
+                : `Ladeziel ${target} % an „${stop.station.name}“ reicht nicht und wurde auf ${Math.round(stop.departureSocPct)} % angehoben.`,
+            );
+          }
+        }
         break;
       }
     }

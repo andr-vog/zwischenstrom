@@ -96,6 +96,7 @@ export function SavedPanel({
                     ...options,
                     roundTrip: sp.roundTrip,
                     departureTimeIso: futureDepartureOrUndefined(sp.options?.departureTimeIso),
+                    chargeTargets: sp.options?.chargeTargets,
                   };
                   const vehicle = vehicles.find((v) => v.id === sp.vehicleId) ?? activeVehicle;
                   setActiveVehicleId(vehicle.id);

@@ -104,4 +104,29 @@ describe('Hono API Endpoints', () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it.each([{ x: 101 }, { x: 'full' }, { x: 72.5 }, [80]])(
+    'POST /api/route/plan rejects the charge levels %j',
+    async (chargeTargets) => {
+      const place = { lat: 47, lng: 15 };
+      const res = await app.request('/api/route/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          origin: place,
+          destination: place,
+          vehicle: { batteryUsableKwh: 77 },
+          options: {
+            startSocPct: 80,
+            minChargerArrivalSocPct: 10,
+            minDestinationSocPct: 10,
+            maxChargeTargetSocPct: 80,
+            chargeTargets,
+          },
+        }),
+      });
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(await res.json())).toContain('Ladestand für einen Ladestopp');
+    },
+  );
 });

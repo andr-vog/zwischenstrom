@@ -11,6 +11,7 @@ export function preferencesOf(options: TripOptions | TripPreferences): TripPrefe
     departureTimeIso: _departureTimeIso,
     roundTrip: _roundTrip,
     liveBatteryTempC: _liveBatteryTempC,
+    chargeTargets: _chargeTargets,
     ...preferences
   } = options;
   return preferences;

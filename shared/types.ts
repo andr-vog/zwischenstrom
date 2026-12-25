@@ -300,6 +300,8 @@ export interface TripOptions {
   minChargerArrivalSocPct: number;
   minDestinationSocPct: number;
   maxChargeTargetSocPct: number;
+  /** Charge level (%) chosen by the driver per fixed charger id. Applies to fixed chargers only. */
+  chargeTargets?: Record<string, number>;
   chargeStopStrategy: ChargeStopStrategy;
   routeOptimizationGoal?: RouteOptimizationGoal;
   mealBreak?: MealBreakOption;
@@ -330,7 +332,8 @@ export interface TripOptions {
 }
 
 /** Fields that belong to one trip rather than to the user's standing preferences. */
-export type TripDraftField = 'startSocPct' | 'departureTimeIso' | 'roundTrip' | 'liveBatteryTempC';
+export type TripDraftField =
+  'startSocPct' | 'departureTimeIso' | 'roundTrip' | 'liveBatteryTempC' | 'chargeTargets';
 export type TripPreferences = Omit<TripOptions, TripDraftField> &
   Partial<Pick<TripOptions, TripDraftField>>;
 

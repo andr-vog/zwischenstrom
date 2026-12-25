@@ -35,6 +35,21 @@ describe('P1 #5: Effective plan request & route validity fingerprint', () => {
     expect(b.payload?.tomtomApiKey).toBe('different-key');
   });
 
+  it('sends charge levels only for fixed chargers and replans when one changes', () => {
+    const withLevels = (chargeTargets: Record<string, number>, lockedChargerIds: string[]) =>
+      buildEffectivePlanRequest({
+        ...baseInput,
+        lockedChargerIds,
+        options: { ...DEFAULT_TRIP_OPTIONS, chargeTargets },
+      });
+    const at80 = withLevels({ a: 80, old: 95 }, ['a']);
+    expect(at80.payload?.options.chargeTargets).toEqual({ a: 80 });
+    expect(at80.fingerprint).not.toBe(withLevels({ a: 90 }, ['a']).fingerprint);
+    expect(withLevels({ old: 95 }, []).fingerprint).toBe(
+      buildEffectivePlanRequest(baseInput).fingerprint,
+    );
+  });
+
   it('marks the route stale when late-arriving profile calibration history shifts effective consumption', () => {
     const before = buildEffectivePlanRequest(baseInput);
     const lateCalibration: CalibrationEntry[] = [

@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { syntheticChargers, syntheticSamples } from './support/syntheticRoute';
 import { TripSummary } from '../src/components/TripSummary';
 import { advanceTrack } from '../shared/tracking';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -198,10 +199,14 @@ describe('Corridor stations', () => {
 });
 
 describe('Navigation actions in rendered results', () => {
-  function render(status: 'ready' | 'reserve' | 'incomplete' | 'unreachable', outdated = false) {
+  function render(
+    status: 'ready' | 'reserve' | 'incomplete' | 'unreachable',
+    outdated = false,
+    plan = journey(status === 'unreachable' ? 500 : 30),
+  ) {
     return renderToStaticMarkup(
       createElement(TripSummary, {
-        plan: journey(status === 'unreachable' ? 500 : 30),
+        plan,
         status,
         outdated,
         minChargerSoc: 12,
@@ -214,6 +219,7 @@ describe('Navigation actions in rendered results', () => {
         onRetry: vi.fn(),
         onSwapCharger: vi.fn(),
         onExcludeCharger: vi.fn(),
+        onSetChargeTarget: vi.fn(),
         onStartLiveDrive: vi.fn(),
         onSendToCar: async () => ({
           status: 'stored_in_kv' as const,
@@ -234,6 +240,17 @@ describe('Navigation actions in rendered results', () => {
   );
   it('disables previous plans during refresh', () =>
     expect(render('ready', true)).not.toContain('Fahrt starten'));
+  it('offers a charge level for every planned stop', () => {
+    const long = optimizeChargingStops(
+      syntheticSamples(500),
+      syntheticChargers(500),
+      DEFAULT_VEHICLES[0],
+      opts,
+    );
+    const html = render('ready', false, { ...journey(30), chargingStops: long.chargingStops });
+    expect(long.chargingStops.length).toBeGreaterThan(0);
+    expect(html.split('Laden bis').length - 1).toBe(long.chargingStops.length);
+  });
   it('offers navigation and export for current, valid plans', () => {
     const html = render('ready');
     expect(html).toContain('Fahrt starten');

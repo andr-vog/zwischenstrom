@@ -162,6 +162,7 @@ export function loadTripOptions(): TripOptions {
     departureTimeIso: _departureTimeIso,
     roundTrip: _roundTrip,
     liveBatteryTempC: _liveBatteryTempC,
+    chargeTargets: _chargeTargets,
     ...saved
   } = safeRead<Partial<TripOptions>>(KEYS.OPTIONS, {});
   return {
@@ -196,6 +197,7 @@ export function saveTripOptions(options: TripOptions): void {
     departureTimeIso: _departureTimeIso,
     roundTrip: _roundTrip,
     liveBatteryTempC: _liveBatteryTempC,
+    chargeTargets: _chargeTargets,
     ...kept
   } = options;
   safeWrite(KEYS.OPTIONS, JSON.stringify(kept));

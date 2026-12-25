@@ -15,6 +15,7 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     vehicles,
     activeVehicleId,
     options,
+    setOptions,
     tomtomKey,
     econtrolKey,
     ocmKey,
@@ -46,6 +47,7 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     'vehicles',
     'activeVehicleId',
     'options',
+    'setOptions',
     'tomtomKey',
     'econtrolKey',
     'ocmKey',
@@ -262,6 +264,22 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     runPlan({ locked: nextLocked, excluded: nextExcluded });
   };
 
+  /** Fixes a stop with a charge level; null hands stop and level back to the planner. */
+  const handleSetChargeTarget = (chargerId: string, targetSocPct: number | null) => {
+    const { [chargerId]: _previous, ...others } = options.chargeTargets ?? {};
+    const nextOptions = {
+      ...options,
+      chargeTargets: targetSocPct === null ? others : { ...others, [chargerId]: targetSocPct },
+    };
+    const nextLocked =
+      targetSocPct === null
+        ? lockedChargerIds.filter((id) => id !== chargerId)
+        : Array.from(new Set([...lockedChargerIds, chargerId]));
+    setOptions(nextOptions);
+    setLockedChargerIds(nextLocked);
+    runPlan({ locked: nextLocked, options: nextOptions });
+  };
+
   return {
     activeVehicle,
     plan,
@@ -278,6 +296,7 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     handleExcludeCharger,
     handleLockCharger,
     handleSwapCharger,
+    handleSetChargeTarget,
     handleSelectAlternative,
   } as const;
 }

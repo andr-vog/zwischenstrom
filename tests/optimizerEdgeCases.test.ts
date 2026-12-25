@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_CHARGE_TARGET_SOC_PCT, optimizeChargingStops } from '../shared/optimizer';
+import {
+  MIN_CHARGE_TARGET_SOC_PCT,
+  optimizeChargingStops,
+  replanStopsOnRoute,
+} from '../shared/optimizer';
 import { DEFAULT_VEHICLES } from '../shared/vehicles';
 import { DEFAULT_TRIP_OPTIONS } from '../src/lib/storage';
 import { syntheticChargers, syntheticSamples } from './support/syntheticRoute';
@@ -80,5 +84,69 @@ describe('#17: optimizer edge cases', () => {
       },
     );
     for (const stop of result.chargingStops) expect(stop.departureSocPct).toBeLessThanOrEqual(70.5);
+  });
+
+  describe('charge target per stop', () => {
+    const plan = (
+      km: number,
+      targets: Record<string, number>,
+      extra = {},
+      locked = Object.keys(targets),
+    ) =>
+      optimizeChargingStops(
+        syntheticSamples(km, { speedKmh: 110 }),
+        syntheticChargers(km, 50, 300),
+        vehicle,
+        { ...options, ...extra, chargeTargets: targets },
+        locked,
+      );
+    const stopAt = (result: ReturnType<typeof plan>, id: string) =>
+      result.chargingStops.find((s) => s.station.id === id);
+
+    it('charges to exactly the chosen level, also above the general limit', () => {
+      const result = plan(500, { 'chg-200': 90 }, { maxChargeTargetSocPct: 80 });
+      expect(stopAt(result, 'chg-200')?.departureSocPct).toBe(90);
+    });
+
+    it('takes longer per kWh near full, following the charging curve', () => {
+      const at80 = stopAt(plan(500, { 'chg-200': 80 }), 'chg-200')!;
+      const at95 = stopAt(plan(500, { 'chg-200': 95 }), 'chg-200')!;
+      expect(at95.chargeTimeMin / at95.energyAddedKwh).toBeGreaterThan(
+        at80.chargeTimeMin / at80.energyAddedKwh,
+      );
+    });
+
+    it('plans another stop when the chosen level does not reach the destination', () => {
+      const result = plan(600, { 'chg-200': 60 });
+      expect(stopAt(result, 'chg-200')?.departureSocPct).toBe(60);
+      expect(result.chargingStops.length).toBeGreaterThan(1);
+      expect(result.arrivalSocPct).toBeGreaterThanOrEqual(options.minDestinationSocPct - 0.5);
+    });
+
+    it('raises a level that cannot work and says so', () => {
+      const result = optimizeChargingStops(
+        syntheticSamples(400, { speedKmh: 110 }),
+        syntheticChargers(400, 200, 300).slice(0, 1),
+        vehicle,
+        { ...options, maxChargeTargetSocPct: 100, chargeTargets: { 'chg-200': 40 } },
+        ['chg-200'],
+      );
+      expect(stopAt(result, 'chg-200')!.departureSocPct).toBeGreaterThan(40);
+      expect(result.warnings.join(' ')).toMatch(/Ladeziel 40 %.*Lader km 200/);
+    });
+
+    it('ignores targets of chargers that are not fixed', () => {
+      const without = plan(500, {}, {}, []);
+      const ignored = plan(500, { 'chg-200': 95 }, {}, []);
+      expect(ignored.chargingStops).toEqual(without.chargingStops);
+    });
+
+    it('keeps the level when the route runs through the charger', () => {
+      const samples = syntheticSamples(500, { speedKmh: 110 });
+      const opts = { ...options, maxChargeTargetSocPct: 80, chargeTargets: { 'chg-200': 90 } };
+      const first = plan(500, { 'chg-200': 90 }, { maxChargeTargetSocPct: 80 });
+      const replanned = replanStopsOnRoute(samples, first.chargingStops, vehicle, opts);
+      expect(stopAt(replanned, 'chg-200')?.departureSocPct).toBe(90);
+    });
   });
 });

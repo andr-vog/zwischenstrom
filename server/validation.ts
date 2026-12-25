@@ -23,6 +23,16 @@ function isStringList(v: unknown): boolean {
   );
 }
 
+function isChargeTargets(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const levels = Object.values(v);
+  return (
+    levels.length <= MAX_CHARGER_ID_LIST &&
+    levels.every((x) => isFiniteNumber(x) && Number.isInteger(x) && x >= 0 && x <= 100)
+  );
+}
+
 /**
  * Validates the fields of a route plan request that the physics/optimizer rely on.
  * Bad values here (NaN, out-of-range SoC, huge waypoint lists) would otherwise produce
@@ -60,6 +70,10 @@ export function validateRoutePlanRequest(body: unknown): string | null {
     if (!isFiniteNumber(value) || value < 0 || value > 100) {
       return `Ungültiger Wert für ${name} (0–100 %).`;
     }
+  }
+
+  if (!isChargeTargets(o.chargeTargets)) {
+    return 'Ungültiger Ladestand für einen Ladestopp (0–100 %).';
   }
 
   if (

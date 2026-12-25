@@ -70,13 +70,23 @@ export function buildEffectivePlanRequest(input: PlanRequestInput): {
     new Set(input.stationNotes.filter((n) => n.rating === 'favorite').map((n) => n.stationId)),
   ).sort();
   const includeAlternatives = validWaypoints.length === 0 && !input.options.roundTrip;
+  // Levels of chargers that are no longer fixed belong to an earlier route.
+  const chargeTargets = Object.fromEntries(
+    lockedChargerIds
+      .filter((id) => input.options.chargeTargets?.[id] !== undefined)
+      .map((id) => [id, input.options.chargeTargets![id]]),
+  );
+  const options: TripOptions = {
+    ...input.options,
+    chargeTargets: Object.keys(chargeTargets).length > 0 ? chargeTargets : undefined,
+  };
 
   const core = {
     origin: input.origin,
     destination: input.destination,
     waypoints: hasIncompleteWaypoints ? input.waypoints : validWaypoints,
     vehicle: effectiveVehicle,
-    options: input.options,
+    options,
     includeAlternatives,
     lockedChargerIds,
     excludedChargerIds,
@@ -94,7 +104,7 @@ export function buildEffectivePlanRequest(input: PlanRequestInput): {
     destination: input.destination,
     waypoints: validWaypoints,
     vehicle: effectiveVehicle,
-    options: input.options,
+    options,
     tomtomApiKey: input.tomtomKey || undefined,
     econtrolApiKey: input.econtrolKey || undefined,
     ocmApiKey: input.ocmKey || undefined,

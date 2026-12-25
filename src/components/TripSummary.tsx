@@ -77,12 +77,17 @@ interface TripSummaryProps {
   econtrolKey?: string;
   onSwapCharger: (oldId: string, newId: string) => void;
   onExcludeCharger: (chargerId: string) => void;
+  /** Charge levels chosen by the driver, by charger id. */
+  chargeTargets?: Record<string, number>;
+  onSetChargeTarget: (chargerId: string, targetSocPct: number | null) => void;
   onSelectAlternative?: (altId: string) => void;
   onStartLiveDrive?: () => void;
   onSendToCar?: () => Promise<CarHandoffResult>;
   onSaveStationNote?: (note: StationNote | null, stationId: string) => void;
   onApplyCalibration?: (m: Measurement) => void;
 }
+
+const CHARGE_TARGET_CHOICES = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
 
 function socBadgeClass(soc: number): string {
   if (soc >= 40) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
@@ -112,6 +117,8 @@ export function TripSummary({
   econtrolKey,
   onSwapCharger,
   onExcludeCharger,
+  chargeTargets,
+  onSetChargeTarget,
   onSelectAlternative,
   onStartLiveDrive,
   onSendToCar,
@@ -785,6 +792,30 @@ export function TripSummary({
                       </span>
                     </div>
                   </div>
+
+                  <label className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-slate-950/90 px-3 text-xs">
+                    <span className="font-semibold text-slate-200">
+                      {t('Laden bis', 'Charge to')}
+                    </span>
+                    <select
+                      className="min-h-9 rounded-lg border border-slate-700 bg-slate-900 px-2 text-sm font-bold text-white num"
+                      value={chargeTargets?.[stop.station.id] ?? ''}
+                      disabled={outdated}
+                      onChange={(e) =>
+                        onSetChargeTarget(
+                          stop.station.id,
+                          e.target.value === '' ? null : Number(e.target.value),
+                        )
+                      }
+                    >
+                      <option value="">{t('Automatisch', 'Automatic')}</option>
+                      {CHARGE_TARGET_CHOICES.map((pct) => (
+                        <option key={pct} value={pct}>
+                          {pct} %
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
                   {/* Real Nearby Amenities (250m OSM) + LFP Preconditioning + Idle Fee Warning */}
                   {(amenityPills.length > 0 || (am?.highlights?.length ?? 0) > 0) && (
