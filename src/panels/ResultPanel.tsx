@@ -44,6 +44,10 @@ export function ResultPanel({
     setReviewTrip,
     setPanelOpen,
     liveSocReading,
+    homePlace,
+    workPlace,
+    favorites,
+    recentPlaces,
   } = useFields(
     'options',
     'setOptions',
@@ -58,6 +62,10 @@ export function ResultPanel({
     'setReviewTrip',
     'setPanelOpen',
     'liveSocReading',
+    'homePlace',
+    'workPlace',
+    'favorites',
+    'recentPlaces',
   );
   const {
     activeVehicle,
@@ -199,6 +207,9 @@ export function ResultPanel({
         econtrolKey={econtrolKey}
         onSwapCharger={handleSwapCharger}
         onExcludeCharger={handleExcludeCharger}
+        knownPlaces={[homePlace, workPlace, ...favorites, ...recentPlaces].filter(
+          (p) => p !== null,
+        )}
         chargeTargets={options.chargeTargets}
         standardChargeTarget={options.standardChargeTargetSocPct}
         onSetDestinationReserve={(minDestinationSocPct) =>

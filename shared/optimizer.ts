@@ -43,6 +43,8 @@ export interface RouteSample {
   distanceKm: number; // cumulative distance from start
   elevationM: number;
   speedKmh: number;
+  /** Average reached with traffic, if known; the driving time follows from it. */
+  avgSpeedKmh?: number;
   tempC: number;
   headwindKmh: number;
   precipitationMm: number;
@@ -123,6 +125,7 @@ export function evaluateRouteSegments(
         elevationDeltaM: curr.elevationM - prev.elevationM,
         avgElevationM: (curr.elevationM + prev.elevationM) / 2,
         speedKmh: curr.speedKmh,
+        avgSpeedKmh: curr.avgSpeedKmh,
         tempC: curr.tempC,
         headwindKmh: curr.headwindKmh,
         precipitationMm: curr.precipitationMm,

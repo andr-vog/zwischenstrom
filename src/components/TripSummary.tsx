@@ -78,6 +78,8 @@ interface TripSummaryProps {
   onSwapCharger: (oldId: string, newId: string) => void;
   onExcludeCharger: (chargerId: string) => void;
   /** Charge levels chosen by the driver, by charger id. */
+  /** Saved and recent places; their addresses go to Google Maps. */
+  knownPlaces?: Array<{ label: string; address?: string; lat: number; lng: number }>;
   chargeTargets?: Record<string, number>;
   onSetChargeTarget: (chargerId: string, targetSocPct: number | null) => void;
   /** Charge level for stops without a level of their own; 0 = as much as needed. */
@@ -126,6 +128,7 @@ export function TripSummary({
   econtrolKey,
   onSwapCharger,
   onExcludeCharger,
+  knownPlaces,
   chargeTargets,
   onSetChargeTarget,
   standardChargeTarget = 0,
@@ -463,7 +466,7 @@ export function TripSummary({
               )}
               {visits.length <= 9 && (
                 <a
-                  href={buildGoogleMapsUrl(plan)}
+                  href={buildGoogleMapsUrl(plan, knownPlaces)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-4 text-xs font-bold text-sky-200 hover:bg-sky-500/25 transition"

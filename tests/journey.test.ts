@@ -134,6 +134,20 @@ describe('Round trips', () => {
     expect(url.searchParams.has('origin')).toBe(false);
     expect(url.searchParams.get('waypoints')).toContain('47.000000,15.200000');
   });
+  it('hands complete addresses to Google Maps and positions otherwise', () => {
+    const plan = { ...loop(), roundTrip: false };
+    plan.origin = { ...origin, label: 'Zuhause (Musterweg 6)' };
+    plan.destination = { ...destination, label: 'Hauptstraße 5, Neustadt' };
+    const home = { ...origin, label: 'Zuhause', address: 'Musterweg 6, 12345 Musterstadt' };
+    const params = new URL(buildGoogleMapsUrl(plan, [home])).searchParams;
+    expect(params.get('origin')).toBe('Musterweg 6, 12345 Musterstadt');
+    // Without a postcode the town could be another one of the same name.
+    expect(params.get('destination')).toBe('47.000000,15.200000');
+    const nextDoor = { ...home, lat: origin.lat + 0.001 };
+    expect(new URL(buildGoogleMapsUrl(plan, [nextDoor])).searchParams.get('origin')).toBe(
+      '47.000000,15.000000',
+    );
+  });
   it('retains stops in links without exporting private settings', () => {
     vi.stubGlobal('window', { location: { origin: 'https://example.org', pathname: '/' } });
     const url = new URL(buildShareRouteUrl(loop()));
