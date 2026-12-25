@@ -70,16 +70,16 @@ export function PlanOptionsModal({
       id: 'fewer',
       label: t('Weniger', 'Fewer'),
       hint: t(
-        'Lädt etwas höher (~88 %), um kurze Zwischenstopps einzusparen.',
-        'Charges slightly higher (~88%) to avoid short extra stops.',
+        'Lädt über deinen Standard-Ladestand, wenn dadurch ein Stopp entfällt und die Reise höchstens 15 Minuten länger dauert.',
+        'Charges above your standard level if that saves a stop and adds at most 15 minutes to the trip.',
       ),
     },
     {
       id: 'fewest',
       label: t('Minimal', 'Fewest'),
       hint: t(
-        'So wenige Ladestopps wie möglich — nutzt den Akku bis ans Ladelimit aus.',
-        'As few charging stops as possible — uses your battery up to the charge limit.',
+        'So wenige Ladestopps wie möglich, auch wenn die Reise deutlich länger dauert. Lädt bis zu deinem maximalen Ladelimit.',
+        'As few charging stops as possible, even if the trip takes much longer. Charges up to your maximum limit.',
       ),
     },
   ];
