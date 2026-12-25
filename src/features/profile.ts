@@ -1,3 +1,4 @@
+import { withCorrectedChargingData } from '../../shared/vehicleCatalog';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { SyncedUserProfile, TripOptions } from '../../shared/types';
 import { fetchSyncedProfile, saveSyncedProfileApi, apiFetch } from '../lib/apiClient';
@@ -124,8 +125,9 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
   const applyRemoteProfile = useCallback(
     (remote: SyncedUserProfile, allowOriginUpdate: boolean) => {
       skipNextUploadRef.current = true;
-      setVehicles(remote.vehicles);
-      saveVehicles(remote.vehicles);
+      const remoteVehicles = withCorrectedChargingData(remote.vehicles);
+      setVehicles(remoteVehicles);
+      saveVehicles(remoteVehicles);
       if (remote.activeVehicleId) {
         setActiveVehicleId(remote.activeVehicleId);
         saveActiveVehicleId(remote.activeVehicleId);

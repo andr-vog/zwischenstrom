@@ -186,13 +186,55 @@ export const VEHICLE_CATALOG: CatalogVehicle[] = [
       { soc: 100, powerKw: 12 },
     ],
   },
+  // Built since calendar week 24 of 2025 with other cells: lower peak, flatter curve. Škoda states
+  // 28 min for 10-80 %, owners of the same battery report about 120 kW at 50 % and 100 kW at 74 %.
   {
     id: 'skoda-elroq-85-77-nmc',
     brand: 'Škoda',
     segment: 'SUV',
-    year: '2025+',
+    year: 'ab Mitte 2025',
     name: 'Škoda Elroq 85 (77 kWh)',
-    subtitle: '210 kW / 286 PS • NMC • Kompakt-SUV',
+    subtitle: '210 kW / 286 PS • NMC • DC 135 kW • Kompakt-SUV',
+    colorHex: '#15803d',
+    colorName: 'Mamba-Grün',
+    chemistry: 'NMC',
+    batteryUsableKwh: 77.0,
+    motorPowerKw: 210,
+    maxDcPowerKw: 135,
+    maxAcPowerKw: 11,
+    curbWeightKg: 2119,
+    cd: 0.264,
+    frontalAreaM2: 2.52,
+    rollingResistance: 0.0093,
+    drivetrainEfficiency: 0.905,
+    regenEfficiency: 0.74,
+    hasHeatPump: true,
+    hasBatteryPreconditioning: true,
+    wheelSizeInch: 19,
+    bikeRackDragIncreasePct: 16,
+    bikeRackWeightKg: 42,
+    consumptionAdjustmentPct: 0,
+    referenceConsumption110Kwh100: 17.6,
+    chargingCurve: [
+      { soc: 0, powerKw: 115 },
+      { soc: 10, powerKw: 134 },
+      { soc: 40, powerKw: 132 },
+      { soc: 50, powerKw: 121 },
+      { soc: 60, powerKw: 113 },
+      { soc: 70, powerKw: 104 },
+      { soc: 80, powerKw: 80 },
+      { soc: 90, powerKw: 42 },
+      { soc: 100, powerKw: 14 },
+    ],
+  },
+  // Fits the ADAC measurement: 10 to 37, 57 and 76 % after 10, 20 and 30 min, 80 % after 33 min.
+  {
+    id: 'skoda-elroq-85-175kw-nmc',
+    brand: 'Škoda',
+    segment: 'SUV',
+    year: 'bis Mitte 2025',
+    name: 'Škoda Elroq 85 (77 kWh, 175 kW)',
+    subtitle: '210 kW / 286 PS • NMC • DC 175 kW • Kompakt-SUV',
     colorHex: '#15803d',
     colorName: 'Mamba-Grün',
     chemistry: 'NMC',
@@ -214,13 +256,16 @@ export const VEHICLE_CATALOG: CatalogVehicle[] = [
     consumptionAdjustmentPct: 0,
     referenceConsumption110Kwh100: 17.6,
     chargingCurve: [
-      { soc: 0, powerKw: 160 },
-      { soc: 10, powerKw: 175 },
-      { soc: 30, powerKw: 165 },
-      { soc: 50, powerKw: 132 },
-      { soc: 70, powerKw: 90 },
-      { soc: 80, powerKw: 68 },
-      { soc: 90, powerKw: 40 },
+      { soc: 0, powerKw: 150 },
+      { soc: 10, powerKw: 168 },
+      { soc: 20, powerKw: 165 },
+      { soc: 30, powerKw: 125 },
+      { soc: 40, powerKw: 98 },
+      { soc: 50, powerKw: 92 },
+      { soc: 60, powerKw: 90 },
+      { soc: 70, powerKw: 84 },
+      { soc: 80, powerKw: 58 },
+      { soc: 90, powerKw: 38 },
       { soc: 100, powerKw: 14 },
     ],
   },
@@ -1169,4 +1214,26 @@ export function toVehicleProfile(entry: CatalogVehicle): VehicleProfile {
     ...profile,
     chargingCurve: profile.chargingCurve.map((pt) => ({ ...pt })),
   };
+}
+
+/** Charging data the Elroq 85 had here before; it matched neither version of the car. */
+const OLD_ELROQ_CURVE = '0:160,10:175,30:165,50:132,70:90,80:68,90:40,100:14';
+
+/**
+ * Saved vehicles are copies of the catalog. Replaces the wrong charging data of the Elroq 85 in
+ * such a copy and keeps everything else, also a curve the driver has changed.
+ */
+export function withCorrectedChargingData(vehicles: VehicleProfile[]): VehicleProfile[] {
+  const current = VEHICLE_CATALOG.find((v) => v.id === 'skoda-elroq-85-77-nmc')!;
+  return vehicles.map((v) =>
+    v.id === current.id &&
+    v.maxDcPowerKw === 175 &&
+    v.chargingCurve?.map((p) => `${p.soc}:${p.powerKw}`).join() === OLD_ELROQ_CURVE
+      ? {
+          ...v,
+          maxDcPowerKw: current.maxDcPowerKw,
+          chargingCurve: current.chargingCurve.map((pt) => ({ ...pt })),
+        }
+      : v,
+  );
 }

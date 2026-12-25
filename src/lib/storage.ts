@@ -1,4 +1,8 @@
-import { toVehicleProfile, VEHICLE_CATALOG } from '../../shared/vehicleCatalog';
+import {
+  toVehicleProfile,
+  VEHICLE_CATALOG,
+  withCorrectedChargingData,
+} from '../../shared/vehicleCatalog';
 import {
   DEFAULT_FALLBACK_PRICE_EUR,
   DEFAULT_NETWORK_PREFERENCES,
@@ -140,7 +144,7 @@ function safeRead<T>(key: string, fallback: T): T {
 }
 
 /** This fork starts with the Elroq 85; other vehicles stay available. */
-const START_VEHICLES: VehicleProfile[] = [
+export const START_VEHICLES: VehicleProfile[] = [
   ...VEHICLE_CATALOG.filter((v) => v.id === 'skoda-elroq-85-77-nmc').map(toVehicleProfile),
   ...DEFAULT_VEHICLES,
 ];
@@ -150,7 +154,7 @@ export function loadVehicles(): VehicleProfile[] {
   if (!saved || !Array.isArray(saved) || saved.length === 0) {
     return START_VEHICLES;
   }
-  return saved;
+  return withCorrectedChargingData(saved);
 }
 
 export function saveVehicles(vehicles: VehicleProfile[]): void {

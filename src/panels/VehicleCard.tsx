@@ -29,8 +29,7 @@ export function VehicleCard({ planner }: { planner: Pick<Planner, 'activeVehicle
               <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
             </button>
             <div className="text-xs text-slate-400">
-              {activeVehicle.batteryUsableKwh} kWh {activeVehicle.chemistry} •{' '}
-              {activeVehicle.colorName.split('(')[0].trim()}
+              {activeVehicle.batteryUsableKwh} kWh {activeVehicle.chemistry}
             </div>
           </div>
 
