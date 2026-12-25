@@ -1,6 +1,7 @@
 import { itinerary } from '../../shared/journey';
-import type { RoutePlanResponse } from '../../shared/types';
+import type { LatLng, RoutePlanResponse } from '../../shared/types';
 import { getLanguage } from './i18n';
+import { isSameSpot } from './places';
 
 function buildSortedIntermediateCoords(plan: RoutePlanResponse): string[] {
   return itinerary(plan).map(({ place }) => place.lat.toFixed(6) + ',' + place.lng.toFixed(6));
@@ -9,14 +10,33 @@ function buildSortedIntermediateCoords(plan: RoutePlanResponse): string[] {
 /** Names the place input gives to the position of the device. */
 const DEVICE_POSITION_LABELS = ['Mein Standort', 'My location'];
 
+type KnownPlace = LatLng & { label: string; address?: string };
+
+/** Street, number, postcode and town: only this is sure to lead Maps to the same place. */
+const FULL_ADDRESS = /\p{L}[^,]*\s\d+\s*[a-z]?,\s*\d{5}\s+\p{L}/iu;
+
+/**
+ * The address of a place if it is complete, else its position. For a bare position Maps shows
+ * whatever is closest, for example a restaurant next door.
+ */
+function forGoogleMaps(place: KnownPlace, known: KnownPlace[]): string {
+  const candidates = [
+    place.label,
+    ...known.filter((k) => isSameSpot(k, place)).flatMap((k) => [k.address ?? '', k.label]),
+  ];
+  return (
+    candidates.find((text) => FULL_ADDRESS.test(text)) ??
+    `${place.lat.toFixed(6)},${place.lng.toFixed(6)}`
+  );
+}
+
 /**
  * Google Maps link with every stop. A trip from the current position leaves the start out: Maps
  * then uses the position of the phone and can start the navigation right away.
  */
-export function buildGoogleMapsUrl(plan: RoutePlanResponse): string {
-  const origin = `${plan.origin.lat.toFixed(6)},${plan.origin.lng.toFixed(6)}`;
-  const destPt = plan.roundTrip ? plan.origin : plan.destination;
-  const destination = `${destPt.lat.toFixed(6)},${destPt.lng.toFixed(6)}`;
+export function buildGoogleMapsUrl(plan: RoutePlanResponse, known: KnownPlace[] = []): string {
+  const origin = forGoogleMaps(plan.origin, known);
+  const destination = forGoogleMaps(plan.roundTrip ? plan.origin : plan.destination, known);
   const params = new URLSearchParams({
     api: '1',
     ...(DEVICE_POSITION_LABELS.includes(plan.origin.label) ? {} : { origin }),

@@ -74,16 +74,22 @@ export async function setCachedJson<T>(
 
 export function buildCorridorCacheKey(
   prefix: string,
-  points: Array<{ lat: number; lng: number; speedKmh?: number; distanceKm?: number }>,
+  points: Array<{
+    lat: number;
+    lng: number;
+    speedKmh?: number;
+    avgSpeedKmh?: number;
+    distanceKm?: number;
+  }>,
   extra = '',
 ): string {
   // The cache stores projected distances and weather samples, not just endpoint data.
   let hash = 2166136261;
   for (const p of points) {
-    const value = [p.lat, p.lng, p.distanceKm, p.speedKmh].join(',') + '|';
+    const value = [p.lat, p.lng, p.distanceKm, p.speedKmh, p.avgSpeedKmh].join(',') + '|';
     for (let i = 0; i < value.length; i++) {
       hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
     }
   }
-  return prefix + ':v2:' + points.length + ':' + (hash >>> 0).toString(36) + ':' + extra;
+  return prefix + ':v3:' + points.length + ':' + (hash >>> 0).toString(36) + ':' + extra;
 }

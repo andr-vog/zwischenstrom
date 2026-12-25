@@ -122,7 +122,10 @@ export interface SegmentInput {
   distanceM: number;
   elevationDeltaM: number;
   avgElevationM: number;
+  /** Speed driven when the road is clear. */
   speedKmh: number;
+  /** Average reached with traffic, if known. Slower than the driving speed, it sets the time. */
+  avgSpeedKmh?: number;
   tempC: number;
   headwindKmh: number; // positive = headwind
   precipitationMm: number;
@@ -172,7 +175,8 @@ export function calculateSegmentEnergy(
     effSpeedKmh = Math.min(effSpeedKmh, options.maxHighwaySpeedKmh);
   }
   const vCar = effSpeedKmh / 3.6; // m/s
-  const durationSec = seg.distanceM / vCar;
+  const reachedKmh = Math.min(effSpeedKmh, (seg.avgSpeedKmh ?? effSpeedKmh) * speedScale);
+  const durationSec = seg.distanceM / (Math.max(3, reachedKmh) / 3.6);
 
   const totalMassKg =
     vehicle.curbWeightKg +
@@ -191,8 +195,9 @@ export function calculateSegmentEnergy(
   // Aerodynamic energy at wheel (Joules -> kWh)
   const pAeroWatts = 0.5 * rho * cdA * vAir * vAir * vCar;
   const pAeroNoWindWatts = 0.5 * rho * cdA * vCar * vCar * vCar;
-  const aeroWheelKwh = (pAeroWatts * durationSec) / 3_600_000;
-  const aeroNoWindWheelKwh = (pAeroNoWindWatts * durationSec) / 3_600_000;
+  const movingSec = seg.distanceM / vCar;
+  const aeroWheelKwh = (pAeroWatts * movingSec) / 3_600_000;
+  const aeroNoWindWheelKwh = (pAeroNoWindWatts * movingSec) / 3_600_000;
 
   // Rolling resistance (slightly higher on cold/wet tarmac)
   let crr = vehicle.rollingResistance * (learned?.rolling ?? 1);

@@ -144,7 +144,7 @@ async function fetchWeatherAnchors(
   const cumMs: number[] = [0];
   for (let i = 1; i < points.length; i++) {
     const dKm = Math.max(0, points[i].distanceKm - points[i - 1].distanceKm);
-    const spd = Math.max(30, points[i].speedKmh);
+    const spd = Math.max(30, points[i].avgSpeedKmh ?? points[i].speedKmh);
     cumMs.push(cumMs[i - 1] + (dKm / spd) * 3_600_000);
   }
 
@@ -338,6 +338,7 @@ export async function enrichRouteWithElevationAndWeather(
       distanceKm: pt.distanceKm,
       elevationM: elevations[i] ?? 300,
       speedKmh: pt.speedKmh,
+      avgSpeedKmh: pt.avgSpeedKmh,
       tempC,
       headwindKmh,
       precipitationMm,

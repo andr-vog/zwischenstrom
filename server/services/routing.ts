@@ -6,7 +6,10 @@ export interface RawRoutePoint {
   lat: number;
   lng: number;
   distanceKm: number;
+  /** Speed driven when the road is clear; it decides the consumption. */
   speedKmh: number;
+  /** Distance per time on the way here, with traffic, bends and roadworks; decides the arrival. */
+  avgSpeedKmh?: number;
 }
 
 /**
@@ -14,6 +17,11 @@ export interface RawRoutePoint {
  * driver prefers, so routing must not hand over a lower one.
  */
 const UNLIMITED_KMH = 140;
+/**
+ * The driving speed on a stretch is at most this much above the average reached there. In a
+ * traffic jam nobody drives at the speed limit.
+ */
+const MAX_ABOVE_AVERAGE = 1.25;
 /** OSRM's public car profile lowers every tagged speed limit to 80 %. */
 const OSRM_SPEED_FACTOR = 0.8;
 /** From here on an OSRM speed belongs to a motorway or a road with a limit of 110 or more. */
@@ -47,6 +55,7 @@ function resampleRoutePoints(dense: RawRoutePoint[], targetStepKm: number): RawR
   const out: RawRoutePoint[] = [dense[0]];
   let nextMarkKm = stepKm;
   let speedAcc = 0;
+  let hours = 0;
   let speedWeight = 0;
 
   for (let i = 1; i < dense.length; i++) {
@@ -54,6 +63,7 @@ function resampleRoutePoints(dense: RawRoutePoint[], targetStepKm: number): RawR
     const curr = dense[i];
     const dKm = Math.max(0.0001, curr.distanceKm - prev.distanceKm);
     speedAcc += curr.speedKmh * dKm;
+    hours += dKm / Math.max(3, curr.avgSpeedKmh ?? curr.speedKmh);
     speedWeight += dKm;
 
     if (curr.distanceKm >= nextMarkKm || i === dense.length - 1) {
@@ -63,14 +73,46 @@ function resampleRoutePoints(dense: RawRoutePoint[], targetStepKm: number): RawR
         lng: curr.lng,
         distanceKm: curr.distanceKm,
         speedKmh: Math.max(20, Math.min(150, avgSpeed)),
+        ...(curr.avgSpeedKmh === undefined ? {} : { avgSpeedKmh: speedWeight / hours }),
       });
       nextMarkKm = curr.distanceKm + stepKm;
       speedAcc = 0;
+      hours = 0;
       speedWeight = 0;
     }
   }
 
   return out;
+}
+
+interface RouteProgress {
+  pointIndex: number;
+  /** Both count from the start of the route. */
+  distanceInMeters?: number;
+  travelTimeInSeconds?: number;
+}
+
+/** Average speed on the way to each point, from the distances and times TomTom reports. */
+function averageSpeeds(progress: RouteProgress[] | undefined, points: number): number[] {
+  const speeds: number[] = [];
+  const known = (progress ?? []).filter(
+    (p) => p.distanceInMeters !== undefined && p.travelTimeInSeconds !== undefined,
+  );
+  let from = 0;
+  for (let k = 1; k < known.length; k++) {
+    const seconds = known[k].travelTimeInSeconds! - known[from].travelTimeInSeconds!;
+    const metres = known[k].distanceInMeters! - known[from].distanceInMeters!;
+    // Times are whole seconds, so very short stretches are taken together.
+    if ((seconds < 20 || metres <= 0) && k < known.length - 1) continue;
+    if (seconds > 0 && metres > 0) {
+      const kmh = (metres / seconds) * 3.6;
+      for (let i = known[from].pointIndex + 1; i <= known[k].pointIndex && i < points; i++) {
+        speeds[i] = kmh;
+      }
+    }
+    from = k;
+  }
+  return speeds;
 }
 
 async function fetchTomTomRoutes(
@@ -93,6 +135,9 @@ async function fetchTomTomRoutes(
       computeTravelTimeFor: 'all',
     });
     params.append('sectionType', 'speedLimit');
+    // Distance and time along the route: the speeds that are really reached, with traffic.
+    params.append('extendedRouteRepresentation', 'distance');
+    params.append('extendedRouteRepresentation', 'travelTime');
     // Typical traffic of that weekday and hour; without it TomTom calculates for right now.
     if (departAt) params.set('departAt', departAt);
     if (useThrilling) {
@@ -142,6 +187,7 @@ async function fetchTomTomRoutes(
         sectionType: string;
         maxSpeedLimitInKmh?: number;
       }>;
+      progress?: RouteProgress[];
     }>;
   };
 
@@ -177,10 +223,7 @@ async function fetchTomTomRoutes(
         ? route.summary.lengthInMeters / 1000 / (route.summary.travelTimeInSeconds / 3600)
         : 85;
 
-    const trafficFactor =
-      route.summary.travelTimeInSeconds > 0
-        ? 1 - (route.summary.trafficDelayInSeconds ?? 0) / route.summary.travelTimeInSeconds
-        : 1;
+    const reached = averageSpeeds(route.progress, allPts.length);
 
     const geometry: Array<[number, number]> = [];
     const dense: RawRoutePoint[] = [];
@@ -192,16 +235,19 @@ async function fetchTomTomRoutes(
         cumKm += haversineDistanceM(allPts[i - 1], p) / 1000;
       }
       geometry.push([p.lng, p.lat]);
-      const isMotorway = motorwaySet.has(i);
-      const speedKmh = isMotorway
-        ? Math.min(UNLIMITED_KMH, limits.get(i) ?? UNLIMITED_KMH) * trafficFactor
-        : Math.max(42, Math.min(90, avgRouteSpeedKmh * 0.82));
+      const avgSpeedKmh = reached[i] ?? avgRouteSpeedKmh;
+      const speedKmh = Math.min(
+        motorwaySet.has(i) ? (limits.get(i) ?? UNLIMITED_KMH) : Math.min(100, limits.get(i) ?? 100),
+        UNLIMITED_KMH,
+        avgSpeedKmh * MAX_ABOVE_AVERAGE,
+      );
 
       dense.push({
         lat: p.lat,
         lng: p.lng,
         distanceKm: cumKm,
         speedKmh,
+        avgSpeedKmh,
       });
     }
 

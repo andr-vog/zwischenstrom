@@ -40,6 +40,14 @@ export function isSameCoords(
   return Math.abs(a.lat - b.lat) < 0.002 && Math.abs(a.lng - b.lng) < 0.002;
 }
 
+/** The same address, a few metres at most; `isSameCoords` also accepts places nearby. */
+export function isSameSpot(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): boolean {
+  return Math.abs(a.lat - b.lat) < 0.0001 && Math.abs(a.lng - b.lng) < 0.0001;
+}
+
 /**
  * Removes redundant `Foo (Foo...)` suffixes and avoids repeating the label inside parentheses.
  */
