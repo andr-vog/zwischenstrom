@@ -9,6 +9,16 @@ export interface RawRoutePoint {
   speedKmh: number;
 }
 
+/**
+ * Speed on a motorway without a limit. The consumption model lowers it to the speed the
+ * driver prefers, so routing must not hand over a lower one.
+ */
+const UNLIMITED_KMH = 140;
+/** OSRM's public car profile lowers every tagged speed limit to 80 %. */
+const OSRM_SPEED_FACTOR = 0.8;
+/** From here on an OSRM speed belongs to a motorway or a road with a limit of 110 or more. */
+const OSRM_FAST_ROAD_KMH = 88;
+
 export interface RawRouteResult {
   provider: 'tomtom' | 'osrm';
   geometry: Array<[number, number]>; // [lng, lat]
@@ -81,6 +91,7 @@ async function fetchTomTomRoutes(
       sectionType: 'motorway',
       computeTravelTimeFor: 'all',
     });
+    params.append('sectionType', 'speedLimit');
     if (useThrilling) {
       params.set('hilliness', 'normal');
       params.set('windingness', 'normal');
@@ -126,6 +137,7 @@ async function fetchTomTomRoutes(
         startPointIndex: number;
         endPointIndex: number;
         sectionType: string;
+        maxSpeedLimitInKmh?: number;
       }>;
     }>;
   };
@@ -142,10 +154,17 @@ async function fetchTomTomRoutes(
     }
 
     const motorwaySet = new Set<number>();
+    const limits = new Map<number, number>();
     for (const sec of route.sections ?? []) {
       if (sec.sectionType === 'MOTORWAY') {
         for (let idx = sec.startPointIndex; idx <= sec.endPointIndex; idx++) {
           motorwaySet.add(idx);
+        }
+      }
+      if (sec.sectionType === 'SPEED_LIMIT' && sec.maxSpeedLimitInKmh) {
+        for (let idx = sec.startPointIndex; idx <= sec.endPointIndex; idx++) {
+          // A shared point belongs to the section that ends there.
+          if (!limits.has(idx)) limits.set(idx, sec.maxSpeedLimitInKmh);
         }
       }
     }
@@ -154,6 +173,11 @@ async function fetchTomTomRoutes(
       route.summary.travelTimeInSeconds > 0
         ? route.summary.lengthInMeters / 1000 / (route.summary.travelTimeInSeconds / 3600)
         : 85;
+
+    const trafficFactor =
+      route.summary.travelTimeInSeconds > 0
+        ? 1 - (route.summary.trafficDelayInSeconds ?? 0) / route.summary.travelTimeInSeconds
+        : 1;
 
     const geometry: Array<[number, number]> = [];
     const dense: RawRoutePoint[] = [];
@@ -167,7 +191,7 @@ async function fetchTomTomRoutes(
       geometry.push([p.lng, p.lat]);
       const isMotorway = motorwaySet.has(i);
       const speedKmh = isMotorway
-        ? Math.max(100, Math.min(130, avgRouteSpeedKmh * 1.15))
+        ? Math.min(UNLIMITED_KMH, limits.get(i) ?? UNLIMITED_KMH) * trafficFactor
         : Math.max(42, Math.min(90, avgRouteSpeedKmh * 0.82));
 
       dense.push({
@@ -243,7 +267,9 @@ async function fetchOsrmRoutes(
       const speeds = leg.annotation?.speed;
       if (speeds) {
         for (const s of speeds) {
-          segSpeedsKmh.push(Math.max(20, Math.min(135, s * 3.6)));
+          const kmh = s * 3.6;
+          const driven = kmh >= OSRM_FAST_ROAD_KMH ? kmh / OSRM_SPEED_FACTOR : kmh;
+          segSpeedsKmh.push(Math.max(20, Math.min(UNLIMITED_KMH, driven)));
         }
       }
     }
