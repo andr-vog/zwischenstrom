@@ -81,9 +81,15 @@ export function buildEffectivePlanRequest(input: PlanRequestInput): {
     chargeTargets: Object.keys(chargeTargets).length > 0 ? chargeTargets : undefined,
   };
 
+  // A stay at the destination only matters when the trip goes on from there.
+  const destination =
+    input.destination && !input.options.roundTrip
+      ? { ...input.destination, stay: undefined }
+      : input.destination;
+
   const core = {
     origin: input.origin,
-    destination: input.destination,
+    destination,
     waypoints: hasIncompleteWaypoints ? input.waypoints : validWaypoints,
     vehicle: effectiveVehicle,
     options,
@@ -95,13 +101,13 @@ export function buildEffectivePlanRequest(input: PlanRequestInput): {
 
   const fingerprint = JSON.stringify(core);
 
-  if (!input.origin || !input.destination || hasIncompleteWaypoints) {
+  if (!input.origin || !destination || hasIncompleteWaypoints) {
     return { payload: null, fingerprint };
   }
 
   const payload: RoutePlanRequest = {
     origin: input.origin,
-    destination: input.destination,
+    destination,
     waypoints: validWaypoints,
     vehicle: effectiveVehicle,
     options,

@@ -1,5 +1,5 @@
 import { haversineDistanceM } from './physics.js';
-import type { LatLng, RoutePlanResponse, TripOptions } from './types.js';
+import type { LatLng, RoutePlanResponse, TripOptions, VisitedPlace } from './types.js';
 
 type Sample = LatLng & { distanceKm: number };
 
@@ -35,8 +35,13 @@ export function visitDistances(visits: LatLng[], samples: Sample[]): number[] {
 
 export function itinerary(plan: RoutePlanResponse) {
   const waypoints = plan.waypoints ?? [];
-  const visits = plan.roundTrip
-    ? [...waypoints, plan.destination, ...[...waypoints].reverse()]
+  const visits: VisitedPlace[] = plan.roundTrip
+    ? [
+        ...waypoints,
+        plan.destination,
+        // The stay belongs to the way out.
+        ...[...waypoints].reverse().map(({ stay: _stay, ...place }) => place),
+      ]
     : waypoints;
   const km = visitDistances(
     visits,
@@ -45,7 +50,7 @@ export function itinerary(plan: RoutePlanResponse) {
   return [
     ...visits.map((place, i) => ({ place, km: km[i], stopIndex: -1 })),
     ...plan.chargingStops.map((s, stopIndex) => ({
-      place: { ...s.station, label: s.station.name },
+      place: { ...s.station, label: s.station.name } as VisitedPlace,
       km: s.distanceFromStartKm,
       stopIndex,
     })),
@@ -112,17 +117,39 @@ export function roundTripCandidates<
   });
 }
 
-/** Expected arrival at a charging stop: driving time by distance plus earlier charging breaks. */
-export function stopArrivalMs(
-  plan: Pick<RoutePlanResponse, 'chargingStops' | 'summary'>,
-  index: number,
-  departureMs: number,
-): number {
+type TimedPlan = Pick<RoutePlanResponse, 'chargingStops' | 'stays' | 'summary'>;
+
+/** Minutes from departure to a point of the route: driving by distance plus earlier breaks. */
+function minutesToKm(plan: TimedPlan, km: number): number {
   const { totalDistanceKm, drivingTimeMin } = plan.summary;
-  const driving =
-    (drivingTimeMin * plan.chargingStops[index].distanceFromStartKm) / Math.max(1, totalDistanceKm);
-  const charging = plan.chargingStops
-    .slice(0, index)
-    .reduce((sum, s) => sum + s.chargeTimeMin + s.overheadTimeMin, 0);
-  return departureMs + (driving + charging) * 60_000;
+  const before = (s: { distanceFromStartKm: number }) => s.distanceFromStartKm < km;
+  return (
+    (drivingTimeMin * km) / Math.max(1, totalDistanceKm) +
+    plan.chargingStops
+      .filter(before)
+      .reduce((sum, s) => sum + s.chargeTimeMin + s.overheadTimeMin, 0) +
+    (plan.stays ?? []).filter(before).reduce((sum, s) => sum + s.minutes, 0)
+  );
+}
+
+/** Expected arrival at a charging stop. */
+export function stopArrivalMs(plan: TimedPlan, index: number, departureMs: number): number {
+  return departureMs + minutesToKm(plan, plan.chargingStops[index].distanceFromStartKm) * 60_000;
+}
+
+/** Minutes until the destination; on a round trip that is the turning point, not home. */
+export function minutesToDestination(plan: RoutePlanResponse): number {
+  if (!plan.roundTrip) return plan.summary.totalTripTimeMin;
+  const turn = itinerary(plan).find((v) => v.stopIndex < 0 && v.place === plan.destination);
+  return minutesToKm(plan, turn?.km ?? plan.summary.totalDistanceKm / 2);
+}
+
+/** Every charge of the trip in driving order: fast chargers and stays with a socket. */
+export function plannedCharges(plan: Pick<RoutePlanResponse, 'chargingStops' | 'stays'>) {
+  return [
+    ...plan.chargingStops.map((s) => ({ label: s.station.name, km: s.distanceFromStartKm })),
+    ...(plan.stays ?? [])
+      .filter((s) => s.energyAddedKwh > 0)
+      .map((s) => ({ label: s.label, km: s.distanceFromStartKm })),
+  ].sort((a, b) => a.km - b.km);
 }

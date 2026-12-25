@@ -2,6 +2,7 @@ import type { RoutePlanRequest } from '../shared/types.js';
 
 const MAX_WAYPOINTS = 10;
 const MAX_CHARGER_ID_LIST = 50;
+const MAX_STAY_MIN = 7 * 24 * 60;
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -13,6 +14,18 @@ function isLatLng(v: unknown): boolean {
     isFiniteNumber(p.lng) &&
     Math.abs(p.lat) <= 90 &&
     Math.abs(p.lng) <= 180
+  );
+}
+
+function isStay(place: unknown): boolean {
+  const stay = (place as { stay?: Record<string, unknown> }).stay;
+  if (stay === undefined) return true;
+  if (!stay || typeof stay !== 'object') return false;
+  const within = (v: unknown, max: number) => isFiniteNumber(v) && v >= 0 && v <= max;
+  return (
+    within(stay.minutes, MAX_STAY_MIN) &&
+    within(stay.chargePowerKw, 22) &&
+    within(stay.chargeToSocPct, 100)
   );
 }
 
@@ -55,6 +68,10 @@ export function validateRoutePlanRequest(body: unknown): string | null {
     if (!req.waypoints.every(isLatLng)) return 'Ungültige Koordinaten bei einem Zwischenstopp.';
   }
 
+  if (![req.destination, ...(req.waypoints ?? [])].every(isStay)) {
+    return 'Ungültiger Aufenthalt.';
+  }
+
   const usable = req.vehicle.batteryUsableKwh;
   if (!isFiniteNumber(usable) || usable <= 0 || usable > 250) {
     return 'Ungültige nutzbare Akkukapazität des Fahrzeugs.';
@@ -71,6 +88,10 @@ export function validateRoutePlanRequest(body: unknown): string | null {
     if (!isFiniteNumber(value) || value < 0 || value > 100) {
       return `Ungültiger Wert für ${name} (0–100 %).`;
     }
+  }
+
+  if (o.arrivalTimeIso !== undefined && !Number.isFinite(Date.parse(o.arrivalTimeIso))) {
+    return 'Ungültige Ankunftszeit.';
   }
 
   if (!isChargeTargets(o.chargeTargets)) {

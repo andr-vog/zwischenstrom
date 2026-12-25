@@ -51,7 +51,7 @@ const plannedStop: PlannedChargingStop = {
   detourKm: 0.4,
   estimatedCostEur: 14.7,
   priceEurPerKwh: 0.49,
-  alternatives: [altStation],
+  alternatives: [{ ...altStation, offsetKm: 5, arrivalSocPct: 12 }],
 };
 
 const baseInput: DynamicDriveInput = {

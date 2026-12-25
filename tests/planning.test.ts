@@ -38,6 +38,8 @@ vi.mock('../server/services/weatherElevation', () => ({
     weather: { source: 'manual', avgTempC: 20, avgHeadwindKmh: 0 },
   }),
 }));
+// Without this the test would ask the real service.
+vi.mock('../server/services/liveStatus', () => ({ loadLiveStatus: async () => undefined }));
 vi.mock('../server/services/amenities', () => ({ enrichStopsWithNearbyAmenities: async () => {} }));
 vi.mock('../server/services/chargers', () => ({
   enrichStopsWithTomTomAvailability: async () => {},

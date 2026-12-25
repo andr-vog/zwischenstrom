@@ -17,6 +17,18 @@ export interface ChargingCurvePoint {
   powerKw: number;
 }
 
+/** A planned break at a visited place. The car may charge slowly (AC) in the meantime. */
+export interface StayOptions {
+  minutes: number;
+  /** Power of the socket or wallbox; 0 = the car does not charge. */
+  chargePowerKw: number;
+  /** Charging ends at this level (%). */
+  chargeToSocPct: number;
+}
+
+/** A visited place; `stay` counts for waypoints and for the turning point of a round trip. */
+export type VisitedPlace = LatLng & { label: string; stay?: StayOptions };
+
 export interface VehicleProfile {
   id: string;
   name: string;
@@ -290,8 +302,8 @@ export interface SavedRoutePlan {
   id: string;
   name: string;
   origin: LatLng & { label: string };
-  destination: LatLng & { label: string };
-  waypoints: Array<LatLng & { label: string }>;
+  destination: VisitedPlace;
+  waypoints: VisitedPlace[];
   roundTrip: boolean;
   savedAt: string;
   options?: TripOptions;
@@ -329,7 +341,9 @@ export interface TripOptions {
   bikeRackMounted: boolean;
   extraWeightKg: number;
   useLiveWeather: boolean;
-  departureTimeIso?: string; // ISO string for hourly forecast lookup (default = now)
+  departureTimeIso?: string; // ISO string for forecast and traffic (default = now)
+  /** Latest arrival at the destination; the planner works out the departure (replaces it). */
+  arrivalTimeIso?: string;
   roundTrip: boolean;
   manualTempC: number;
   manualWindKmh: number;
@@ -347,14 +361,19 @@ export interface TripOptions {
 
 /** Fields that belong to one trip rather than to the user's standing preferences. */
 export type TripDraftField =
-  'startSocPct' | 'departureTimeIso' | 'roundTrip' | 'liveBatteryTempC' | 'chargeTargets';
+  | 'startSocPct'
+  | 'departureTimeIso'
+  | 'arrivalTimeIso'
+  | 'roundTrip'
+  | 'liveBatteryTempC'
+  | 'chargeTargets';
 export type TripPreferences = Omit<TripOptions, TripDraftField> &
   Partial<Pick<TripOptions, TripDraftField>>;
 
 export interface RoutePlanRequest {
   origin: LatLng & { label?: string };
-  destination: LatLng & { label?: string };
-  waypoints?: Array<LatLng & { label?: string }>;
+  destination: LatLng & { label?: string; stay?: StayOptions };
+  waypoints?: Array<LatLng & { label?: string; stay?: StayOptions }>;
   vehicle: VehicleProfile;
   options: TripOptions;
   tomtomApiKey?: string;
@@ -412,6 +431,28 @@ export interface ChargerStation {
   amenitiesText?: string;
 }
 
+/** A charger to switch to when the planned one is full or out of order. */
+export type BackupCharger = ChargerStation & {
+  /** Distance from the planned stop along the route; negative = before it. */
+  offsetKm: number;
+  /**
+   * Battery level on arrival: for chargers further on, coming from the planned stop without
+   * charging there; for chargers before it, coming from the previous charge.
+   */
+  arrivalSocPct: number;
+};
+
+/** A stay with the battery levels the plan expects. */
+export interface PlannedStay extends StayOptions {
+  label: string;
+  lat: number;
+  lng: number;
+  distanceFromStartKm: number;
+  arrivalSocPct: number;
+  departureSocPct: number;
+  energyAddedKwh: number;
+}
+
 export interface PlannedChargingStop {
   station: ChargerStation;
   arrivalSocPct: number;
@@ -433,7 +474,8 @@ export interface PlannedChargingStop {
   preconditioningRecommendedMinBefore?: number;
   coldBatteryWarning?: string;
   isMealBreakStop?: boolean;
-  alternatives: ChargerStation[];
+  /** Reachable chargers only, the best backup first. */
+  alternatives: BackupCharger[];
 }
 
 export interface RouteProfilePoint {
@@ -480,13 +522,16 @@ export interface RoutePlanResponse {
   routingProvider: 'tomtom' | 'osrm';
   chargerProvider: 'tomtom' | 'overpass' | 'ocm' | 'mixed' | 'none';
   origin: LatLng & { label: string };
-  destination: LatLng & { label: string };
-  waypoints: Array<LatLng & { label: string }>;
+  destination: VisitedPlace;
+  waypoints: VisitedPlace[];
   roundTrip: boolean;
+  /** Departure the plan was calculated for; missing in older saved sessions. */
+  departureTimeIso?: string;
   reroutedThroughChargers: boolean;
   geometry: Array<[number, number]>; // [lng, lat]
   profile: RouteProfilePoint[];
   chargingStops: PlannedChargingStop[];
+  stays?: PlannedStay[];
   corridorChargers: ChargerStation[];
   alternatives?: RouteAlternativeOption[];
   tollAdvisories?: TollAdvisory[];
@@ -496,6 +541,7 @@ export interface RoutePlanResponse {
     drivingTimeMin: number;
     trafficDelayMin: number;
     chargingTimeMin: number;
+    stayTimeMin?: number;
     totalTripTimeMin: number;
     startSocPct: number;
     arrivalSocPct: number;

@@ -1,7 +1,11 @@
+import type { StayOptions } from '../../shared/types';
+
 export interface SelectedPlace {
   label: string;
   lat: number;
   lng: number;
+  /** Break at this place; used for waypoints and the turning point of a round trip. */
+  stay?: StayOptions;
 }
 export interface LocalPlaceOption extends SelectedPlace {
   id: string;

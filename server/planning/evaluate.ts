@@ -1,4 +1,8 @@
-import { optimizeChargingStops, replanStopsOnRoute } from '../../shared/optimizer.js';
+import {
+  optimizeChargingStops,
+  replanStopsOnRoute,
+  type StayVisit,
+} from '../../shared/optimizer.js';
 import { visitDistances, roundTripCandidates } from '../../shared/journey.js';
 import { evaluateSubscriptionSavings } from '../../shared/pricing.js';
 import { detectTollAdvisories } from '../../shared/tolls.js';
@@ -8,7 +12,8 @@ import { type RawRoutePoint } from '../services/routing.js';
 import type { PlanningContext } from './providers.js';
 import type { RawRouteResult } from '../services/routing.js';
 import { loadCorridor } from './corridor.js';
-import { avoidUnusableStops } from './liveStops.js';
+import { routeWithBreaks } from './sections.js';
+import { avoidUnusableStops, dropDefectiveBackups } from './liveStops.js';
 import { errorName, logEvent } from '../lib/log.js';
 /**
  * Merges user waypoints and chosen charging stops in true driving order along the base route.
@@ -23,8 +28,8 @@ function buildOrderedReroutePoints(
   const middleUserPts = basePoints.slice(1, -1);
 
   const distances = visitDistances(middleUserPts, sampledPoints);
-  const combined: Array<{ pt: LatLng; km: number; charger?: boolean }> = [
-    ...middleUserPts.map((pt, i) => ({ pt, km: distances[i] })),
+  const combined: Array<{ pt: LatLng; km: number; charger?: boolean; pointIndex?: number }> = [
+    ...middleUserPts.map((pt, i) => ({ pt, km: distances[i], pointIndex: i + 1 })),
     ...stops.map((s) => ({ pt: { lat: s.lat, lng: s.lng }, km: s.routeKm, charger: true })),
   ].sort((a, b) => a.km - b.km);
 
@@ -32,16 +37,29 @@ function buildOrderedReroutePoints(
 }
 
 export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningContext) {
-  const { req, env, providers, tomtomApiKey, baseRoutePoints, useLiveTraffic } = context;
+  const { req, env, providers, tomtomApiKey, baseRoutePoints, departureMs } = context;
   const isRoundTrip = Boolean(req.options.roundTrip);
   const userWaypoints = (req.waypoints ?? []).map((w, idx) => ({
     lat: w.lat,
     lng: w.lng,
     label: w.label || `Zwischenstopp ${idx + 1}`,
+    ...(w.stay ? { stay: w.stay } : {}),
   }));
+  const visitKms = visitDistances(baseRoutePoints.slice(1, -1), rawRoute.sampledPoints);
+  const stays = context.stays.map(
+    ({ pointIndex, ...stay }): StayVisit & { pointIndex: number } => ({
+      ...stay,
+      pointIndex,
+      lat: baseRoutePoints[pointIndex].lat,
+      lng: baseRoutePoints[pointIndex].lng,
+      routeKm: visitKms[pointIndex - 1],
+    }),
+  );
+  const breaksOf = (visits: StayVisit[]) =>
+    visits.map((s) => ({ km: s.routeKm, minutes: s.minutes }));
 
   const { baseEnriched, chargerRes, econtrolWarnings, loadWeather, weatherKeyExtra } =
-    await loadCorridor(rawRoute, context);
+    await loadCorridor(rawRoute, context, breaksOf(stays));
   const lockedIds = req.lockedChargerIds ?? [];
   let excludedIds = [...(req.excludedChargerIds ?? [])];
   const favoriteIds = req.favoriteChargerIds ?? [];
@@ -50,7 +68,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
     ? roundTripCandidates(
         chargerRes.chargers,
         rawRoute.sampledPoints,
-        visitDistances(baseRoutePoints.slice(1, -1), rawRoute.sampledPoints)[userWaypoints.length],
+        visitKms[userWaypoints.length],
         lockedIds,
       )
     : chargerRes.chargers;
@@ -66,6 +84,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       lockedIds,
       excluded,
       favoriteIds,
+      stays,
     );
   let opt = optimize(candidates, excludedIds);
   const liveWarnings: string[] = [];
@@ -105,16 +124,27 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
           routeKm: s.distanceFromStartKm,
         })),
       );
-      const road = await providers.calculateRawRoute(
+      const indexOf = (stay: { pointIndex: number }) =>
+        orderedPts.combined.findIndex((c) => c.pointIndex === stay.pointIndex);
+      const chargingMin = [...stays, null].map((stay, i) =>
+        stops
+          .filter(
+            (s) =>
+              s.distanceFromStartKm >= (stays[i - 1]?.routeKm ?? 0) &&
+              s.distanceFromStartKm < (stay?.routeKm ?? Infinity),
+          )
+          .reduce((sum, s) => sum + s.chargeTimeMin + s.overheadTimeMin, 0),
+      );
+      const road = await routeWithBreaks(
         orderedPts.points,
-        tomtomApiKey,
-        req.options.avoid,
-        useLiveTraffic,
-        req.options.routeOptimizationGoal === 'scenic',
+        stays.map((s) => ({ pointIndex: indexOf(s) + 1, minutes: s.minutes })),
+        context,
+        chargingMin,
       );
       const positions = visitDistances(orderedPts.points.slice(1, -1), road.sampledPoints);
       const stopKms = positions.filter((_, i) => orderedPts.combined[i].charger);
-      return { ...road, stopKms };
+      const staysOnRoad = stays.map((s) => ({ ...s, routeKm: positions[indexOf(s)] }));
+      return { ...road, stopKms, stays: staysOnRoad };
     };
 
     try {
@@ -155,6 +185,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       const reroutedWeather = await loadWeather(
         rerouted.sampledPoints,
         buildCorridorCacheKey('wx', rerouted.sampledPoints, `${weatherKeyExtra}:via`),
+        breaksOf(rerouted.stays),
       );
       const replanned = replanStopsOnRoute(
         reroutedWeather.samples,
@@ -162,6 +193,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
         req.vehicle,
         req.options,
         rerouted.stopKms,
+        rerouted.stays,
       );
 
       opt = { ...replanned, warnings: [...opt.warnings, ...replanned.warnings] };
@@ -195,6 +227,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
           };
         }),
       );
+      await dropDefectiveBackups(opt.chargingStops, loadLiveStatus);
     }
     await Promise.all([
       providers
@@ -207,8 +240,12 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
     ]);
   }
 
-  const totalDrivingTimeMin = Number((finalDrivingTimeMin + finalTrafficDelayMin).toFixed(1));
-  const totalTripTimeMin = Number((totalDrivingTimeMin + opt.chargingTimeMin).toFixed(1));
+  // The speeds along the route already contain the delay by traffic.
+  const totalDrivingTimeMin = Number(finalDrivingTimeMin.toFixed(1));
+  const stayTimeMin = opt.stays.reduce((sum, s) => sum + s.minutes, 0);
+  const totalTripTimeMin = Number(
+    (totalDrivingTimeMin + opt.chargingTimeMin + stayTimeMin).toFixed(1),
+  );
   const avgConsumptionKwh100 =
     finalDistanceKm > 0.5
       ? Number(((opt.totalEnergyConsumedKwh / finalDistanceKm) * 100).toFixed(1))
@@ -229,13 +266,16 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       lat: req.destination.lat,
       lng: req.destination.lng,
       label: req.destination.label || 'Ziel',
+      ...(isRoundTrip && req.destination.stay ? { stay: req.destination.stay } : {}),
     },
     waypoints: userWaypoints,
     roundTrip: isRoundTrip,
+    departureTimeIso: new Date(departureMs).toISOString(),
     reroutedThroughChargers,
     geometry: finalGeometry,
     profile: opt.profile,
     chargingStops: opt.chargingStops,
+    stays: opt.stays.length > 0 ? opt.stays : undefined,
     corridorChargers: chargerRes.chargers.slice(0, 80),
     tollAdvisories: tollAdvisories.length > 0 ? tollAdvisories : undefined,
     subscriptionAdvice: subscriptionAdvice.length > 0 ? subscriptionAdvice : undefined,
@@ -244,6 +284,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       drivingTimeMin: totalDrivingTimeMin,
       trafficDelayMin: Number(finalTrafficDelayMin.toFixed(1)),
       chargingTimeMin: opt.chargingTimeMin,
+      stayTimeMin: stayTimeMin || undefined,
       totalTripTimeMin,
       startSocPct: req.options.startSocPct,
       arrivalSocPct: opt.arrivalSocPct,

@@ -8,6 +8,7 @@ import {
   type TripCalibration,
 } from '../../shared/calibration';
 import type { CalibrationEntry, RoutePlanResponse, LiveSocReading } from '../../shared/types';
+import { plannedCharges } from '../../shared/journey';
 import { freshReading } from '../../shared/tracking';
 import { measurementFromLog } from '../../shared/tripLog';
 import { loadTripLog } from '../lib/storage';
@@ -81,11 +82,12 @@ export function TripReview({
     const log = loadTripLog();
     return log ? measurementFromLog(log, plan.computedAt) : null;
   });
-  const recordedStops = recorded?.charges.length === plan.chargingStops.length;
+  const planned = plannedCharges(plan);
+  const recordedStops = recorded?.charges.length === planned.length;
   const [start, setStart] = useState(String(recorded?.start ?? plan.summary.startSocPct));
   const [arrival, setArrival] = useState(recorded ? String(recorded.arrival) : '');
   const [charges, setCharges] = useState(() =>
-    plan.chargingStops.map((_, i) => (recordedStops ? recorded!.charges[i].map(String) : ['', ''])),
+    planned.map((_, i) => (recordedStops ? recorded!.charges[i].map(String) : ['', ''])),
   );
   const [confirmed, setConfirmed] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -180,8 +182,8 @@ export function TripReview({
               {recordedStops
                 ? t('. Bitte prüfen.', '. Please verify.')
                 : t(
-                    `. ${recorded.charges.length} statt ${plan.chargingStops.length} Ladungen erkannt, Ladestopps bitte eintragen.`,
-                    `. Detected ${recorded.charges.length} of ${plan.chargingStops.length} charges — please enter stops.`,
+                    `. ${recorded.charges.length} statt ${planned.length} Ladungen erkannt, Ladestopps bitte eintragen.`,
+                    `. Detected ${recorded.charges.length} of ${planned.length} charges — please enter stops.`,
                   )}
             </p>
           )}
@@ -205,10 +207,10 @@ export function TripReview({
               {t('Als Zielwert übernehmen', 'Use as arrival SoC')} · {live.socPct} %
             </button>
           )}
-          {plan.chargingStops.map((s, i) => (
+          {planned.map((s, i) => (
             <fieldset key={i}>
               <legend className="mb-1 font-semibold">
-                {i + 1}. {s.station.name}
+                {i + 1}. {s.label}
               </legend>
               <div className="flex gap-2">
                 {[

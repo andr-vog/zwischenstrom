@@ -229,7 +229,9 @@ export function assessTrip(
     arrival < 0 ||
     arrival > 100 ||
     charged < 0 ||
-    charged > 100 * plan.chargingStops.length
+    charged >
+      100 *
+        (plan.chargingStops.length + (plan.stays ?? []).filter((s) => s.energyAddedKwh > 0).length)
   )
     return { error: 'Bitte prüfe die Akkustände und die geladene Menge.' } as const;
   const measured = (capacity * (start - arrival + charged)) / 100;

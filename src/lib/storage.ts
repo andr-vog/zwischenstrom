@@ -169,6 +169,7 @@ export function loadTripOptions(): TripOptions {
   // Older versions stored the whole draft; departure time and round trip start fresh.
   const {
     departureTimeIso: _departureTimeIso,
+    arrivalTimeIso: _arrivalTimeIso,
     roundTrip: _roundTrip,
     liveBatteryTempC: _liveBatteryTempC,
     chargeTargets: _chargeTargets,
@@ -204,6 +205,7 @@ export function loadTripOptions(): TripOptions {
 export function saveTripOptions(options: TripOptions): void {
   const {
     departureTimeIso: _departureTimeIso,
+    arrivalTimeIso: _arrivalTimeIso,
     roundTrip: _roundTrip,
     liveBatteryTempC: _liveBatteryTempC,
     chargeTargets: _chargeTargets,

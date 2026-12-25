@@ -122,6 +122,12 @@ function findClosestHourIndex(times: string[], targetEpochMs: number): number {
   return bestIdx;
 }
 
+/** A stay on the way; the forecast for everything behind it is taken from later on. */
+export interface RouteBreak {
+  km: number;
+  minutes: number;
+}
+
 /**
  * Fetches hourly weather (temp, wind speed, wind direction, precipitation) along 2..7 anchors
  * on the route via Open-Meteo Forecast API (100% free, no key) and picks the exact forecast hour
@@ -130,6 +136,7 @@ function findClosestHourIndex(times: string[], targetEpochMs: number): number {
 async function fetchWeatherAnchors(
   points: RawRoutePoint[],
   departureTimeMs: number,
+  breaks: RouteBreak[],
 ): Promise<WeatherAnchor[] | null> {
   if (points.length === 0) return null;
 
@@ -150,7 +157,12 @@ async function fetchWeatherAnchors(
     );
     anchorMeta.push({
       pt: points[idx],
-      arrivalMs: departureTimeMs + (cumMs[idx] ?? 0),
+      arrivalMs:
+        departureTimeMs +
+        (cumMs[idx] ?? 0) +
+        breaks
+          .filter((b) => b.km < points[idx].distanceKm)
+          .reduce((sum, b) => sum + b.minutes * 60_000, 0),
     });
   }
 
@@ -219,6 +231,7 @@ function interpolateAnchor(anchors: WeatherAnchor[], distanceKm: number): Weathe
 export async function enrichRouteWithElevationAndWeather(
   points: RawRoutePoint[],
   options: TripOptions,
+  breaks: RouteBreak[] = [],
 ): Promise<{
   samples: RouteSample[];
   weather: WeatherSummary;
@@ -247,7 +260,9 @@ export async function enrichRouteWithElevationAndWeather(
 
   const [rawElevations, weatherAnchors] = await Promise.all([
     fetchElevations(points),
-    weatherMode === 'realtime' ? fetchWeatherAnchors(points, departureMs) : Promise.resolve(null),
+    weatherMode === 'realtime'
+      ? fetchWeatherAnchors(points, departureMs, breaks)
+      : Promise.resolve(null),
   ]);
 
   const { elevations, missing: missingElevations } = fillElevationGaps(points, rawElevations);

@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Baby,
   Bike,
-  CalendarClock,
   Caravan,
   Check,
   ChevronRight,
@@ -23,6 +22,7 @@ import { useState } from 'react';
 import { CHARGING_NETWORKS } from '../../shared/networks';
 import type { ChargeStopStrategy, TripOptions, WeatherMode } from '../../shared/types';
 import { PillSlider, Switch } from './Controls';
+import { TripTimePicker } from './TripTimePicker';
 import { useDialog } from '../lib/useDialog';
 import { useI18n } from '../lib/i18n';
 
@@ -34,14 +34,6 @@ interface PlanOptionsModalProps {
   onApply: (next: TripOptions) => void;
   onEditNetworks: () => void;
   onClose: () => void;
-}
-
-function toDatetimeLocalValue(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function PlanOptionsModal({
@@ -555,37 +547,7 @@ export function PlanOptionsModal({
                 ))}
               </div>
 
-              {draft.weatherMode === 'realtime' && (
-                <div className="rounded-2xl bg-card p-3.5 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between text-slate-300">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <CalendarClock className="h-4 w-4 text-sky-400" />
-                      {t('Abfahrtszeit (stündliche Prognose)', 'Departure time (hourly forecast)')}
-                    </span>
-                    {draft.departureTimeIso && (
-                      <button
-                        type="button"
-                        onClick={() => setDraft({ ...draft, departureTimeIso: undefined })}
-                        className="text-emerald-400 font-semibold hover:underline"
-                      >
-                        {t('Jetzt', 'Now')}
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="datetime-local"
-                    value={toDatetimeLocalValue(draft.departureTimeIso)}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDraft({
-                        ...draft,
-                        departureTimeIso: val ? new Date(val).toISOString() : undefined,
-                      });
-                    }}
-                    className="h-10 w-full rounded-xl border border-white/10 bg-field px-3 text-slate-100"
-                  />
-                </div>
-              )}
+              <TripTimePicker value={draft} onChange={(time) => setDraft({ ...draft, ...time })} />
 
               {draft.weatherMode === 'seasonal' && (
                 <p className="text-xs text-slate-400">
