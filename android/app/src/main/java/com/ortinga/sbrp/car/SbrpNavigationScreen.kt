@@ -32,11 +32,8 @@ import androidx.car.app.versioning.CarAppApiLevels
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import com.ortinga.sbrp.glucose.GlucoseRepository
 import com.ortinga.sbrp.model.AppPreferences
 import com.ortinga.sbrp.model.EvRouteSummary
-import com.ortinga.sbrp.model.GlucoseReading
-import com.ortinga.sbrp.model.GlucoseTrend
 import com.ortinga.sbrp.obd.ObdRepository
 import com.ortinga.sbrp.route.CarDynamicPlanner
 import com.ortinga.sbrp.route.SbrpApiClient
@@ -54,16 +51,14 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
 
     private val prefs = AppPreferences(carContext)
     private val apiClient = SbrpApiClient(prefs)
-    private val renderer = CarHudSurfaceRenderer(carContext, prefs)
+    private val renderer = CarHudSurfaceRenderer(carContext)
     private val navigationManager = carContext.getCarService(NavigationManager::class.java)
     private val locationManager = carContext.getSystemService(LocationManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private var latestGlucose: GlucoseReading? = GlucoseRepository.latestGlucose.value
     /** The active route from the planner; null until one is started there (no demo data). */
     private var routeSummary: EvRouteSummary? = null
     private var navigationActive = false
-    private var lastGlucoseAlertMs = 0L
     private var lastObdTelemetryPushMs = 0L
     private var lastDynamicReplanMs = 0L
     private var replanning = false
@@ -171,7 +166,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
             remainingDistanceKm = remaining,
             nextChargerDistanceKm = nextDist ?: route.nextChargerDistanceKm,
         )
-        renderer.updateState(latestGlucose, routeSummary)
+        renderer.updateState(routeSummary)
     }
 
     private fun showCarAlert(alertId: Int, title: String, subtitle: String) {
@@ -250,7 +245,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
                         isCharging = route.isCharging,
                         chargingPowerKw = route.chargingPowerKw,
                     )
-                    renderer.updateState(latestGlucose, routeSummary)
+                    renderer.updateState(routeSummary)
                     pushClusterHudUpdate()
                     invalidate()
 
@@ -273,15 +268,6 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     private fun startObservers() {
-        scope.launch {
-            GlucoseRepository.latestGlucose.collect { reading ->
-                latestGlucose = reading
-                renderer.updateState(latestGlucose, routeSummary)
-                pushClusterHudUpdate()
-                invalidate()
-            }
-        }
-
         // Observe live BLE OBD2 (WiCAN Pro / OBDLink CX) SoC & HV battery temp
         scope.launch {
             ObdRepository.reading.collect { obd ->
@@ -302,7 +288,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
                 if (updatedRoute != null) {
                     maybeNotifyChargeReady(updatedRoute)
                 }
-                renderer.updateState(latestGlucose, routeSummary)
+                renderer.updateState(routeSummary)
                 pushClusterHudUpdate()
                 invalidate()
 
@@ -345,13 +331,9 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
             }
         }
 
-        // Periodically refresh active route, Nightscout fallback + Live Telemetry from backend KV
+        // Periodically refresh active route + Live Telemetry from backend KV
         scope.launch {
             while (isActive) {
-                val ageMin = latestGlucose?.ageMinutes() ?: 999
-                if (ageMin >= 4 && prefs.nightscoutUrl.isNotBlank()) {
-                    GlucoseRepository.pollNightscout(prefs)
-                }
                 val activeRoute = apiClient.fetchActiveRoute()
                 val freshObd = ObdRepository.reading.value?.takeIf { it.ageMinutes() <= 5 }
                 val remoteTelemetry = apiClient.fetchLatestTelemetry()
@@ -379,7 +361,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
                 if (changed) {
                     updateRemainingDistanceFromGps()
                     routeSummary?.let { maybeNotifyChargeReady(it) }
-                    renderer.updateState(latestGlucose, routeSummary)
+                    renderer.updateState(routeSummary)
                     pushClusterHudUpdate()
                     invalidate()
                 }
@@ -393,7 +375,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
 
     /**
      * Experimental VW ID.Cockpit & AR-HUD sync via NavigationManager.updateTrip().
-     * Embeds live blood glucose + trend arrow into the vehicle's instrument cluster navigation feed.
+     * Shows the current road in the vehicle's instrument cluster navigation feed.
      */
     private fun pushClusterHudUpdate() {
         if (!prefs.cockpitHudSyncEnabled) return
@@ -410,20 +392,9 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
             navigationActive = true
         }
 
-        val reading = latestGlucose
-        val bzLabel = if (reading != null) {
-            "BZ ${reading.formattedValue(prefs.useMmol)} ${reading.trend.arrow} (${reading.formattedDelta(prefs.useMmol)}) | ${routeSummary.currentRoad}"
-        } else {
-            routeSummary.currentRoad
-        }
-
-        // Maneuver icons are driving directions: the glucose trend stays a text arrow, never a
-        // turn arrow that could be mistaken for one.
-        val maneuverType = Maneuver.TYPE_STRAIGHT
-
-        val step = Step.Builder(bzLabel)
-            .setRoad(bzLabel)
-            .setManeuver(Maneuver.Builder(maneuverType).build())
+        val step = Step.Builder(routeSummary.currentRoad)
+            .setRoad(routeSummary.currentRoad)
+            .setManeuver(Maneuver.Builder(Maneuver.TYPE_STRAIGHT).build())
             .build()
 
         val etaMs = System.currentTimeMillis() + routeSummary.etaMinutes * 60_000L
@@ -442,16 +413,15 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
                 estimate,
             )
             .addStep(step, estimate)
-            .setCurrentRoad(bzLabel)
+            .setCurrentRoad(routeSummary.currentRoad)
             .build()
 
         navigationManager.updateTrip(trip)
     }
 
     override fun onGetTemplate(): Template {
-        renderer.updateState(latestGlucose, routeSummary)
+        renderer.updateState(routeSummary)
 
-        val reading = latestGlucose
         val currentRoute = routeSummary
         val chargingState = currentRoute?.let { CarDynamicPlanner.evaluateChargingState(it) }
 
@@ -494,14 +464,6 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
         }
 
         val actionStrip = ActionStrip.Builder()
-            .addAction(
-                Action.Builder()
-                    .setTitle("Bolus-Wizard")
-                    .setOnClickListener {
-                        screenManager.push(BolusWizardScreen(carContext))
-                    }
-                    .build(),
-            )
             .addAction(
                 Action.Builder()
                     .setTitle(if (prefs.cockpitHudSyncEnabled) "HUD: AN" else "HUD: AUS")
@@ -549,9 +511,6 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
                     .setTitle("Sync")
                     .setOnClickListener {
                         scope.launch {
-                            if (prefs.nightscoutUrl.isNotBlank()) {
-                                GlucoseRepository.pollNightscout(prefs)
-                            }
                             val activeRoute = apiClient.fetchActiveRoute()
                             val freshObd = ObdRepository.reading.value?.takeIf { it.ageMinutes() <= 5 }
                             val remoteTelemetry = apiClient.fetchLatestTelemetry()
@@ -570,7 +529,7 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
                                     chargingPowerKw = remoteTelemetry?.chargingPowerKw,
                                 )
                             }
-                            renderer.updateState(latestGlucose, routeSummary)
+                            renderer.updateState(routeSummary)
                             pushClusterHudUpdate()
                             invalidate()
                         }
@@ -592,31 +551,10 @@ class SbrpNavigationScreen(carContext: CarContext) : Screen(carContext) {
             )
         }
 
-        // Show high-priority Android Auto Alert banner when blood sugar drops low!
-        if (reading != null) {
-            val isHypo = reading.mgDl <= prefs.lowThresholdMgDl
-            val isFastDropNearLow = reading.mgDl <= prefs.lowThresholdMgDl + 20 &&
-                (reading.trend == GlucoseTrend.SINGLE_DOWN || reading.trend == GlucoseTrend.DOUBLE_DOWN)
-
-            if (isHypo || isFastDropNearLow) {
-                val unitStr = if (prefs.useMmol) "mmol/L" else "mg/dL"
-                val now = System.currentTimeMillis()
-                if (now - lastGlucoseAlertMs >= GLUCOSE_ALERT_REPEAT_MS) {
-                    lastGlucoseAlertMs = now
-                    showCarAlert(
-                        alertId = 1001,
-                        title = "BZ ${reading.formattedValue(prefs.useMmol)} ${reading.trend.arrow} $unitStr",
-                        subtitle = if (isHypo) "Achtung: Blutzucker niedrig!" else "Blutzucker fällt schnell!",
-                    )
-                }
-            }
-        }
-
         return builder.build()
     }
 
     private companion object {
-        const val GLUCOSE_ALERT_REPEAT_MS = 5 * 60 * 1000L
         const val OBD_PUSH_INTERVAL_MS = 20_000L
     }
 }

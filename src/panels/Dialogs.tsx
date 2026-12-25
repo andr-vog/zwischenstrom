@@ -1,4 +1,3 @@
-import { lazy, Suspense } from 'react';
 import { PlaceEditorModal } from '../components/PlaceEditorModal';
 import { PlanOptionsModal } from '../components/PlanOptionsModal';
 import { SettingsModal } from '../components/SettingsModal';
@@ -12,9 +11,6 @@ import {
 } from '../lib/storage';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
-const AndroidAutoDemoModal = lazy(() =>
-  import('../bolus/AndroidAutoDemoModal').then((m) => ({ default: m.AndroidAutoDemoModal })),
-);
 
 export function Dialogs({
   planner,
@@ -58,8 +54,6 @@ export function Dialogs({
     setShowSettingsModal,
     settingsInitialTab,
     setSettingsInitialTab,
-    showAutoDemoModal,
-    setShowAutoDemoModal,
     showPlanOptionsModal,
     setShowPlanOptionsModal,
     planOptionsSection,
@@ -92,8 +86,6 @@ export function Dialogs({
     'setShowSettingsModal',
     'settingsInitialTab',
     'setSettingsInitialTab',
-    'showAutoDemoModal',
-    'setShowAutoDemoModal',
     'showPlanOptionsModal',
     'setShowPlanOptionsModal',
     'planOptionsSection',
@@ -128,17 +120,6 @@ export function Dialogs({
           onResetDefaults={resetVehicles}
           onClose={() => setShowVehicleModal(false)}
         />
-      )}
-
-      {showAutoDemoModal && (
-        <Suspense fallback={<div role="status">Lade Vorschau …</div>}>
-          <AndroidAutoDemoModal
-            plan={plan}
-            vehicleName={activeVehicle.name}
-            startSocPct={options.startSocPct}
-            onClose={() => setShowAutoDemoModal(false)}
-          />
-        </Suspense>
       )}
 
       {/* Settings opened from plan options replace them on screen instead of stacking; the

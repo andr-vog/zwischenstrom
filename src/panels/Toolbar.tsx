@@ -1,6 +1,5 @@
 import { Sun, Moon, Monitor } from 'lucide-react';
-import { Cloud, CloudOff, Loader2, MonitorSmartphone, Radio, Settings, Zap } from 'lucide-react';
-import { useDevMode } from '../lib/devMode';
+import { Cloud, CloudOff, Loader2, Radio, Settings, Zap } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
@@ -13,14 +12,12 @@ export function Toolbar({
     'handleFetchLiveSoc' | 'retryProfileSync' | 'mode' | 'cycle' | 'openOptions'
   >;
 }) {
-  const devMode = useDevMode();
   const { t } = useI18n();
   const {
     cloudSyncStatus,
     cloudSyncError,
     setShowSettingsModal,
     setSettingsInitialTab,
-    setShowAutoDemoModal,
     liveSocReading,
     fetchingSoc,
   } = useFields(
@@ -28,7 +25,6 @@ export function Toolbar({
     'cloudSyncError',
     'setShowSettingsModal',
     'setSettingsInitialTab',
-    'setShowAutoDemoModal',
     'liveSocReading',
     'fetchingSoc',
   );
@@ -144,18 +140,6 @@ export function Toolbar({
           <Zap className="h-3.5 w-3.5 text-amber-400" />
           <span className="hidden md:inline">{t('Laden', 'Charging')}</span>
         </button>
-
-        {devMode && (
-          <button
-            type="button"
-            onClick={() => setShowAutoDemoModal(true)}
-            className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-full border border-brand/35 bg-surface/90 px-3.5 text-xs font-semibold text-brand shadow-xl backdrop-blur-xl hover:bg-field transition cursor-pointer"
-            title="Android Auto & AAPS Bolus-Wizard Simulator"
-          >
-            <MonitorSmartphone className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">Auto Demo</span>
-          </button>
-        )}
 
         <button
           type="button"

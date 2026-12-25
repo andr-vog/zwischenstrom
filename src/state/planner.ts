@@ -76,7 +76,6 @@ export interface PlannerState {
   showVehicleModal: boolean;
   showSettingsModal: boolean;
   settingsInitialTab: 'tomtom' | 'networks' | 'livesoc';
-  showAutoDemoModal: boolean;
   showPlanOptionsModal: boolean;
   planOptionsSection: 'routing' | 'charging';
   panelOpen: boolean;
@@ -134,7 +133,6 @@ export function initialState(): PlannerState {
     showVehicleModal: false,
     showSettingsModal: false,
     settingsInitialTab: 'tomtom',
-    showAutoDemoModal: false,
     showPlanOptionsModal: false,
     planOptionsSection: 'routing',
     panelOpen: true,
@@ -195,7 +193,6 @@ export function createPlannerStore(initial = initialState()) {
       setShowVehicleModal: setter('showVehicleModal'),
       setShowSettingsModal: setter('showSettingsModal'),
       setSettingsInitialTab: setter('settingsInitialTab'),
-      setShowAutoDemoModal: setter('showAutoDemoModal'),
       setShowPlanOptionsModal: setter('showPlanOptionsModal'),
       setPlanOptionsSection: setter('planOptionsSection'),
       setPanelOpen: setter('panelOpen'),

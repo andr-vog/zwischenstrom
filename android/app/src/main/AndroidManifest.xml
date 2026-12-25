@@ -55,16 +55,5 @@
                 <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
         </service>
-
-        <!-- Local AAPS / xDrip+ / GlucoDataHandler CGM Broadcast Receiver (works offline in tunnels!) -->
-        <receiver
-            android:name=".glucose.GlucoseBroadcastReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.eveningoutpost.dexdrip.BgEstimate" />
-                <action android:name="info.nightscout.androidaps.status" />
-                <action android:name="de.michelinside.glucodatahandler.GLUCODATA" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

@@ -4,10 +4,7 @@ Native Kotlin Android-Auto-App (`androidx.car.app`, Kategorie `NAVIGATION`) als 
 
 - **Dynamische EV-Ladeplanung direkt im Auto-Display:** Liest Live-GPS + BLE-OBD2 (z. B. WiCAN Pro / OBDLink CX) oder Server-Telemetrie und plant Ladestopps automatisch über `POST /api/active-route/replan` um, wenn der Live-SoC deutlich vom Plan abweicht.
 - **Live-Lade-Assistent:** Zeigt während des Ladens Fortschritt, Restzeit (inkl. Ladekurven-Taper) und ein Android-Auto-Alert-Banner, sobald genug geladen ist.
-- **Optionales CGM-HUD (AAPS / xDrip+ / GlucoDataHandler / Nightscout):** Dauerhaftes Blutzucker-HUD direkt auf der `NavigationTemplate`-Zeichenfläche (läuft parallel zu Musik/Radio im Coolwalk-Split-Screen) + Hypo-Banner + optionaler Bolus-Wizard (direkte Insulin-Abgabe ist standardmäßig **aus**).
 - **Experimenteller Cockpit-/HUD-Sync:** Speist Infos über `NavigationManager.updateTrip()` in den Kombiinstrument-/HUD-Kanal ein (am Auto-Screen jederzeit umschaltbar).
-
-> **⚠️ Medizinischer Hinweis:** Die optionalen CGM-/AAPS-Funktionen sind ein nicht-zertifiziertes Open-Source-DIY-Projekt ohne Gewährleistung. Nutzung vollständig auf eigene Verantwortung (siehe [`../LICENSE`](../LICENSE)).
 
 ---
 

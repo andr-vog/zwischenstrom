@@ -35,12 +35,7 @@ it('keeps domain, server, client and view dependencies separate', () => {
         (/^src\/(state|features|lib)\//.test(file) &&
           /^src\/(panels|components|App)\b/.test(dep)) ||
         (/^src\/(state|lib)\//.test(file) && dep.startsWith('src/features/')) ||
-        (file.startsWith('server/planning/') && dep.startsWith('server/routes/')) ||
-        // The bolus demo is a separate module, loaded lazily behind the developer switch.
-        (dep.startsWith('src/bolus/') &&
-          !file.startsWith('src/bolus/') &&
-          file !== 'src/panels/Dialogs.tsx') ||
-        (file.startsWith('src/bolus/') && /^src\/(panels|features|state|App)\b/.test(dep))
+        (file.startsWith('server/planning/') && dep.startsWith('server/routes/'))
       ) {
         violations.push(file + ' -> ' + dep);
       }

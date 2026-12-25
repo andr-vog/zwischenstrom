@@ -28,7 +28,7 @@
 - **Dynamic Charging Replanning & Live Charging Assistant:** Monitors live GPS + SoC (BLE WiCAN Pro / OBD2 / Home Assistant / EVCC) and automatically adapts charging stops on the fly when consumption drifts, suggests 1-tap alternatives if a station is full, and displays live time-to-continue while charging.
 - **Self-Calibrating Consumption:** Learns your real-world efficiency from recorded drives across temperature bands (`< 5 °C`, `5–20 °C`, `> 20 °C`) and segment-level drag/rolling/HVAC regression.
 - **Zero-Key Default + Optional Free Live APIs:** Works immediately with OSRM + Open-Meteo + OpenStreetMap Overpass. Optionally add free API keys for **TomTom** (live traffic & live stall availability), **E-Control Austria** (official ad-hoc prices), or **OpenChargeMap**.
-- **Export & Android Auto:** 1-click handoff to Google Maps, Apple Maps, GPX, installable PWA, plus a native Kotlin **Android Auto** app (`android/`) with live BLE OBD2, dynamic replanning, and optional AAPS/Nightscout CGM HUD.
+- **Export & Android Auto:** 1-click handoff to Google Maps, Apple Maps, GPX, installable PWA, plus a native Kotlin **Android Auto** app (`android/`) with live BLE OBD2 and dynamic replanning.
 
 ---
 
@@ -92,7 +92,7 @@ Ein kostenloser, datenschutzfreundlicher **Open-Source-EV-Routenplaner zum Selbs
 - **Dynamische Ladeplanung & Live-Lade-Assistent:** Passt Ladestopps unterwegs im Hintergrund an, wenn Live-SoC (OBD2/WiCAN/Home Assistant/EVCC) oder Route vom Plan abweichen; warnt bei voll belegten Ladeparks mit 1-Tap-Alternative und zeigt beim Laden Live-Restzeit sowie „Genug geladen“-Signal.
 - **Lernendes Verbrauchsmodell:** Kalibriert dein Fahrzeug automatisch anhand echter Fahrten (inkl. Temperaturbereiche < 5 °C, 5–20 °C, > 20 °C und Segment-Regression).
 - **Sofort lauffähig ohne API-Key:** OSRM + Open-Meteo (Wetter & Höhenprofil) + OpenStreetMap Overpass funktionieren direkt ohne Registrierung.
-- **Native Android-Auto-App (`android/`):** Direkt im Auto-Display mit Live-OBD2 (BLE WiCAN Pro / OBDLink CX), dynamischer Umplanung, Live-Lade-Assistent und optionalem **AAPS / Nightscout CGM-HUD** (siehe [`android/README.md`](android/README.md)).
+- **Native Android-Auto-App (`android/`):** Direkt im Auto-Display mit Live-OBD2 (BLE WiCAN Pro / OBDLink CX), dynamischer Umplanung und Live-Lade-Assistent (siehe [`android/README.md`](android/README.md)).
 
 ### CI-Checks lokal ausführen
 
@@ -133,10 +133,9 @@ The vehicle catalog lives in [`shared/vehicleCatalog.ts`](shared/vehicleCatalog.
 
 ---
 
-## ⚠️ Disclaimer (Road Safety & Optional CGM / AAPS Module)
+## ⚠️ Disclaimer (Road Safety)
 
 - **Road Safety:** Only operate settings, replanning, and trip reviews while parked. All consumption, range, and arrival SoC numbers are physics estimates without guarantee — always verify actual range and charging options in your vehicle.
-- **Medical Disclaimer (Android Auto CGM / Bolus Wizard):** The optional CGM display (AAPS / xDrip+ / Nightscout) and experimental Bolus Wizard in `android/` are a **community open-source DIY tool** and **not a certified medical device**. Direct insulin delivery is **disabled by default** (explicit opt-in with safety guards). Never make therapy or dosing decisions blindly based on this software. **Use entirely at your own risk** (see [`LICENSE`](LICENSE)).
 
 ---
 

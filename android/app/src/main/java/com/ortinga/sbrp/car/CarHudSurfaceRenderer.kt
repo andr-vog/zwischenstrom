@@ -12,21 +12,16 @@ import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
-import com.ortinga.sbrp.model.AppPreferences
 import com.ortinga.sbrp.model.EvRouteSummary
-import com.ortinga.sbrp.model.GlucoseReading
-import com.ortinga.sbrp.model.GlucoseTrend
 import com.ortinga.sbrp.route.CarDynamicPlanner
 
 /**
- * Draws directly onto the Android Auto NavigationTemplate Surface (12.9" VW ID.3 display):
+ * Draws directly onto the Android Auto NavigationTemplate Surface:
  * - Dark high-contrast EV corridor canvas
- * - Large, unmistakable AAPS / Nightscout Blood Glucose HUD overlay (always visible alongside media apps!)
- * - ID.3 Battery SoC & Next Fast Charger pill
+ * - Battery SoC & Next Fast Charger pill
  */
 class CarHudSurfaceRenderer(
     private val carContext: CarContext,
-    private val prefs: AppPreferences,
 ) : SurfaceCallback {
 
     private var surface: Surface? = null
@@ -34,15 +29,13 @@ class CarHudSurfaceRenderer(
     private var width: Int = 0
     private var height: Int = 0
 
-    private var currentGlucose: GlucoseReading? = null
     private var currentRoute: EvRouteSummary? = null
 
     fun attach() {
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(this)
     }
 
-    fun updateState(glucose: GlucoseReading?, route: EvRouteSummary?) {
-        currentGlucose = glucose
+    fun updateState(route: EvRouteSummary?) {
         currentRoute = route
         renderFrame()
     }
@@ -79,7 +72,6 @@ class CarHudSurfaceRenderer(
 
         try {
             drawBackgroundAndRoute(canvas)
-            drawGlucoseHudCard(canvas)
             drawBatteryCard(canvas)
         } finally {
             targetSurface.unlockCanvasAndPost(canvas)
@@ -152,87 +144,6 @@ class CarHudSurfaceRenderer(
         canvas.drawCircle(width * 0.30f, height * 0.67f, 11f, carDot)
     }
 
-    private fun drawGlucoseHudCard(canvas: Canvas) {
-        val rightEdge = if (visibleArea.right > 0) visibleArea.right.toFloat() else width.toFloat()
-        val topEdge = if (visibleArea.top > 0) visibleArea.top.toFloat() else 0f
-
-        val cardW = 310f
-        val cardH = 156f
-        val margin = 24f
-        val rect = RectF(
-            rightEdge - cardW - margin,
-            topEdge + margin,
-            rightEdge - margin,
-            topEdge + margin + cardH,
-        )
-
-        val reading = currentGlucose
-        val isHypo = reading != null && reading.mgDl <= prefs.lowThresholdMgDl
-        val isFastDropNearLow = reading != null &&
-            reading.mgDl <= prefs.lowThresholdMgDl + 20 &&
-            (reading.trend == GlucoseTrend.SINGLE_DOWN || reading.trend == GlucoseTrend.DOUBLE_DOWN)
-        val isHyper = reading != null && reading.mgDl >= prefs.highThresholdMgDl
-
-        val bgColor = when {
-            reading == null -> Color.parseColor("#1e293b")
-            isHypo -> Color.parseColor("#e11d48")
-            isFastDropNearLow || isHyper -> Color.parseColor("#f59e0b")
-            else -> Color.parseColor("#059669")
-        }
-        val fgColor = if (isFastDropNearLow || isHyper) Color.parseColor("#020617") else Color.WHITE
-
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(180, 255, 255, 255)
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-        }
-        canvas.drawRoundRect(rect, 26f, 26f, bgPaint)
-        canvas.drawRoundRect(rect, 26f, 26f, borderPaint)
-
-        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = fgColor
-            textSize = 22f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            alpha = 225
-        }
-        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = fgColor
-            textSize = 68f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = fgColor
-            textSize = 23f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-
-        if (reading == null) {
-            canvas.drawText("AAPS / CGM", rect.left + 22f, rect.top + 38f, labelPaint)
-            canvas.drawText("--", rect.left + 22f, rect.top + 108f, valuePaint)
-            canvas.drawText("Warte auf Wert...", rect.left + 22f, rect.bottom - 18f, subPaint)
-            return
-        }
-
-        val unitStr = if (prefs.useMmol) "mmol/L" else "mg/dL"
-        val ageMin = reading.ageMinutes()
-        canvas.drawText("${reading.source} • vor ${ageMin}m", rect.left + 22f, rect.top + 36f, labelPaint)
-        canvas.drawText(
-            "${reading.formattedValue(prefs.useMmol)} ${reading.trend.arrow}",
-            rect.left + 20f,
-            rect.top + 104f,
-            valuePaint,
-        )
-
-        val iobPart = reading.iobUnits?.let { " • IOB ${String.format("%.1f", it)}U" } ?: ""
-        canvas.drawText(
-            "${reading.formattedDelta(prefs.useMmol)} $unitStr$iobPart",
-            rect.left + 22f,
-            rect.bottom - 18f,
-            subPaint,
-        )
-    }
-
     private fun drawBatteryCard(canvas: Canvas) {
         val route = currentRoute ?: return
         val rightEdge = if (visibleArea.right > 0) visibleArea.right.toFloat() else width.toFloat()
@@ -291,7 +202,7 @@ class CarHudSurfaceRenderer(
         }
 
         canvas.drawText(
-            "ID.3 Akku: ${route.currentSocPct}% → Ziel ${route.arrivalSocPct}%",
+            "Akku: ${route.currentSocPct}% → Ziel ${route.arrivalSocPct}%",
             rect.left + 18f,
             rect.top + 38f,
             mainPaint,

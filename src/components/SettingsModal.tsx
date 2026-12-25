@@ -25,7 +25,6 @@ import type {
 import { Switch } from './Controls';
 import { apiFetch, readJson } from '../lib/apiClient';
 import { ServerAccessSection } from './settings/ServerAccessSection';
-import { setDevMode, useDevModeSetting } from '../lib/devMode';
 import { useDialog } from '../lib/useDialog';
 
 interface SettingsModalProps {
@@ -332,7 +331,6 @@ export function SettingsModal({
               </div>
 
               <ServerAccessSection />
-              <DevModeSwitch />
               {/* 1. TomTom Section */}
               <div className="rounded-2xl bg-card p-4 space-y-3">
                 <div>
@@ -987,31 +985,5 @@ Content-Type: application/json
         </div>
       </div>
     </div>
-  );
-}
-
-function DevModeSwitch() {
-  const { t } = useI18n();
-  const on = useDevModeSetting();
-  return (
-    <label className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-card p-4">
-      <span>
-        <span className="block text-sm font-semibold text-white">
-          {t('Entwickler-Funktionen', 'Developer Features')}
-        </span>
-        <span className="block text-slate-400">
-          {t(
-            'Zeigt den Android-Auto- und Bolus-Simulator in der Werkzeugleiste.',
-            'Shows the Android Auto & Bolus simulator in the toolbar.',
-          )}
-        </span>
-      </span>
-      <input
-        type="checkbox"
-        checked={on}
-        onChange={(e) => setDevMode(e.target.checked)}
-        className="h-5 w-5 accent-[var(--brand-fill)]"
-      />
-    </label>
   );
 }

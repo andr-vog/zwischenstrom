@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +36,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -51,10 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.ortinga.sbrp.glucose.GlucoseRepository
 import com.ortinga.sbrp.model.AppPreferences
-import com.ortinga.sbrp.model.GlucoseReading
-import com.ortinga.sbrp.model.GlucoseTrend
 import com.ortinga.sbrp.obd.ObdRepository
 import com.ortinga.sbrp.route.SbrpApiClient
 import kotlinx.coroutines.launch
@@ -83,7 +78,6 @@ class MainActivity : ComponentActivity() {
 private fun CompanionSetupScreen(prefs: AppPreferences) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val glucose by GlucoseRepository.latestGlucose.collectAsState()
     val obdReading by ObdRepository.reading.collectAsState()
     val obdConnected by ObdRepository.connected.collectAsState()
     val obdStatus by ObdRepository.statusText.collectAsState()
@@ -92,13 +86,6 @@ private fun CompanionSetupScreen(prefs: AppPreferences) {
     var cfClientId by remember { mutableStateOf(prefs.cfAccessClientId) }
     var cfClientSecret by remember { mutableStateOf(prefs.cfAccessClientSecret) }
     var apiToken by remember { mutableStateOf(prefs.apiToken) }
-    var nightscoutUrl by remember { mutableStateOf(prefs.nightscoutUrl) }
-    var nightscoutToken by remember { mutableStateOf(prefs.nightscoutToken) }
-    var useMmol by remember { mutableStateOf(prefs.useMmol) }
-    var lowThreshold by remember { mutableStateOf(prefs.lowThresholdMgDl.toString()) }
-    var directInsulinEnabled by remember { mutableStateOf(prefs.directInsulinDeliveryEnabled) }
-    var maxCarBolus by remember { mutableStateOf(prefs.maxCarBolusUnits.toString()) }
-    var showInsulinWarningDialog by remember { mutableStateOf(false) }
     var cockpitSync by remember { mutableStateOf(prefs.cockpitHudSyncEnabled) }
     var dynamicAutoReplan by remember { mutableStateOf(prefs.dynamicAutoReplanEnabled) }
     var obdDeviceQuery by remember { mutableStateOf(prefs.obdDeviceQuery) }
@@ -130,59 +117,9 @@ private fun CompanionSetupScreen(prefs: AppPreferences) {
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "Begleit-App für Android Auto (Ortinga Drive EV-Planung + optional AAPS / xDrip+ / GlucoDataHandler / Nightscout)",
+            text = "Begleit-App für Android Auto (Ortinga Drive EV-Planung)",
             style = MaterialTheme.typography.bodySmall,
         )
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Aktueller CGM-Status", fontWeight = FontWeight.SemiBold)
-                if (glucose != null) {
-                    val g = glucose!!
-                    val unit = if (useMmol) "mmol/L" else "mg/dL"
-                    Text(
-                        text = "${g.formattedValue(useMmol)} ${g.trend.arrow} $unit (${g.formattedDelta(useMmol)}) • ${g.source}",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                } else {
-                    Text("Noch kein Wert empfangen — warte auf AAPS / xDrip+ / Nightscout.")
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        GlucoseRepository.publish(
-                            GlucoseReading(
-                                mgDl = 114.0,
-                                deltaMgDl = 2.0,
-                                trend = GlucoseTrend.FLAT,
-                                timestampMs = System.currentTimeMillis(),
-                                iobUnits = 1.2,
-                                cobGrams = 15.0,
-                                source = "Test-AAPS",
-                            ),
-                        )
-                    }) {
-                        Text("Test: 114 →")
-                    }
-                    OutlinedButton(onClick = {
-                        GlucoseRepository.publish(
-                            GlucoseReading(
-                                mgDl = 68.0,
-                                deltaMgDl = -9.0,
-                                trend = GlucoseTrend.SINGLE_DOWN,
-                                timestampMs = System.currentTimeMillis(),
-                                iobUnits = 2.1,
-                                cobGrams = 0.0,
-                                source = "Test-Hypo",
-                            ),
-                        )
-                    }) {
-                        Text("Test: Hypo 68 ↓")
-                    }
-                }
-            }
-        }
 
         LocationPermissionCard()
 
@@ -270,40 +207,12 @@ private fun CompanionSetupScreen(prefs: AppPreferences) {
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
-            value = nightscoutUrl,
-            onValueChange = { nightscoutUrl = it },
-            label = { Text("Nightscout URL (Fallback, optional)") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = nightscoutToken,
-            onValueChange = { nightscoutToken = it },
-            label = { Text("Nightscout Token (optional)") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = lowThreshold,
-            onValueChange = { lowThreshold = it },
-            label = { Text("Hypo-Warnschwelle (mg/dL)") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Einheit mmol/L statt mg/dL")
-            Switch(checked = useMmol, onCheckedChange = { useMmol = it })
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("VW ID.Cockpit / HUD-Sync (experimentell)")
+            Text("Cockpit- / HUD-Sync (experimentell)")
             Switch(checked = cockpitSync, onCheckedChange = { cockpitSync = it })
         }
 
@@ -322,114 +231,17 @@ private fun CompanionSetupScreen(prefs: AppPreferences) {
             Switch(checked = dynamicAutoReplan, onCheckedChange = { dynamicAutoReplan = it })
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            "Direkte Insulin-Abgabe im Auto",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            if (directInsulinEnabled) {
-                                "AKTIV: Bolus-Wizard darf nach 2-Schritt-Bestätigung Bolus + KH senden."
-                            } else {
-                                "AUS (Standard): Es werden nur Kohlenhydrate (KH) erfasst, kein Insulin."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Switch(
-                        checked = directInsulinEnabled,
-                        onCheckedChange = { wantEnable ->
-                            if (wantEnable) {
-                                showInsulinWarningDialog = true
-                            } else {
-                                directInsulinEnabled = false
-                                prefs.directInsulinDeliveryEnabled = false
-                            }
-                        },
-                    )
-                }
-
-                if (directInsulinEnabled) {
-                    OutlinedTextField(
-                        value = maxCarBolus,
-                        onValueChange = { maxCarBolus = it },
-                        label = { Text("Max. Auto-Bolus Limit (U, 0.5–15.0)") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-
-        if (showInsulinWarningDialog) {
-            AlertDialog(
-                onDismissRequest = { showInsulinWarningDialog = false },
-                title = { Text("Direkte Insulin-Abgabe aktivieren?") },
-                text = {
-                    Text(
-                        "Wenn aktiviert, kann der Bolus-Wizard in Android Auto nach 2-Schritt-Bestätigung " +
-                            "einen Bolus an Nightscout/AAPS senden.\n\n" +
-                            "Sicherheits-Sperren bleiben immer aktiv: frischer BZ (<15 Min.), aktueller IOB, " +
-                            "geladenes AAPS-Profil, Hypo-Sperre, Max-Bolus-Limit & 2-Min.-Duplikatschutz. " +
-                            "Verwendung auf eigene Verantwortung.",
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            directInsulinEnabled = true
-                            prefs.directInsulinDeliveryEnabled = true
-                            showInsulinWarningDialog = false
-                        },
-                    ) {
-                        Text("Verstanden & aktivieren")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showInsulinWarningDialog = false }) {
-                        Text("Abbrechen")
-                    }
-                },
-            )
-        }
-
         Button(
             onClick = {
                 prefs.backendUrl = backendUrl
                 prefs.cfAccessClientId = cfClientId
                 prefs.cfAccessClientSecret = cfClientSecret
                 prefs.apiToken = apiToken
-                prefs.nightscoutUrl = nightscoutUrl
-                prefs.nightscoutToken = nightscoutToken
-                prefs.useMmol = useMmol
-                prefs.lowThresholdMgDl = lowThreshold.toIntOrNull() ?: 75
-                prefs.directInsulinDeliveryEnabled = directInsulinEnabled
-                prefs.maxCarBolusUnits = maxCarBolus.replace(",", ".").toDoubleOrNull() ?: 6.0
                 prefs.cockpitHudSyncEnabled = cockpitSync
                 prefs.dynamicAutoReplanEnabled = dynamicAutoReplan
                 prefs.obdDeviceQuery = obdDeviceQuery
                 prefs.obdAutoConnect = obdAutoConnect
                 statusMessage = "Gespeichert!"
-
-                if (nightscoutUrl.isNotBlank()) {
-                    scope.launch {
-                        val res = GlucoseRepository.pollNightscout(prefs)
-                        statusMessage = if (res.isSuccess) {
-                            "Gespeichert & Nightscout live geladen!"
-                        } else {
-                            "Gespeichert (Nightscout: ${res.exceptionOrNull()?.message})"
-                        }
-                    }
-                }
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
