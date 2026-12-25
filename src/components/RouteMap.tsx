@@ -1,3 +1,4 @@
+import { isWideLayout, pageZoom } from '../lib/phoneZoom';
 import maplibregl from 'maplibre-gl';
 import {
   Flag,
@@ -136,7 +137,7 @@ export function RouteMap({
     for (const [lng, lat] of targetPlan.geometry) {
       bounds.extend([lng, lat]);
     }
-    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+    const isDesktop = isWideLayout();
     map.fitBounds(bounds, {
       padding: {
         top: 84,
@@ -144,7 +145,7 @@ export function RouteMap({
         bottom: isDesktop
           ? 72
           : sheetLevel === 1
-            ? Math.round(window.innerHeight * 0.48) + 16
+            ? Math.round((window.innerHeight / pageZoom()) * 0.48) + 16
             : 108,
         left: isDesktop && panelOpen ? 448 : 64,
       },
@@ -316,8 +317,12 @@ export function RouteMap({
       zoom: Math.max(13, map.getZoom()),
       padding: {
         top: 65,
-        bottom: window.innerWidth < 1024 ? (sheetLevel === 0 ? 85 : window.innerHeight * 0.48) : 30,
-        left: window.innerWidth >= 1024 && panelOpen ? 430 : 0,
+        bottom: !isWideLayout()
+          ? sheetLevel === 0
+            ? 85
+            : (window.innerHeight / pageZoom()) * 0.48
+          : 30,
+        left: isWideLayout() && panelOpen ? 430 : 0,
         right: 0,
       },
       duration: 600,
