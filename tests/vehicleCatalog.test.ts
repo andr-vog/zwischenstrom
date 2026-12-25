@@ -3,6 +3,7 @@ import { simulateChargingSession } from '../shared/physics.js';
 import {
   filterVehicleCatalog,
   toVehicleProfile,
+  withCorrectedChargingData,
   VEHICLE_CATALOG,
   VEHICLE_CATALOG_BRANDS,
 } from '../shared/vehicleCatalog.js';
@@ -47,6 +48,49 @@ describe('Open-source EV vehicle catalog', () => {
       expect(sim.chargeTimeMin, `${v.name} 10-80% time`).toBeGreaterThanOrEqual(12);
       expect(sim.chargeTimeMin, `${v.name} 10-80% time`).toBeLessThanOrEqual(60);
     }
+  });
+
+  const minutes = (id: string, from: number, to: number) =>
+    simulateChargingSession(
+      VEHICLE_CATALOG.find((v) => v.id === id)!,
+      from,
+      to,
+      400,
+      20,
+      true,
+    ).chargeTimeMin;
+
+  it('charges the Elroq 85 with 175 kW like the ADAC measured it', () => {
+    const id = 'skoda-elroq-85-175kw-nmc';
+    expect(Math.abs(minutes(id, 10, 37) - 10)).toBeLessThan(1);
+    expect(Math.abs(minutes(id, 10, 57) - 20)).toBeLessThan(1);
+    expect(Math.abs(minutes(id, 10, 76) - 30)).toBeLessThan(1);
+    expect(Math.abs(minutes(id, 10, 80) - 32.7)).toBeLessThan(1);
+  });
+
+  it('corrects the old charging data in a saved Elroq 85 and nothing else', () => {
+    const current = toVehicleProfile(
+      VEHICLE_CATALOG.find((v) => v.id === 'skoda-elroq-85-77-nmc')!,
+    );
+    const powers = [160, 175, 165, 132, 90, 68, 40, 14];
+    const saved = {
+      ...current,
+      name: 'Mein Auto',
+      hasHeatPump: false,
+      consumptionAdjustmentPct: 10,
+      maxDcPowerKw: 175,
+      chargingCurve: [0, 10, 30, 50, 70, 80, 90, 100].map((soc, i) => ({
+        soc,
+        powerKw: powers[i],
+      })),
+    };
+    expect(withCorrectedChargingData([saved])[0]).toEqual({
+      ...saved,
+      maxDcPowerKw: 135,
+      chargingCurve: current.chargingCurve,
+    });
+    const own = { ...saved, chargingCurve: saved.chargingCurve.slice(1) };
+    expect(withCorrectedChargingData([own])[0]).toBe(own);
   });
 
   it('matches the published 28 min for 10-80 % on the Škoda Elroq 85', () => {

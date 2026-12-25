@@ -11,9 +11,9 @@ import type {
   StationNote,
   VehicleProfile,
 } from '../../shared/types';
-import { DEFAULT_VEHICLES } from '../../shared/vehicles';
 import {
   recordProfileDeletion,
+  START_VEHICLES,
   saveActiveVehicleId,
   saveCalibrationHistory,
   saveSavedPlans,
@@ -82,10 +82,10 @@ export function useTripActions({
   };
 
   const resetVehicles = () => {
-    setVehicles(DEFAULT_VEHICLES);
-    saveVehicles(DEFAULT_VEHICLES);
-    setActiveVehicleId(DEFAULT_VEHICLES[0].id);
-    saveActiveVehicleId(DEFAULT_VEHICLES[0].id);
+    setVehicles(START_VEHICLES);
+    saveVehicles(START_VEHICLES);
+    setActiveVehicleId(START_VEHICLES[0].id);
+    saveActiveVehicleId(START_VEHICLES[0].id);
   };
 
   const isCurrentPlanSaved = plan && savedPlans.some((sp) => sameJourney(sp, plan));
