@@ -5,6 +5,7 @@ import { TripSummary } from '../src/components/TripSummary';
 import { advanceTrack } from '../shared/tracking';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { roundTripCandidates, visitDistances, itinerary, routeStatus } from '../shared/journey';
+import { minutesToDestination } from '../shared/journey';
 import { optimizeChargingStops } from '../shared/optimizer';
 import { DEFAULT_VEHICLES } from '../shared/vehicles';
 import { DEFAULT_TRIP_OPTIONS as opts } from '../src/lib/storage';
@@ -148,15 +149,44 @@ describe('Round trips', () => {
       '47.000000,15.000000',
     );
   });
+  it('does not count the stay or a charge at the turning point as time on the way', () => {
+    // Stays and stops are rounded to 0.1 km, the turning point is not.
+    const base = loop();
+    const plan = {
+      ...base,
+      stays: [{ distanceFromStartKm: 18.9, minutes: 240 }],
+      chargingStops: [
+        { station: via, distanceFromStartKm: 18.9, chargeTimeMin: 20, overheadTimeMin: 5 },
+      ],
+    } as unknown as RoutePlanResponse;
+    const drive = (plan.summary.drivingTimeMin * 19) / plan.summary.totalDistanceKm;
+    expect(minutesToDestination(plan)).toBeCloseTo(drive, 5);
+    const earlier = {
+      ...plan,
+      chargingStops: [
+        { station: via, distanceFromStartKm: 10, chargeTimeMin: 20, overheadTimeMin: 5 },
+      ],
+    } as unknown as RoutePlanResponse;
+    expect(minutesToDestination(earlier)).toBeCloseTo(drive + 25, 5);
+  });
   it('leads to a charger at the end of the trip past the planned stops', () => {
     const charger = { label: 'Lader am Ziel', lat: 47.001, lng: 15.201 };
     const plan = { ...loop(), roundTrip: false };
     const params = new URL(buildGoogleMapsUrl(plan, [], charger)).searchParams;
     expect(params.get('destination')).toBe('47.001000,15.201000');
     expect(params.get('waypoints')).toBe('47.000000,15.100000');
-    // A round trip ends at home, so the destination stays in as a stop.
-    const round = new URL(buildGoogleMapsUrl(loop(), [], charger)).searchParams;
-    expect(round.get('waypoints')).toContain('47.000000,15.200000');
+    // On a round trip the charger takes the place of the turning point; the way back is left out.
+    const back = {
+      station: { name: 'Rückweg', lat: 47, lng: 15.05 },
+      distanceFromStartKm: 40,
+    } as unknown as RoutePlanResponse['chargingStops'][number];
+    const trip = { ...loop(), chargingStops: [back] };
+    const round = new URL(buildGoogleMapsUrl(trip, [], charger)).searchParams;
+    expect(round.get('destination')).toBe('47.001000,15.201000');
+    expect(round.get('waypoints')).toBe('47.000000,15.100000');
+    expect(new URL(buildGoogleMapsUrl(trip)).searchParams.get('waypoints')).toContain(
+      '47.000000,15.050000',
+    );
   });
   it('retains stops in links without exporting private settings', () => {
     vi.stubGlobal('window', { location: { origin: 'https://example.org', pathname: '/' } });
@@ -297,6 +327,19 @@ describe('Navigation actions in rendered results', () => {
     );
     const plan = { ...journey(30), chargingStops: long.chargingStops };
     expect(render('ready', false, plan)).not.toMatch(/Beste Karte|Chargeprice|€/);
+  });
+  it('offers destination chargers at the turning point of a round trip', () => {
+    const search = 'Lader am Ziel suchen';
+    const oneWay = render('ready');
+    expect(oneWay.split(search)).toHaveLength(2);
+    expect(oneWay.indexOf(search)).toBeGreaterThan(oneWay.indexOf('Ankommen mit mindestens'));
+    const round = render('ready', false, loop());
+    expect(round.split(search)).toHaveLength(2);
+    // Inside the card of the turning point: after its name, before the drive back to the via.
+    const turn = round.indexOf('<strong>Ziel</strong>');
+    expect(turn).toBeGreaterThan(-1);
+    expect(round.indexOf(search)).toBeGreaterThan(turn);
+    expect(round.indexOf(search)).toBeLessThan(round.lastIndexOf('<strong>Café, Ost</strong>'));
   });
   it('offers navigation and export for current, valid plans', () => {
     const html = render('ready');

@@ -3,8 +3,21 @@ import type { LatLng, RoutePlanResponse } from '../../shared/types';
 import { getLanguage } from './i18n';
 import { isSameSpot } from './places';
 
-function buildSortedIntermediateCoords(plan: RoutePlanResponse): string[] {
-  return itinerary(plan).map(({ place }) => place.lat.toFixed(6) + ',' + place.lng.toFixed(6));
+function buildSortedIntermediateCoords(visits: ReturnType<typeof itinerary>): string[] {
+  return visits.map(({ place }) => place.lat.toFixed(6) + ',' + place.lng.toFixed(6));
+}
+
+/**
+ * The stops on the way of a Google Maps link. With an end of its own, a round trip stops short of
+ * the turning point: that end takes its place and the way back is left out.
+ */
+export function googleMapsVisits(plan: RoutePlanResponse, ownEnd: boolean) {
+  const visits = itinerary(plan);
+  if (!ownEnd || !plan.roundTrip) return visits;
+  return visits.slice(
+    0,
+    visits.findIndex((v) => v.stopIndex < 0 && v.place === plan.destination),
+  );
 }
 
 /** Names the place input gives to the position of the device. */
@@ -38,10 +51,13 @@ export function buildGoogleMapsUrl(
   plan: RoutePlanResponse,
   known: KnownPlace[] = [],
   /** Where the trip ends instead, for example a charger next to the destination. */
-  end: KnownPlace = plan.roundTrip ? plan.origin : plan.destination,
+  end?: KnownPlace,
 ): string {
   const origin = forGoogleMaps(plan.origin, known);
-  const destination = forGoogleMaps(end, known);
+  const destination = forGoogleMaps(
+    end ?? (plan.roundTrip ? plan.origin : plan.destination),
+    known,
+  );
   const params = new URLSearchParams({
     api: '1',
     ...(DEVICE_POSITION_LABELS.includes(plan.origin.label) ? {} : { origin }),
@@ -49,7 +65,7 @@ export function buildGoogleMapsUrl(
     travelmode: 'driving',
   });
 
-  const midpoints = buildSortedIntermediateCoords(plan);
+  const midpoints = buildSortedIntermediateCoords(googleMapsVisits(plan, Boolean(end)));
   if (midpoints.length > 0) {
     params.set('waypoints', midpoints.join('|'));
   }
@@ -60,7 +76,7 @@ export function buildGoogleMapsUrl(
 export function buildAppleMapsUrl(plan: RoutePlanResponse): string {
   const saddr = `${plan.origin.lat.toFixed(6)},${plan.origin.lng.toFixed(6)}`;
   const destPt = plan.roundTrip ? plan.origin : plan.destination;
-  const midpoints = buildSortedIntermediateCoords(plan);
+  const midpoints = buildSortedIntermediateCoords(itinerary(plan));
   const stops = [...midpoints, `${destPt.lat.toFixed(6)},${destPt.lng.toFixed(6)}`];
   const daddr = stops.join('+to:');
   return `https://maps.apple.com/?saddr=${encodeURIComponent(saddr)}&daddr=${daddr}&dirflg=d`;
