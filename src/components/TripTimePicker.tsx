@@ -1,8 +1,9 @@
 import { CalendarClock } from 'lucide-react';
-import type { TripOptions } from '../../shared/types';
+import { isLaterDeparture, type TripStart, withTripTime } from '../../shared/tracking';
 import { useI18n } from '../lib/i18n';
+import { PillSlider } from './Controls';
 
-type TripTime = Pick<TripOptions, 'departureTimeIso' | 'arrivalTimeIso'>;
+type TripTime = Omit<TripStart, 'startSocPct'>;
 
 function toDatetimeLocalValue(iso?: string): string {
   if (!iso) return '';
@@ -22,10 +23,13 @@ function nextFullHour(minutes: number): string {
 /** Drive now, at a chosen time, or so that the destination is reached in time. */
 export function TripTimePicker({
   value,
+  liveSocPct,
   onChange,
 }: {
-  value: TripTime;
-  onChange: (next: TripTime) => void;
+  value: TripStart;
+  /** What the car reports, if the reading is recent enough to plan with. */
+  liveSocPct?: number;
+  onChange: (next: TripStart) => void;
 }) {
   const { t } = useI18n();
   const mode = value.arrivalTimeIso ? 'arrival' : value.departureTimeIso ? 'departure' : 'now';
@@ -34,6 +38,15 @@ export function TripTimePicker({
     departureTimeIso: kind === 'departure' ? iso : undefined,
     arrivalTimeIso: kind === 'arrival' ? iso : undefined,
   });
+  const changeTime = (next: TripTime) =>
+    onChange(withTripTime(value, next, liveSocPct, Date.now()));
+  const setLevel = (startSocPct: number) =>
+    onChange({
+      departureTimeIso: value.departureTimeIso,
+      arrivalTimeIso: value.arrivalTimeIso,
+      startSocPct,
+    });
+  const levelLabel = t('Ladestand bei Abfahrt', 'Charge level at departure');
   const modes = [
     {
       id: 'now',
@@ -62,7 +75,7 @@ export function TripTimePicker({
               key={id}
               type="button"
               aria-pressed={mode === id}
-              onClick={() => onChange(next())}
+              onClick={() => changeTime(next())}
               className="h-9 rounded-full font-semibold text-slate-300 transition cursor-pointer hover:text-white aria-pressed:bg-inverse aria-pressed:text-on-inverse"
             >
               {label}
@@ -82,10 +95,46 @@ export function TripTimePicker({
           onChange={(e) => {
             const at = new Date(e.target.value);
             // An emptied field keeps the last time; "now" has its own button.
-            if (!Number.isNaN(at.getTime())) onChange(timeFor(mode, at.toISOString()));
+            if (!Number.isNaN(at.getTime())) changeTime(timeFor(mode, at.toISOString()));
           }}
           className="h-10 w-full rounded-xl border border-white/10 bg-field px-3 text-sm text-slate-100"
         />
+      )}
+      {isLaterDeparture(time, Date.now()) && (
+        <div className="space-y-1.5 px-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="font-semibold text-white">
+              {levelLabel} <span className="num">{value.startSocPct} %</span>
+            </span>
+            {liveSocPct !== undefined && (
+              <span className="text-[11px] text-slate-400 num">
+                {t(`Auto meldet jetzt ${liveSocPct} %`, `Car reports ${liveSocPct} % now`)}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {[80, 100].map((level) => (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={value.startSocPct === level}
+                onClick={() => setLevel(level)}
+                className="h-9 shrink-0 rounded-full bg-raised px-3 font-semibold text-slate-300 transition cursor-pointer num hover:text-white aria-pressed:bg-inverse aria-pressed:text-on-inverse"
+              >
+                {level} %
+              </button>
+            ))}
+            <div className="min-w-0 flex-1">
+              <PillSlider
+                ariaLabel={levelLabel}
+                value={value.startSocPct}
+                min={10}
+                max={100}
+                onChange={setLevel}
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

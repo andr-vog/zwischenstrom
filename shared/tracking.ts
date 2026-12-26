@@ -1,5 +1,5 @@
 import { haversineDistanceM } from './physics.js';
-import type { LatLng, LiveSocReading, RoutePlanResponse } from './types.js';
+import type { LatLng, LiveSocReading, RoutePlanResponse, TripOptions } from './types.js';
 
 const DRIVING_MAX_AGE_MS = 3 * 60_000;
 // The parked car is polled every 15 minutes, so this allows two missed polls.
@@ -14,6 +14,52 @@ export function freshReading(reading: LiveSocReading | null, now: number) {
 /** A reading that is recent enough to start a plan with it. */
 export function planningReading(reading: LiveSocReading | null, now: number) {
   return validReading(reading, now, PLANNING_MAX_AGE_MS);
+}
+
+/** A departure so far off that the car's current level says little about the start. */
+export function isLaterDeparture(iso: string | undefined, now: number) {
+  return Date.parse(iso ?? '') - now > DEPARTURE_SOON_MS;
+}
+
+export type TripStart = Pick<TripOptions, 'departureTimeIso' | 'arrivalTimeIso' | 'startSocPct'>;
+
+/** New trip time. A level assumed for later gives way to the car's once the trip starts now. */
+export function withTripTime(
+  trip: TripStart,
+  time: Omit<TripStart, 'startSocPct'>,
+  liveSocPct: number | undefined,
+  now: number,
+): TripStart {
+  const leavesLater =
+    isLaterDeparture(trip.departureTimeIso ?? trip.arrivalTimeIso, now) &&
+    !isLaterDeparture(time.departureTimeIso ?? time.arrivalTimeIso, now);
+  return {
+    ...time,
+    startSocPct: leavesLater ? (liveSocPct ?? trip.startSocPct) : trip.startSocPct,
+  };
+}
+
+/**
+ * Keeps the start level in step with the trip time, also when only the clock moved on. A level set
+ * for a later trip must not count as the driver's forever, or the car's would never be taken again.
+ */
+export function followTripTime(input: {
+  reading: LiveSocReading | null;
+  now: number;
+  cardView: string;
+  departureTimeIso?: string;
+  startSocPct: number;
+  lastKnownSocPct: number;
+  wasLater: boolean;
+}) {
+  const { startSocPct, lastKnownSocPct, wasLater } = input;
+  if (isLaterDeparture(input.departureTimeIso, input.now))
+    return { startSocPct, lastKnownSocPct, wasLater: true };
+  // A planned route and a running drive stay as they are until they are left.
+  if (!wasLater || input.cardView === 'result' || input.cardView === 'drive')
+    return { startSocPct, lastKnownSocPct, wasLater };
+  const level = planningReading(input.reading, input.now)?.socPct ?? startSocPct;
+  return { startSocPct: level, lastKnownSocPct: level, wasLater: false };
 }
 
 /**
@@ -31,8 +77,7 @@ export function shouldAdoptSoc(input: {
   if (!planningReading(input.reading, input.now)) return false;
   if (input.cardView === 'result' || input.cardView === 'drive') return false;
   if (input.startSocPct !== input.lastKnownSocPct) return false;
-  const departure = Date.parse(input.departureTimeIso ?? '');
-  return !(departure - input.now > DEPARTURE_SOON_MS);
+  return !isLaterDeparture(input.departureTimeIso, input.now);
 }
 
 function validReading(reading: LiveSocReading | null, now: number, maxAgeMs: number) {

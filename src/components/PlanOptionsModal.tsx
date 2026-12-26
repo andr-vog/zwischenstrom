@@ -29,6 +29,7 @@ import { useI18n } from '../lib/i18n';
 interface PlanOptionsModalProps {
   initialSection?: 'routing' | 'charging';
   options: TripOptions;
+  liveSocPct?: number;
   excludedChargerCount: number;
   onClearExcludedChargers: () => void;
   onApply: (next: TripOptions) => void;
@@ -39,6 +40,7 @@ interface PlanOptionsModalProps {
 export function PlanOptionsModal({
   initialSection = 'routing',
   options,
+  liveSocPct,
   excludedChargerCount,
   onClearExcludedChargers,
   onApply,
@@ -528,7 +530,11 @@ export function PlanOptionsModal({
                 ))}
               </div>
 
-              <TripTimePicker value={draft} onChange={(time) => setDraft({ ...draft, ...time })} />
+              <TripTimePicker
+                value={draft}
+                liveSocPct={liveSocPct}
+                onChange={(time) => setDraft({ ...draft, ...time })}
+              />
 
               {draft.weatherMode === 'seasonal' && (
                 <p className="text-xs text-slate-400">
