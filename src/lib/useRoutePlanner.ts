@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoutePlanRequest, RoutePlanResponse } from '../../shared/types';
-import { LatestRequest } from './planning';
+import { keepChosenRoute, LatestRequest } from './planning';
 import { apiFetch, readJson } from './apiClient';
 import type { TripSession } from './tripSession';
 
 export function useRoutePlanner(restored: TripSession | null = null) {
   const requests = useRef(new LatestRequest());
   const [plan, setPlan] = useState<RoutePlanResponse | null>(restored?.plan ?? null);
+  // The route on screen when a response arrives, which may differ from the one at the request.
+  const shownPlan = useRef(plan);
+  shownPlan.current = plan;
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [plannedInputs, setPlannedInputs] = useState(restored?.plannedInputs ?? '');
@@ -41,10 +44,11 @@ export function useRoutePlanner(restored: TripSession | null = null) {
         !Array.isArray(data.chargingStops)
       )
         throw new Error('Unvollständige Routendaten.');
-      setPlan(data);
+      const next = keepChosenRoute(shownPlan.current, data);
+      setPlan(next);
       setPlannedInputs(inputs);
       setAdjustment(payload.vehicle.consumptionAdjustmentPct);
-      return data;
+      return next;
     } catch (e) {
       if (signal.aborted) return;
       setError(

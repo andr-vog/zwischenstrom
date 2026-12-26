@@ -534,6 +534,8 @@ export interface RoutePlanResponse {
   stays?: PlannedStay[];
   corridorChargers: ChargerStation[];
   alternatives?: RouteAlternativeOption[];
+  /** Set by the app, not the server: the driver picked the shown route (see keepChosenRoute). */
+  driverChosen?: boolean;
   tollAdvisories?: TollAdvisory[];
   subscriptionAdvice?: SubscriptionAdvice[];
   summary: {
