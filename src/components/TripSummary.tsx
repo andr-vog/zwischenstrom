@@ -1,3 +1,4 @@
+import { isLaterDeparture, planningReading } from '../../shared/tracking';
 import { TripReview } from './TripReview';
 import { RouteComparison } from './RouteComparison';
 import type { Measurement, TripCalibration } from '../../shared/calibration';
@@ -240,6 +241,17 @@ export function TripSummary({
       ? clock(eta)
       : `${eta.toLocaleDateString('de-DE', { weekday: 'short' })} ${clock(eta)}`;
   const departsAnotherDay = departureDate.toDateString() !== new Date().toDateString();
+  const carNow = planningReading(reading, Date.now());
+  // For a later departure the start level is an assumption; say what the car has now.
+  const assumedSocNote =
+    carNow &&
+    isLaterDeparture(plan.departureTimeIso ?? departureTimeIso, Date.now()) &&
+    Math.round(carNow.socPct) !== Math.round(summary.startSocPct)
+      ? t(
+          `angenommen, Auto jetzt ${Math.round(carNow.socPct)} %`,
+          `assumed, car now ${Math.round(carNow.socPct)} %`,
+        )
+      : null;
   const departureLabel = [
     departsAnotherDay &&
       departureDate.toLocaleDateString('de-DE', {
@@ -711,6 +723,9 @@ export function TripSummary({
               <div className="text-[11px] text-slate-400 num">
                 {t('Abfahrt', 'Departure')} {departureLabel}
               </div>
+              {assumedSocNote && (
+                <div className="text-[11px] text-slate-400 num">{assumedSocNote}</div>
+              )}
             </div>
             <span
               className={`num shrink-0 rounded-lg border px-2 py-0.5 text-xs font-bold ${socBadgeClass(

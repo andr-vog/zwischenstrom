@@ -1,4 +1,5 @@
 import { PlaceEditorModal } from '../components/PlaceEditorModal';
+import { planningReading } from '../../shared/tracking';
 import { PlanOptionsModal } from '../components/PlanOptionsModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { VehicleModal } from '../components/VehicleModal';
@@ -33,6 +34,7 @@ export function Dialogs({
     origin,
     destination,
     cardView,
+    liveSocReading,
     placeEditor,
     setPlaceEditor,
     excludedChargerIds,
@@ -60,6 +62,7 @@ export function Dialogs({
     'origin',
     'destination',
     'cardView',
+    'liveSocReading',
     'placeEditor',
     'setPlaceEditor',
     'excludedChargerIds',
@@ -111,6 +114,7 @@ export function Dialogs({
           <PlanOptionsModal
             initialSection={planOptionsSection}
             options={options}
+            liveSocPct={planningReading(liveSocReading, Date.now())?.socPct}
             excludedChargerCount={excludedChargerIds.length}
             onClearExcludedChargers={() => setExcludedChargerIds([])}
             onApply={(next) => {

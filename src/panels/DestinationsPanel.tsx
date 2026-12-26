@@ -16,6 +16,7 @@ import {
 import { useRef } from 'react';
 import { PlaceInput } from '../components/PlaceInput';
 import { StayEditor } from '../components/StayEditor';
+import { planningReading } from '../../shared/tracking';
 import { TripTimePicker } from '../components/TripTimePicker';
 import { isSameCoords } from '../lib/places';
 import { useFields } from '../state/planner';
@@ -49,6 +50,7 @@ export function DestinationsPanel({
   const {
     options,
     setOptions,
+    liveSocReading,
     tomtomKey,
     homePlace,
     workPlace,
@@ -71,6 +73,7 @@ export function DestinationsPanel({
   } = useFields(
     'options',
     'setOptions',
+    'liveSocReading',
     'tomtomKey',
     'homePlace',
     'workPlace',
@@ -448,7 +451,11 @@ export function DestinationsPanel({
         </div>
       </div>
 
-      <TripTimePicker value={options} onChange={(time) => setOptions({ ...options, ...time })} />
+      <TripTimePicker
+        value={options}
+        liveSocPct={planningReading(liveSocReading, Date.now())?.socPct}
+        onChange={(time) => setOptions({ ...options, ...time })}
+      />
 
       {/* Quick Goal (fastest or scenic) */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">

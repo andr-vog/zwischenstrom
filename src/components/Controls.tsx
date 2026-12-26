@@ -29,6 +29,8 @@ export function Switch({ checked, onChange, ariaLabel }: SwitchProps) {
 
 interface PillSliderProps {
   label?: string;
+  /** Name of the slider when there is no visible label. */
+  ariaLabel?: string;
   value: number;
   min: number;
   max: number;
@@ -44,6 +46,7 @@ interface PillSliderProps {
  */
 export function PillSlider({
   label,
+  ariaLabel,
   value,
   min,
   max,
@@ -88,7 +91,7 @@ export function PillSlider({
           max={max}
           step={step}
           value={value}
-          aria-label={label || 'Slider'}
+          aria-label={label || ariaLabel || 'Slider'}
           onChange={(e) => onChange(Number(e.target.value))}
           className="absolute inset-0 h-full w-full cursor-pointer touch-none opacity-0"
         />
