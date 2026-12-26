@@ -7,7 +7,7 @@ import type { RawRouteResult } from '../services/routing.js';
 import type { RouteBreak } from '../services/weatherElevation.js';
 import { sameStation } from '../services/mobidataChargers.js';
 import { projectOntoRoute } from '../services/routeGeometry.js';
-import { markSerways } from '../services/serways.js';
+import { markSerways, serwaysSites } from '../services/serways.js';
 export async function loadCorridor(
   rawRoute: RawRouteResult,
   context: PlanningContext,
@@ -78,19 +78,9 @@ export async function loadCorridor(
   /** The chargers on Serways service areas along the route are searched for themselves. */
   const addSerways = async (bundle: Awaited<ReturnType<typeof loadChargers>>) => {
     if (!req.options.serwaysOnly) return bundle;
-    const sites = await providers.loadSerwaysSites?.(env.TELEMETRY_KV);
-    if (!sites) {
-      return {
-        ...bundle,
-        warnings: [
-          ...bundle.warnings,
-          'Die Liste der Serways-Raststätten war nicht abrufbar. Geplant ist ohne Serways-Filter.',
-        ],
-      };
-    }
     const points = rawRoute.sampledPoints;
     // Sample points are kilometres apart, so the line between them can miss a curve.
-    const along = sites.filter(
+    const along = serwaysSites.filter(
       (s) => projectOntoRoute(s.lat, s.lng, points).distanceFromRouteKm <= 2,
     );
     const atSites = along.length

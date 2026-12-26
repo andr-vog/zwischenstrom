@@ -1,13 +1,10 @@
 import { haversineDistanceM } from '../../shared/physics.js';
 import type { ChargerStation } from '../../shared/types.js';
-import { providerFetch } from '../lib/http.js';
-import { errorName, logEvent } from '../lib/log.js';
-import { getCachedJson, setCachedJson } from './kvCache.js';
-import type { TelemetryKVLike } from './liveSoc.js';
+import { SERWAYS_SITES } from './serwaysSites.js';
 
 /**
- * Serways service areas (Tank & Rast, on the motorway), from OpenStreetMap. The chargers there
- * belong to various operators, so they are recognised by where they stand, not by their name.
+ * Serways service areas (Tank & Rast, on the motorway). The chargers there belong to various
+ * operators, so they are recognised by where they stand, not by their name.
  */
 export interface SerwaysSite {
   name: string;
@@ -17,65 +14,12 @@ export interface SerwaysSite {
 
 /** A charger this close to the Serways house stands on the same service area. */
 const SAME_AREA_M = 400;
-const CACHE_KEY = 'serways:v1';
-const CACHE_TTL_S = 30 * 24 * 60 * 60;
-const TIMEOUT_MS = 45_000;
-const ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://lz4.overpass-api.de/api/interpreter',
-];
-/** Germany. */
-const BBOX = '47.2,5.8,55.1,15.1';
-const QUERY = `[out:json][timeout:40];
-(
-  nwr["brand"~"serways",i](${BBOX});
-  nwr["name"~"serways",i](${BBOX});
-  nwr["operator"~"serways",i](${BBOX});
-);
-out center;`;
 
-interface Element {
-  lat?: number;
-  lon?: number;
-  center?: { lat: number; lon: number };
-  tags?: Record<string, string>;
-}
-
-/** The sites, or null when OpenStreetMap cannot be asked right now. */
-export async function loadSerwaysSites(kv?: TelemetryKVLike): Promise<SerwaysSite[] | null> {
-  const cached = await getCachedJson<SerwaysSite[]>(CACHE_KEY, kv);
-  if (cached) return cached;
-  for (const url of ENDPOINTS) {
-    try {
-      const res = await providerFetch(url, {
-        provider: 'overpass',
-        timeoutMs: TIMEOUT_MS,
-        retries: 0,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'User-Agent': 'Zwischenstrom/1.0',
-        },
-        body: `data=${encodeURIComponent(QUERY)}`,
-      });
-      if (!res.ok) continue;
-      const data = (await res.json()) as { elements?: Element[]; remark?: string };
-      // Overpass can report a timeout with HTTP 200 and only a part of the answer.
-      if (data.remark || !data.elements?.length) continue;
-      const sites = data.elements.flatMap((el): SerwaysSite[] => {
-        const lat = el.lat ?? el.center?.lat;
-        const lng = el.lon ?? el.center?.lon;
-        if (typeof lat !== 'number' || typeof lng !== 'number') return [];
-        return [{ name: el.tags?.name ?? 'Serways', lat, lng }];
-      });
-      await setCachedJson(CACHE_KEY, sites, CACHE_TTL_S, kv);
-      return sites;
-    } catch (err) {
-      logEvent('warn', 'serways_sites_failed', { error: errorName(err) });
-    }
-  }
-  return null;
-}
+export const serwaysSites: SerwaysSite[] = SERWAYS_SITES.map(([name, lat, lng]) => ({
+  name,
+  lat,
+  lng,
+}));
 
 /** Marks the chargers that stand on a Serways service area. */
 export function markSerways(chargers: ChargerStation[], sites: SerwaysSite[]): ChargerStation[] {
