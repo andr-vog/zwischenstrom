@@ -68,7 +68,6 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
     setWaypoints,
     setServerTomTomActive,
     setServerEControlActive,
-    setServerOcmActive,
   } = useFields(
     'vehicles',
     'setVehicles',
@@ -101,7 +100,6 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
     'setWaypoints',
     'setServerTomTomActive',
     'setServerEControlActive',
-    'setServerOcmActive',
   );
   const syncHydratedRef = useRef(false);
   const pendingStartupUploadRef = useRef(false);
@@ -212,12 +210,10 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
           data: {
             serverTomTomConfigured?: boolean;
             serverEControlConfigured?: boolean;
-            serverOcmConfigured?: boolean;
           } | null,
         ) => {
           if (data?.serverTomTomConfigured) setServerTomTomActive(true);
           if (data?.serverEControlConfigured) setServerEControlActive(true);
-          if (data?.serverOcmConfigured) setServerOcmActive(true);
         },
       )
       .catch(() => {});

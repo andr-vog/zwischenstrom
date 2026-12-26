@@ -16,7 +16,6 @@ const baseInput: PlanRequestInput = {
   excludedChargerIds: [],
   tomtomKey: 'key-a',
   econtrolKey: 'ec-a',
-  ocmKey: 'ocm-a',
 };
 
 describe('P1 #5: Effective plan request & route validity fingerprint', () => {
@@ -26,7 +25,6 @@ describe('P1 #5: Effective plan request & route validity fingerprint', () => {
       ...baseInput,
       tomtomKey: 'different-key',
       econtrolKey: '',
-      ocmKey: 'other-ocm',
     });
 
     expect(a.payload).not.toBeNull();

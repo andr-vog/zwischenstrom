@@ -18,7 +18,6 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     setOptions,
     tomtomKey,
     econtrolKey,
-    ocmKey,
     homePlace,
     workPlace,
     favorites,
@@ -50,7 +49,6 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     'setOptions',
     'tomtomKey',
     'econtrolKey',
-    'ocmKey',
     'homePlace',
     'workPlace',
     'favorites',
@@ -121,7 +119,6 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     excludedChargerIds,
     tomtomKey,
     econtrolKey,
-    ocmKey,
   });
   const currentInputs = currentPlan.fingerprint;
   const stale = currentInputs !== plannedInputs;
@@ -160,7 +157,6 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
       excludedChargerIds: useExcluded,
       tomtomKey,
       econtrolKey,
-      ocmKey,
     });
 
     if (!payload || !useOrigin || !useDest) {

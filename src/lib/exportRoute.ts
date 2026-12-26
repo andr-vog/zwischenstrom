@@ -80,15 +80,6 @@ export function buildGoogleMapsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-export function buildAppleMapsUrl(plan: RoutePlanResponse): string {
-  const saddr = `${plan.origin.lat.toFixed(6)},${plan.origin.lng.toFixed(6)}`;
-  const destPt = plan.roundTrip ? plan.origin : plan.destination;
-  const midpoints = buildSortedIntermediateCoords(itinerary(plan));
-  const stops = [...midpoints, `${destPt.lat.toFixed(6)},${destPt.lng.toFixed(6)}`];
-  const daddr = stops.join('+to:');
-  return `https://maps.apple.com/?saddr=${encodeURIComponent(saddr)}&daddr=${daddr}&dirflg=d`;
-}
-
 export interface SharedRoutePayload {
   origin: { label: string; lat: number; lng: number };
   destination: { label: string; lat: number; lng: number };

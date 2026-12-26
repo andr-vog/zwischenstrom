@@ -46,7 +46,6 @@ import type {
   StationNote,
 } from '../../shared/types';
 import {
-  buildAppleMapsUrl,
   buildGoogleMapsUrl,
   buildShareRouteUrl,
   downloadGpxFile,
@@ -595,22 +594,13 @@ export function TripSummary({
             </div>
             <details>
               <summary className="cursor-pointer text-center py-2 text-sm font-medium text-slate-300">
-                {t('Teilen, GPX & Apple Maps', 'Share, GPX & Apple Maps')}
+                {t('Teilen & GPX', 'Share & GPX')}
               </summary>
               <div className="flex items-center gap-2">
-                <a
-                  href={buildAppleMapsUrl(plan)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex h-10 flex-1 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/80 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition"
-                  title="In Apple Maps öffnen"
-                >
-                  Apple Maps
-                </a>
                 <button
                   type="button"
                   onClick={handleCopyShareLink}
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
+                  className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                     shareCopied
                       ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
                       : 'border-slate-700/80 bg-slate-800/80 text-slate-200 hover:bg-slate-700'
@@ -618,14 +608,16 @@ export function TripSummary({
                   title="Routen-Link kopieren & teilen"
                 >
                   {shareCopied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
+                  {shareCopied ? t('Kopiert', 'Copied') : t('Link kopieren', 'Copy link')}
                 </button>
                 <button
                   type="button"
                   onClick={() => downloadGpxFile(plan)}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+                  className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-800/80 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition cursor-pointer"
                   title="Route als GPX herunterladen"
                 >
                   <Download className="h-4 w-4" />
+                  GPX
                 </button>
               </div>
             </details>

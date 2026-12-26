@@ -8,7 +8,6 @@ import {
   CircleDollarSign,
   Dog,
   Gauge,
-  Globe,
   RouteOff,
   Ship,
   Thermometer,
@@ -179,11 +178,10 @@ export function PlanOptionsModal({
                   'Sets highway speed, bike rack, and arrival reserve. Adjustable individually afterwards.',
                 )}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {[
                   { label: t('Alltag', 'Daily'), speed: 130, rack: false, reserve: 20 },
                   { label: 'Eco', speed: 110, rack: false, reserve: 20 },
-                  { label: t('Gravelbike', 'Bike rack'), speed: 120, rack: true, reserve: 20 },
                   { label: 'Winter', speed: 115, rack: false, reserve: 20 },
                 ].map(({ label, speed, rack, reserve }) => (
                   <button
@@ -202,11 +200,12 @@ export function PlanOptionsModal({
                         minDestinationSocPct: reserve,
                       })
                     }
-                    className="rounded-xl bg-card border border-transparent aria-pressed:border-emerald-300 px-3 py-2 text-left"
+                    className="rounded-xl bg-card border border-transparent aria-pressed:border-emerald-300 px-2 py-2 text-center"
                   >
                     <strong className="text-sm">{label}</strong>
+                    <span className="block text-xs text-slate-300">{speed} km/h</span>
                     <span className="block text-xs text-slate-300">
-                      {speed} km/h · {t('Ziel', 'Arrival')} {reserve} %
+                      {t('Ziel', 'Arrival')} {reserve} %
                     </span>
                   </button>
                 ))}
@@ -238,7 +237,7 @@ export function PlanOptionsModal({
                       : 'text-slate-200 hover:text-white'
                   }`}
                 >
-                  🏔️ {t('Scenic', 'Scenic')}
+                  🏔️ {t('Landschaft', 'Scenic')}
                 </button>
               </div>
               <p className="text-xs leading-relaxed text-slate-400">
@@ -291,7 +290,6 @@ export function PlanOptionsModal({
                       label: t('Maut vermeiden', 'Avoid tolls'),
                       icon: CircleDollarSign,
                     },
-                    { key: 'borders', label: t('Grenzen vermeiden', 'Avoid borders'), icon: Globe },
                     {
                       key: 'highways',
                       label: t('Autobahnen vermeiden', 'Avoid highways'),

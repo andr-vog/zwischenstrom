@@ -39,7 +39,6 @@ export function usePlanner() {
     options.avoid.tolls,
     options.avoid.highways,
     options.avoid.ferriesAndCarTrains,
-    options.avoid.borders,
   ].filter(Boolean).length;
 
   return {
