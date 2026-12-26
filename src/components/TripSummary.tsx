@@ -1333,14 +1333,21 @@ export function TripSummary({
             <span className="rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 text-slate-300">
               {t('Lader:', 'Chargers:')}{' '}
               {plan.chargerProvider === 'mixed'
-                ? t('Mehrere Quellen', 'Multiple sources')
-                : plan.chargerProvider === 'tomtom'
-                  ? t('TomTom Live-Belegung', 'TomTom live status')
-                  : plan.chargerProvider === 'none'
-                    ? t('Keine Daten', 'No data')
-                    : plan.chargerProvider === 'ocm'
-                      ? 'Open Charge Map'
-                      : 'OpenStreetMap'}
+                ? // The licence of MobiData BW requires naming it.
+                  [...plan.corridorChargers, ...plan.chargingStops.map((s) => s.station)].some(
+                    (s) => s.source === 'mobidata',
+                  )
+                  ? t('Mehrere Quellen, u. a. MobiData BW', 'Multiple sources incl. MobiData BW')
+                  : t('Mehrere Quellen', 'Multiple sources')
+                : plan.chargerProvider === 'mobidata'
+                  ? 'MobiData BW (dl-de/by-2-0)'
+                  : plan.chargerProvider === 'tomtom'
+                    ? t('TomTom Live-Belegung', 'TomTom live status')
+                    : plan.chargerProvider === 'none'
+                      ? t('Keine Daten', 'No data')
+                      : plan.chargerProvider === 'ocm'
+                        ? 'Open Charge Map'
+                        : 'OpenStreetMap'}
             </span>
             {plan.reroutedThroughChargers && (
               <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-300">

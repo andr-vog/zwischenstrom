@@ -5,6 +5,7 @@ import type {
   ChargerStation,
   PlannedChargingStop,
 } from '../../shared/types.js';
+import { searchMobidataAlongRoute } from './mobidataChargers.js';
 import { mergeOcmStations, searchOcmAlongRoute } from './ocm.js';
 import type { RawRoutePoint } from './routing.js';
 import type { TelemetryKVLike } from './liveSoc.js';
@@ -536,6 +537,43 @@ function deduplicateChargers(stations: ChargerStation[]): ChargerStation[] {
   return kept.sort((a, b) => a.routeKm - b.routeKm);
 }
 
+/** A stretch this long without any charger means the search so far does not cover it. */
+const UNCOVERED_KM = 80;
+
+function hasUncoveredStretch(stations: ChargerStation[], totalKm: number): boolean {
+  const kms = [0, ...stations.map((s) => s.routeKm).sort((a, b) => a - b), totalKm];
+  return kms.some((km, i) => i > 0 && km - kms[i - 1] > UNCOVERED_KM);
+}
+
+/**
+ * Sources that need no key: MobiData BW first, OpenStreetMap when that returns nothing.
+ * MobiData only knows Germany, so OpenStreetMap also fills long stretches it leaves empty.
+ */
+async function searchKeylessAlongRoute(
+  routePoints: RawRoutePoint[],
+  found: ChargerStation[],
+  kv?: TelemetryKVLike,
+) {
+  const mobidata = await searchMobidataAlongRoute(routePoints, kv);
+  const totalKm = routePoints[routePoints.length - 1]?.distanceKm ?? 0;
+  const needsOsm =
+    !mobidata.stations.length ||
+    (!mobidata.partial && hasUncoveredStretch([...found, ...mobidata.stations], totalKm));
+  const osm = needsOsm
+    ? await searchOverpassAlongRoute(routePoints)
+    : { stations: [] as ChargerStation[], unavailable: false };
+  const added = osm.stations.filter(
+    (o) => !mobidata.stations.some((m) => haversineDistanceM(m, o) < 250),
+  );
+  return {
+    stations: [...mobidata.stations, ...added].sort((a, b) => a.routeKm - b.routeKm),
+    mobidata: mobidata.stations.length > 0,
+    osm: added.length > 0,
+    partial: mobidata.stations.length > 0 && (mobidata.partial || osm.unavailable),
+    unavailable: osm.unavailable,
+  };
+}
+
 export async function findCorridorChargers(
   routePoints: RawRoutePoint[],
   _minPowerKw: number,
@@ -544,8 +582,10 @@ export async function findCorridorChargers(
   kv?: TelemetryKVLike,
 ): Promise<{
   chargers: ChargerStation[];
-  provider: 'tomtom' | 'overpass' | 'ocm' | 'mixed' | 'none';
+  provider: 'tomtom' | 'mobidata' | 'overpass' | 'ocm' | 'mixed' | 'none';
   warnings: string[];
+  /** Parts of the route are missing, so the result should not be cached. */
+  partial?: boolean;
 }> {
   const warnings: string[] = [];
 
@@ -564,35 +604,39 @@ export async function findCorridorChargers(
       warnings,
     };
   }
-  const [osm, ocm] = await Promise.all([searchOverpassAlongRoute(routePoints), ocmPromise]);
+  const [keyless, ocm] = await Promise.all([
+    searchKeylessAlongRoute(routePoints, tomtom?.stations ?? [], kv),
+    ocmPromise,
+  ]);
+  if (keyless.partial) {
+    warnings.push('Die Ladesuche konnte nicht die ganze Strecke abdecken. Bitte erneut versuchen.');
+  }
+  const { partial } = keyless;
   if (tomtom?.stations.length) {
-    // Some TomTom anchors hit 429/error: fill any corridor gaps seamlessly with OSM + OCM!
+    // Some TomTom anchors hit 429/error: fill any corridor gaps with the other sources!
     const merged = deduplicateChargers(
-      mergeOcmStations([...tomtom.stations, ...osm.stations], ocm.stations),
+      mergeOcmStations([...tomtom.stations, ...keyless.stations], ocm.stations),
     );
     return {
       chargers: merged,
-      provider: osm.stations.length || ocm.stations.length ? 'mixed' : 'tomtom',
+      provider: keyless.stations.length || ocm.stations.length ? 'mixed' : 'tomtom',
       warnings,
+      partial,
     };
   }
-  const chargers = mergeOcmStations(osm.stations, ocm.stations);
+  const chargers = mergeOcmStations(keyless.stations, ocm.stations);
   if (chargers.length) {
     if (tomtom)
       warnings.push('TomTom lieferte keine Stationen. Andere Ladedaten wurden verwendet.');
-    return {
-      chargers,
-      provider:
-        ocm.stations.length && osm.stations.length
-          ? 'mixed'
-          : ocm.stations.length
-            ? 'ocm'
-            : 'overpass',
-      warnings,
-    };
+    const used = [
+      keyless.mobidata && ('mobidata' as const),
+      keyless.osm && ('overpass' as const),
+      ocm.stations.length > 0 && ('ocm' as const),
+    ].filter((s) => s !== false);
+    return { chargers, provider: used.length === 1 ? used[0] : 'mixed', warnings, partial };
   }
   warnings.push(
-    osm.unavailable
+    keyless.unavailable
       ? 'Die Ladesuche konnte keine vollständigen Daten abrufen. Bitte erneut versuchen.'
       : 'Entlang der Strecke wurden keine passenden CCS-Schnelllader gefunden.',
   );

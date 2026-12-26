@@ -424,7 +424,7 @@ export interface ChargerStation {
   stallCount?: number;
   distanceFromRouteKm: number;
   routeKm: number;
-  source: 'tomtom' | 'overpass' | 'openchargemap';
+  source: 'tomtom' | 'mobidata' | 'overpass' | 'openchargemap';
   availabilityId?: string;
   availability?: ChargerAvailability;
   adHocPrice?: AdHocPriceInfo;
@@ -520,7 +520,7 @@ export type RouteAlternativeOption = Omit<RoutePlanResponse, 'alternatives'> & {
 
 export interface RoutePlanResponse {
   routingProvider: 'tomtom' | 'osrm';
-  chargerProvider: 'tomtom' | 'overpass' | 'ocm' | 'mixed' | 'none';
+  chargerProvider: 'tomtom' | 'mobidata' | 'overpass' | 'ocm' | 'mixed' | 'none';
   origin: LatLng & { label: string };
   destination: VisitedPlace;
   waypoints: VisitedPlace[];

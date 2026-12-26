@@ -8,7 +8,7 @@ import { providerFetch } from '../lib/http.js';
  * Live status of German charging sites from MobiData BW (OCPDB), which bundles the feeds the
  * operators have to publish. No key needed, licence dl-de/by-2-0 (source must be named).
  */
-const BASE_URL = 'https://api.mobidata-bw.de/ocpdb/api';
+export const OCPDB_URL = 'https://api.mobidata-bw.de/ocpdb/api';
 const SEARCH_RADIUS_M = 300;
 /** Locations of one operator this close together are one site. */
 const SAME_SITE_M = 60;
@@ -128,7 +128,7 @@ export function resetLiveStatusCache(): void {
 }
 
 async function getItems<T>(path: string): Promise<T[]> {
-  const res = await providerFetch(`${BASE_URL}${path}`, {
+  const res = await providerFetch(`${OCPDB_URL}${path}`, {
     provider: 'mobidata-bw',
     timeoutMs: TIMEOUT_MS,
     retries: 0,
