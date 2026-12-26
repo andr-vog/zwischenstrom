@@ -349,6 +349,8 @@ export interface TripOptions {
   manualWindKmh: number;
   manualHeadwindMode: 'headwind' | 'tailwind' | 'calm';
   minChargerPowerKw: number;
+  /** Charge on Serways service areas wherever the reserves allow it. */
+  serwaysOnly?: boolean;
   networkPreferences: Record<string, NetworkPreference>;
   /** Operators added by the driver; matched as part of the operator or station name. */
   preferredOperators?: string[];
@@ -416,6 +418,8 @@ export interface ChargerStation {
   name: string;
   operator: string;
   networkId: string | null;
+  /** Name of the Serways service area the charger stands on; only set when filtering by it. */
+  serways?: string;
   lat: number;
   lng: number;
   address?: string;
@@ -528,6 +532,8 @@ export interface RoutePlanResponse {
   /** Departure the plan was calculated for; missing in older saved sessions. */
   departureTimeIso?: string;
   reroutedThroughChargers: boolean;
+  /** The stops were chosen with the Serways filter. */
+  serwaysFilter?: boolean;
   geometry: Array<[number, number]>; // [lng, lat]
   profile: RouteProfilePoint[];
   chargingStops: PlannedChargingStop[];

@@ -85,6 +85,12 @@ function isBetter(
   { options, lockedChargerIds }: RoutePlanRequest,
 ): boolean {
   if (routeStatus(first, options, lockedChargerIds) !== 'ready') return true;
+  if (options.serwaysOnly) {
+    const elsewhere = (plan: RoutePlanResponse) =>
+      plan.chargingStops.filter((s) => !s.station.serways).length;
+    const difference = elsewhere(candidate) - elsewhere(first);
+    if (difference !== 0) return difference < 0;
+  }
   const wantsFewerStops = (options.chargeStopStrategy ?? 'optimal') !== 'optimal';
   const moreStops = candidate.chargingStops.length > first.chargingStops.length;
   if (wantsFewerStops && moreStops) return false;

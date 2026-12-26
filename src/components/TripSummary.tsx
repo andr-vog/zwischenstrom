@@ -817,6 +817,16 @@ export function TripSummary({
                             {net.name}
                           </span>
                         )}
+                        {stop.station.serways && (
+                          <span className="rounded-md bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+                            Serways
+                          </span>
+                        )}
+                        {plan.serwaysFilter && !stop.station.serways && (
+                          <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            {t('kein Serways', 'not Serways')}
+                          </span>
+                        )}
                         {stop.isMealBreakStop && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                             <Utensils className="h-2.5 w-2.5" /> {t('Pause', 'Break')}
