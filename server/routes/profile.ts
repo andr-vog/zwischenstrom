@@ -16,6 +16,7 @@ import type {
 } from '../../shared/types.js';
 import { DEFAULT_VEHICLES } from '../../shared/vehicles.js';
 import { NoRouteError, planTrip } from '../planning/plan.js';
+import { RoutingUnavailableError } from '../lib/routingErrors.js';
 import { defaultProviders, type PlanningProviders } from '../planning/providers.js';
 import { getActiveCarRoute, saveActiveCarRoute } from '../services/activeRoute.js';
 import { getSyncedProfile, ProfileReadError, saveSyncedProfile } from '../services/profileSync.js';
@@ -282,6 +283,9 @@ export function registerProfile(
     } catch (err) {
       if (err instanceof NoRouteError) {
         return c.json({ ok: false, error: err.message }, 422);
+      }
+      if (err instanceof RoutingUnavailableError) {
+        return c.json({ ok: false, error: err.message }, 503);
       }
       throw err;
     }

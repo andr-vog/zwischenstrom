@@ -4,6 +4,7 @@ import { validateRoutePlanRequest } from '../validation.js';
 import type { AppEnv } from '../environment.js';
 import { planTrip, NoRouteError } from '../planning/plan.js';
 import type { PlanningProviders } from '../planning/providers.js';
+import { RoutingUnavailableError } from '../lib/routingErrors.js';
 export function registerPlanning(app: Hono, getEnv: () => AppEnv, providers: PlanningProviders) {
   app.post('/api/route/plan', async (c) => {
     try {
@@ -20,6 +21,8 @@ export function registerPlanning(app: Hono, getEnv: () => AppEnv, providers: Pla
       return c.json(await planTrip(req, effectiveEnv, providers));
     } catch (err) {
       if (err instanceof NoRouteError) return c.json({ error: err.message }, 422);
+      // 503 rather than 502: some proxies replace the body of a 502 with their own page.
+      if (err instanceof RoutingUnavailableError) return c.json({ error: err.message }, 503);
       throw err;
     }
   });

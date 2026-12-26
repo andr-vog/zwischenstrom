@@ -6,8 +6,9 @@ import type { RawRouteResult } from '../services/routing.js';
 import { evaluateRoute } from './evaluate.js';
 import { providerConfig, type PlanningProviders } from './providers.js';
 import { departAtParam, routeWithBreaks } from './sections.js';
+import { NoRouteError } from '../lib/routingErrors.js';
 
-export class NoRouteError extends Error {}
+export { NoRouteError };
 
 const MINUTE_MS = 60_000;
 /** Departures are given in steps of five minutes. */
