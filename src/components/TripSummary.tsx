@@ -50,6 +50,7 @@ import {
   buildShareRouteUrl,
   downloadGpxFile,
   formatDuration,
+  googleMapsVisits,
 } from '../lib/exportRoute';
 import { ElevationSocChart } from './ElevationSocChart';
 import { apiFetch, readJson } from '../lib/apiClient';
@@ -175,8 +176,8 @@ export function TripSummary({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          lat: (plan.roundTrip ? plan.origin : plan.destination).lat,
-          lng: (plan.roundTrip ? plan.origin : plan.destination).lng,
+          lat: plan.destination.lat,
+          lng: plan.destination.lng,
           radiusM: 1600,
           tomtomApiKey: tomtomKey || undefined,
           econtrolApiKey: econtrolKey || undefined,
@@ -251,6 +252,97 @@ export function TripSummary({
     .filter(Boolean)
     .join(', ');
   const destinationMinutes = plan.roundTrip ? minutesToDestination(plan) : null;
+  // Chargers around the destination; on a round trip that is the turning point, not home.
+  const chargerLinkStops = googleMapsVisits(plan, true).length;
+  const destinationChargerFinder = (
+    <>
+      <button
+        type="button"
+        onClick={handleLoadDestChargers}
+        disabled={loadingDestChargers}
+        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800/90 text-[11px] font-semibold text-sky-300 hover:bg-slate-800 transition cursor-pointer"
+      >
+        {loadingDestChargers ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <PlugZap className="h-3.5 w-3.5" />
+        )}
+        <span>
+          {destChargers !== null
+            ? t(
+                `Lader am Ziel ausblenden (${destChargers.length})`,
+                `Hide destination chargers (${destChargers.length})`,
+              )
+            : t(
+                'Lader am Ziel suchen (AC & DC im 1,5-km-Radius)',
+                'Find chargers at destination (AC & DC within 1.5 km)',
+              )}
+        </span>
+      </button>
+
+      {destChargersError && (
+        <p role="alert" className="mt-2 text-xs text-red-400">
+          {destChargersError}
+        </p>
+      )}
+      {destChargers !== null && (
+        <div className="space-y-1.5 pt-1">
+          {destChargers.length === 0 ? (
+            <div className="text-[11px] text-slate-400 text-center py-1">
+              {t(
+                'Keine öffentlichen Lader im 1,5-km-Radius gefunden — plane ggf. 40 % Ziel-SoC ein!',
+                'No public chargers found within 1.5 km — consider setting a higher destination SoC.',
+              )}
+            </div>
+          ) : (
+            destChargers.slice(0, 6).map((ch) => (
+              <div
+                key={ch.id}
+                className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[11px]"
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-slate-100">{ch.name}</div>
+                  <div className="text-[10px] text-slate-400 num">
+                    {ch.operator} • {ch.maxPowerKw} kW ({ch.connectorTypes.join('/')}) •{' '}
+                    {ch.distanceFromRouteKm.toFixed(1)} km
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${ch.lat.toFixed(5)},${ch.lng.toFixed(5)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-10 w-10 items-center justify-center text-sky-400 hover:text-sky-300"
+                    aria-label={t(
+                      `${ch.name} in Google Maps zeigen`,
+                      `Show ${ch.name} in Google Maps`,
+                    )}
+                  >
+                    <MapPin className="h-4 w-4" />
+                  </a>
+                  {!outdated && chargerLinkStops <= 9 && (
+                    <a
+                      href={buildGoogleMapsUrl(plan, knownPlaces, {
+                        label: ch.name,
+                        lat: ch.lat,
+                        lng: ch.lng,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex h-10 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 text-xs font-bold text-sky-200 hover:bg-sky-500/25 transition"
+                      aria-label={t(`Zu ${ch.name} navigieren`, `Navigate to ${ch.name}`)}
+                    >
+                      <Navigation className="h-3.5 w-3.5" /> {t('Hinfahren', 'Go there')}
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </>
+  );
   return (
     <div className="space-y-4">
       {/* Hero Summary Card */}
@@ -660,6 +752,9 @@ export function TripSummary({
                           : `${t('Akku', 'Battery')} ${Math.round(stay.arrivalSocPct)} %`}
                       </div>
                     )}
+                    {plan.roundTrip && place === plan.destination && (
+                      <div className="mt-2 space-y-2">{destinationChargerFinder}</div>
+                    )}
                   </div>
                 </div>
               );
@@ -1048,92 +1143,7 @@ export function TripSummary({
               </select>
             </label>
 
-            {/* Destination Charger Finder ("Lader am Ziel") */}
-            <button
-              type="button"
-              onClick={handleLoadDestChargers}
-              disabled={loadingDestChargers}
-              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800/90 text-[11px] font-semibold text-sky-300 hover:bg-slate-800 transition cursor-pointer"
-            >
-              {loadingDestChargers ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <PlugZap className="h-3.5 w-3.5" />
-              )}
-              <span>
-                {destChargers !== null
-                  ? t(
-                      `Lader am Ziel ausblenden (${destChargers.length})`,
-                      `Hide destination chargers (${destChargers.length})`,
-                    )
-                  : t(
-                      'Lader am Ziel suchen (AC & DC im 1,5-km-Radius)',
-                      'Find chargers at destination (AC & DC within 1.5 km)',
-                    )}
-              </span>
-            </button>
-
-            {destChargersError && (
-              <p role="alert" className="mt-2 text-xs text-red-400">
-                {destChargersError}
-              </p>
-            )}
-            {destChargers !== null && (
-              <div className="space-y-1.5 pt-1">
-                {destChargers.length === 0 ? (
-                  <div className="text-[11px] text-slate-400 text-center py-1">
-                    {t(
-                      'Keine öffentlichen Lader im 1,5-km-Radius gefunden — plane ggf. 40 % Ziel-SoC ein!',
-                      'No public chargers found within 1.5 km — consider setting a higher destination SoC.',
-                    )}
-                  </div>
-                ) : (
-                  destChargers.slice(0, 6).map((ch) => (
-                    <div
-                      key={ch.id}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[11px]"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-semibold text-slate-100">{ch.name}</div>
-                        <div className="text-[10px] text-slate-400 num">
-                          {ch.operator} • {ch.maxPowerKw} kW ({ch.connectorTypes.join('/')}) •{' '}
-                          {ch.distanceFromRouteKm.toFixed(1)} km
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${ch.lat.toFixed(5)},${ch.lng.toFixed(5)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex h-10 w-10 items-center justify-center text-sky-400 hover:text-sky-300"
-                          aria-label={t(
-                            `${ch.name} in Google Maps zeigen`,
-                            `Show ${ch.name} in Google Maps`,
-                          )}
-                        >
-                          <MapPin className="h-4 w-4" />
-                        </a>
-                        {!outdated && visits.length <= 9 && (
-                          <a
-                            href={buildGoogleMapsUrl(plan, knownPlaces, {
-                              label: ch.name,
-                              lat: ch.lat,
-                              lng: ch.lng,
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex h-10 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 text-xs font-bold text-sky-200 hover:bg-sky-500/25 transition"
-                            aria-label={t(`Zu ${ch.name} navigieren`, `Navigate to ${ch.name}`)}
-                          >
-                            <Navigation className="h-3.5 w-3.5" /> {t('Hinfahren', 'Go there')}
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
+            {!plan.roundTrip && destinationChargerFinder}
           </div>
         </div>
       )}

@@ -120,9 +120,9 @@ export function roundTripCandidates<
 type TimedPlan = Pick<RoutePlanResponse, 'chargingStops' | 'stays' | 'summary'>;
 
 /** Minutes from departure to a point of the route: driving by distance plus earlier breaks. */
-function minutesToKm(plan: TimedPlan, km: number): number {
+function minutesToKm(plan: TimedPlan, km: number, sameSpotKm = 0): number {
   const { totalDistanceKm, drivingTimeMin } = plan.summary;
-  const before = (s: { distanceFromStartKm: number }) => s.distanceFromStartKm < km;
+  const before = (s: { distanceFromStartKm: number }) => s.distanceFromStartKm < km - sameSpotKm;
   return (
     (drivingTimeMin * km) / Math.max(1, totalDistanceKm) +
     plan.chargingStops
@@ -141,7 +141,9 @@ export function stopArrivalMs(plan: TimedPlan, index: number, departureMs: numbe
 export function minutesToDestination(plan: RoutePlanResponse): number {
   if (!plan.roundTrip) return plan.summary.totalTripTimeMin;
   const turn = itinerary(plan).find((v) => v.stopIndex < 0 && v.place === plan.destination);
-  return minutesToKm(plan, turn?.km ?? plan.summary.totalDistanceKm / 2);
+  // Stays and stops are rounded to 0.1 km: what is this close to the turning point starts
+  // after the arrival there.
+  return minutesToKm(plan, turn?.km ?? plan.summary.totalDistanceKm / 2, 0.2);
 }
 
 /** Every charge of the trip in driving order: fast chargers and stays with a socket. */
