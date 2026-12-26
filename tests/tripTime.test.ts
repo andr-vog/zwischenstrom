@@ -11,6 +11,7 @@ import { enrichRouteWithElevationAndWeather } from '../server/services/weatherEl
 import { validateRoutePlanRequest } from '../server/validation';
 import { DEFAULT_TRIP_OPTIONS } from '../src/lib/storage';
 import { buildEffectivePlanRequest } from '../src/lib/planning';
+import { syntheticChargers } from './support/syntheticRoute';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -279,4 +280,79 @@ it('drops a backup charger that is out of order', async () => {
       }) as never,
   );
   expect(stop.alternatives.map((b) => b.id)).toEqual(['fine', 'third']);
+});
+
+describe('stops that replace a carriageway detour', () => {
+  const chargers = syntheticChargers(140, 10).map((c) => ({
+    ...c,
+    lat: 49,
+    lng: A.lng + c.routeKm / 73,
+  }));
+
+  /** Every route through one of the `trapped` chargers is 40 km longer than it looks. */
+  async function plan(trapped: string[], broken: string[] = [], locked: string[] = []) {
+    const { providers } = fakeProviders();
+    const road = providers.calculateRawRoute;
+    providers.calculateRawRoute = async (...args) => {
+      const route = await road(...args);
+      const caught = chargers.some(
+        (c) => trapped.includes(c.id) && args[0].some((p) => p.lng === c.lng),
+      );
+      return { ...route, totalDistanceKm: route.totalDistanceKm + (caught ? 40 : 0) };
+    };
+    providers.findCorridorChargers = async () => ({
+      provider: 'tomtom',
+      warnings: [],
+      chargers,
+    });
+    providers.loadLiveStatus = async (station) => ({
+      total: 4,
+      available: broken.includes(station.id) ? 0 : 4,
+      occupied: 0,
+      outOfService: broken.includes(station.id) ? 4 : 0,
+      unknown: 0,
+      updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+      stale: false,
+    });
+    const result = await planTrip(
+      { ...request({ startSocPct: 25 }), lockedChargerIds: locked },
+      {},
+      providers,
+    );
+    return { ids: result.chargingStops.map((s) => s.station.id), warnings: result.warnings };
+  }
+  const outOfOrder = (warnings: string[]) => warnings.filter((w) => w.includes('außer Betrieb'));
+
+  it('checks their live status like that of the first choice', async () => {
+    const [suspect] = (await plan([])).ids;
+    const [replacement] = (await plan([suspect])).ids;
+    expect(replacement).not.toBe(suspect);
+
+    const checked = await plan([suspect], [replacement]);
+    expect(checked.ids.length).toBeGreaterThan(0);
+    expect(checked.ids).not.toContain(replacement);
+    expect(checked.ids).not.toContain(suspect);
+    expect(outOfOrder(checked.warnings)).toEqual([
+      expect.stringContaining('außer Betrieb und wurde ersetzt.'),
+    ]);
+  });
+
+  it('keeps quiet about the check of an alternative that is not taken', async () => {
+    const [suspect] = (await plan([])).ids;
+    const [replacement] = (await plan([suspect])).ids;
+    const all = chargers.map((c) => c.id);
+
+    const kept = await plan(all, [replacement]);
+    expect(kept.ids).toContain(suspect);
+    expect(outOfOrder(kept.warnings)).toEqual([]);
+  });
+
+  it('warns only once about a fixed stop that is out of order', async () => {
+    const [suspect] = (await plan([])).ids;
+    const fixed = chargers.at(-2)!.id;
+    const checked = await plan([suspect], [fixed], [fixed]);
+    expect(checked.ids).toContain(fixed);
+    expect(checked.ids).not.toContain(suspect);
+    expect(outOfOrder(checked.warnings)).toHaveLength(1);
+  });
 });
