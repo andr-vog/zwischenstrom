@@ -5,6 +5,9 @@ import { enrichRouteWithElevationAndWeather } from '../services/weatherElevation
 import type { PlanningContext } from './providers.js';
 import type { RawRouteResult } from '../services/routing.js';
 import type { RouteBreak } from '../services/weatherElevation.js';
+import { sameStation } from '../services/mobidataChargers.js';
+import { projectOntoRoute } from '../services/routeGeometry.js';
+import { markSerways } from '../services/serways.js';
 export async function loadCorridor(
   rawRoute: RawRouteResult,
   context: PlanningContext,
@@ -72,7 +75,43 @@ export async function loadCorridor(
     return bundled;
   };
 
-  const [baseEnriched, chargerBundle] = await Promise.all([loadWeather(), loadChargers()]);
+  /** The chargers on Serways service areas along the route are searched for themselves. */
+  const addSerways = async (bundle: Awaited<ReturnType<typeof loadChargers>>) => {
+    if (!req.options.serwaysOnly) return bundle;
+    const sites = await providers.loadSerwaysSites?.(env.TELEMETRY_KV);
+    if (!sites) {
+      return {
+        ...bundle,
+        warnings: [
+          ...bundle.warnings,
+          'Die Liste der Serways-Raststätten war nicht abrufbar. Geplant ist ohne Serways-Filter.',
+        ],
+      };
+    }
+    const points = rawRoute.sampledPoints;
+    // Sample points are kilometres apart, so the line between them can miss a curve.
+    const along = sites.filter(
+      (s) => projectOntoRoute(s.lat, s.lng, points).distanceFromRouteKm <= 2,
+    );
+    const atSites = along.length
+      ? await providers.searchMobidataAtPlaces?.(along, points, env.TELEMETRY_KV)
+      : undefined;
+    const added = (atSites?.stations ?? []).filter(
+      (s) => !bundle.chargers.some((c) => sameStation(c, s)),
+    );
+    return {
+      ...bundle,
+      chargers: markSerways([...bundle.chargers, ...added], along),
+      warnings: atSites?.partial
+        ? [...bundle.warnings, 'Nicht alle Serways-Raststätten konnten geprüft werden.']
+        : bundle.warnings,
+    };
+  };
+
+  const [baseEnriched, chargerBundle] = await Promise.all([
+    loadWeather(),
+    loadChargers().then(addSerways),
+  ]);
   const chargerRes = chargerBundle;
   const econtrolWarnings = chargerBundle.econtrolWarnings;
 

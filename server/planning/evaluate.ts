@@ -17,6 +17,7 @@ import { chargersAlongRoute } from './shownChargers.js';
 import { routeWithBreaks } from './sections.js';
 import { avoidUnusableStops, dropDefectiveBackups } from './liveStops.js';
 import { errorName, logEvent } from '../lib/log.js';
+import { dropOppositeSerways } from '../services/serways.js';
 /**
  * Merges user waypoints and chosen charging stops in true driving order along the base route.
  */
@@ -74,6 +75,17 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
         lockedIds,
       )
     : chargerRes.chargers;
+  // Without a single Serways charger there is nothing to filter by.
+  const serwaysOnly = Boolean(req.options.serwaysOnly) && candidates.some((c) => c.serways);
+  if (serwaysOnly) {
+    candidates = dropOppositeSerways(
+      candidates,
+      rawRoute.geometry,
+      rawRoute.totalDistanceKm,
+      lockedIds,
+    );
+  }
+  const options = { ...req.options, serwaysOnly };
 
   // 3. Initial EV Physics & Charging Stop Optimization
   let enriched = baseEnriched;
@@ -82,7 +94,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       baseEnriched.samples,
       chargers,
       req.vehicle,
-      req.options,
+      options,
       lockedIds,
       excluded,
       favoriteIds,
@@ -96,7 +108,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
     return avoidUnusableStops({
       initial,
       chargers: candidates,
-      options: req.options,
+      options,
       lockedIds,
       excludedIds: excluded,
       loadStatus: loadLiveStatus,
@@ -203,7 +215,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
         reroutedWeather.samples,
         opt.chargingStops,
         req.vehicle,
-        req.options,
+        options,
         rerouted.stopKms,
         rerouted.stays,
       );
@@ -268,6 +280,15 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
   const tollAdvisories = detectTollAdvisories(finalGeometry, req.options.avoid?.tolls);
   const subscriptionAdvice = evaluateSubscriptionSavings(opt.chargingStops);
 
+  if (req.options.serwaysOnly) {
+    const elsewhere = opt.chargingStops.filter((s) => !s.station.serways);
+    if (elsewhere.length > 0) {
+      liveWarnings.push(
+        `Nicht überall ist ein Serways-Lader erreichbar. Außerhalb von Serways eingeplant: ${elsewhere.map((s) => `„${s.station.name}“`).join(', ')}.`,
+      );
+    }
+  }
+
   const response: RoutePlanResponse = {
     routingProvider: provider,
     chargerProvider: chargerRes.provider,
@@ -286,6 +307,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
     roundTrip: isRoundTrip,
     departureTimeIso: new Date(departureMs).toISOString(),
     reroutedThroughChargers,
+    serwaysFilter: serwaysOnly || undefined,
     geometry: finalGeometry,
     profile: opt.profile,
     chargingStops: opt.chargingStops,

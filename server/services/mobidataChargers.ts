@@ -331,18 +331,8 @@ function mergeSites(sites: FastSite[]): FastSite[] {
   return kept;
 }
 
-export async function searchMobidataAlongRoute(
-  routePoints: RawRoutePoint[],
-  kv?: TelemetryKVLike,
-): Promise<{ stations: ChargerStation[]; partial: boolean }> {
-  if (routePoints.length < 2) return { stations: [], partial: false };
-
-  const { sites, partial } = await loadBoxes(corridorBoxes(routePoints), kv);
-  const near = sites.filter(
-    (s) => projectOntoRoute(s.lat, s.lng, routePoints).distanceFromRouteKm <= MAX_FROM_ROUTE_KM,
-  );
-
-  const stations = mergeSites(near).map((s): ChargerStation => ({
+function toStation(s: FastSite, routePoints: RawRoutePoint[]): ChargerStation {
+  return {
     id: `mobi-${s.id}`,
     name: [s.operator, s.city].filter(Boolean).join(' '),
     operator: s.operator,
@@ -355,7 +345,38 @@ export async function searchMobidataAlongRoute(
     stallCount: s.points,
     ...projectOntoRoute(s.lat, s.lng, routePoints),
     source: 'mobidata',
-  }));
+  };
+}
+
+/** All fast chargers right around the given places, none left out for its power. */
+export async function searchMobidataAtPlaces(
+  places: Array<{ lat: number; lng: number }>,
+  routePoints: RawRoutePoint[],
+  kv?: TelemetryKVLike,
+): Promise<{ stations: ChargerStation[]; partial: boolean }> {
+  const boxes = places.map((p) =>
+    [p.lat - 0.004, p.lat + 0.004, p.lng - 0.006, p.lng + 0.006].map((v) => v.toFixed(3)).join(','),
+  );
+  const { sites, partial } = await loadBoxes([...new Set(boxes)], kv);
+  return { stations: mergeSites(sites).map((s) => toStation(s, routePoints)), partial };
+}
+
+/** Whether two chargers from different searches are the same site. */
+export const sameStation = (a: ChargerStation, b: ChargerStation) =>
+  haversineDistanceM(a, b) <= SAME_SITE_M && sameOperator(a.operator, b.operator);
+
+export async function searchMobidataAlongRoute(
+  routePoints: RawRoutePoint[],
+  kv?: TelemetryKVLike,
+): Promise<{ stations: ChargerStation[]; partial: boolean }> {
+  if (routePoints.length < 2) return { stations: [], partial: false };
+
+  const { sites, partial } = await loadBoxes(corridorBoxes(routePoints), kv);
+  const near = sites.filter(
+    (s) => projectOntoRoute(s.lat, s.lng, routePoints).distanceFromRouteKm <= MAX_FROM_ROUTE_KM,
+  );
+
+  const stations = mergeSites(near).map((s) => toStation(s, routePoints));
 
   // Same cut as the TomTom search, so the optimizer gets no more input than before.
   const score = (s: ChargerStation) => s.maxPowerKw - s.distanceFromRouteKm * 20;

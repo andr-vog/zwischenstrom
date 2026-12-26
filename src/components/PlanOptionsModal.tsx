@@ -605,6 +605,26 @@ export function PlanOptionsModal({
                 {t('Ladepräferenzen', 'Charger preferences')}
               </div>
               <div className="divide-y divide-white/8 rounded-2xl bg-card px-4">
+                <div className="flex min-h-[54px] items-center justify-between gap-3 py-3">
+                  <span className="text-sm text-slate-100">
+                    {t('Nur an Serways-Raststätten laden', 'Only charge at Serways service areas')}
+                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-400">
+                      {t(
+                        'Wo dort keiner erreichbar ist, plant die App einen anderen Lader ein und kennzeichnet ihn.',
+                        'Where none can be reached, another charger is planned and marked.',
+                      )}
+                    </span>
+                  </span>
+                  <Switch
+                    checked={Boolean(draft.serwaysOnly)}
+                    ariaLabel={t(
+                      'Nur an Serways-Raststätten laden',
+                      'Only charge at Serways service areas',
+                    )}
+                    onChange={(checked) => setDraft({ ...draft, serwaysOnly: checked })}
+                  />
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {

@@ -5,6 +5,8 @@ import { enrichChargersWithEControl } from '../services/econtrol.js';
 import { DEFAULT_DAILY_LIMIT, takeGoogleRequest } from '../services/googleBudget.js';
 import type { GoogleRouting } from '../services/googleRouting.js';
 import { loadLiveStatus } from '../services/liveStatus.js';
+import { searchMobidataAtPlaces } from '../services/mobidataChargers.js';
+import { loadSerwaysSites } from '../services/serways.js';
 import { calculateRawRoute, calculateRouteAlternatives } from '../services/routing.js';
 import { enrichRouteWithElevationAndWeather } from '../services/weatherElevation.js';
 import type { AppEnv } from '../environment.js';
@@ -16,6 +18,8 @@ export function defaultProviders() {
     calculateRawRoute,
     calculateRouteAlternatives,
     findCorridorChargers,
+    loadSerwaysSites,
+    searchMobidataAtPlaces,
     loadLiveStatus,
     enrichStopsWithTomTomAvailability,
     enrichChargersWithEControl,
@@ -24,8 +28,11 @@ export function defaultProviders() {
   };
 }
 type Defaults = ReturnType<typeof defaultProviders>;
-export type PlanningProviders = Omit<Defaults, 'cache' | 'loadLiveStatus'> & {
+type Optional = 'cache' | 'loadLiveStatus' | 'loadSerwaysSites' | 'searchMobidataAtPlaces';
+export type PlanningProviders = Omit<Defaults, Optional> & {
   cache?: Defaults['cache'];
+  loadSerwaysSites?: Defaults['loadSerwaysSites'];
+  searchMobidataAtPlaces?: Defaults['searchMobidataAtPlaces'];
   loadLiveStatus?: Defaults['loadLiveStatus'];
 };
 export function providerConfig(req: RoutePlanRequest, env: AppEnv) {

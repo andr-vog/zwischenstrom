@@ -24,6 +24,7 @@ export function chargersAlongRoute(
   for (const slice of slices) {
     slice.sort(
       (a, b) =>
+        Number(Boolean(b.serways)) - Number(Boolean(a.serways)) ||
         rank(a) - rank(b) ||
         b.maxPowerKw - a.maxPowerKw ||
         a.distanceFromRouteKm - b.distanceFromRouteKm,

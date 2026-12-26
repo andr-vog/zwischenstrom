@@ -861,7 +861,8 @@ export function RouteMap({
       {plan?.routingProvider === 'google' && (
         <div
           translate="no"
-          className="pointer-events-none absolute left-3 top-[56px] z-[5] rounded bg-white/85 px-1.5 py-0.5 text-[12px] text-[#5e5e5e] sm:top-20 lg:left-auto lg:right-4"
+          // On a phone the map credits sit just above the sheet, so this goes one line above them.
+          className="pointer-events-none absolute left-3 bottom-[calc(var(--map-inset,84px)+48px)] z-[5] rounded bg-white/85 px-1.5 py-0.5 text-[12px] text-[#5e5e5e] lg:bottom-auto lg:left-auto lg:right-4 lg:top-20"
         >
           Route: Google Maps
         </div>

@@ -271,6 +271,8 @@ function computeStationPreferencePenaltyMin(
       : 'neutral';
   if (pref === 'neutral') penalty += 3.5;
   if (pref === 'avoid') penalty += 38;
+  // Far more than any difference in charging or detour, so it decides wherever it can.
+  if (options.serwaysOnly && !station.serways) penalty += 90;
 
   // Stall count reliability
   if (station.stallCount && station.stallCount < 4) {
@@ -338,9 +340,12 @@ function selectDpCandidates(
           b.distanceFromRouteKm * 18 -
           computeStationPreferencePenaltyMin(b, options, lockedIds, favoriteIds) * 3;
         return bScore - aScore;
-      })
-      .slice(0, 2);
-    for (const c of inSlice) kept.set(c.id + '@' + c.routeKm, c);
+      });
+    const best = inSlice.slice(0, 2);
+    // Keep a way out for where no Serways charger can be reached.
+    const other = options.serwaysOnly ? inSlice.find((c) => !c.serways) : undefined;
+    if (other) best.push(other);
+    for (const c of best) kept.set(c.id + '@' + c.routeKm, c);
   }
 
   return Array.from(kept.values()).sort((a, b) => a.routeKm - b.routeKm);
