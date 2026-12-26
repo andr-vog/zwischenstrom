@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { secureHeaders } from 'hono/secure-headers';
 import { corsForAllowedOrigins, requireApiToken } from './middleware/security.js';
 import { registerTelemetry } from './routes/telemetry.js';
 import { registerProfile } from './routes/profile.js';
@@ -11,8 +13,42 @@ import type { AppEnv } from './environment.js';
 import { logEvent } from './lib/log.js';
 export type { AppEnv } from './environment.js';
 export { resolveHomeAssistantCredentials } from './routes/telemetry.js';
+/** Well above any real request (planning, profile, trip log); only stops abuse of memory. */
+const MAX_API_BODY_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Scripts only from the app itself. Map style, tiles, glyphs and sprites come from https hosts,
+ * MapLibre starts its worker from a blob URL and popups use inline styles.
+ */
+const CONTENT_SECURITY_POLICY = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'"],
+  workerSrc: ["'self'", 'blob:'],
+  childSrc: ["'self'", 'blob:'],
+  styleSrc: ["'self'", "'unsafe-inline'"],
+  imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+  fontSrc: ["'self'", 'data:', 'https:'],
+  connectSrc: ["'self'", 'https:'],
+  manifestSrc: ["'self'"],
+  objectSrc: ["'none'"],
+  baseUri: ["'self'"],
+  formAction: ["'self'"],
+  frameAncestors: ["'none'"],
+};
+
 export function createApiApp(getEnv: () => AppEnv, overrides: Partial<PlanningProviders> = {}) {
   const app = new Hono();
+
+  // On every path, so that the web app served by node-entry.ts gets them too.
+  app.use(
+    '*',
+    secureHeaders({
+      contentSecurityPolicy: CONTENT_SECURITY_POLICY,
+      // No includeSubDomains: other services may share the domain.
+      strictTransportSecurity: 'max-age=15552000',
+      xFrameOptions: 'DENY',
+    }),
+  );
 
   // Request ID for correlating client errors with server logs.
   app.use('/api/*', async (c, next) => {
@@ -24,6 +60,13 @@ export function createApiApp(getEnv: () => AppEnv, overrides: Partial<PlanningPr
   });
   app.use('/api/*', corsForAllowedOrigins(getEnv));
   app.use('/api/*', requireApiToken(getEnv));
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: MAX_API_BODY_BYTES,
+      onError: (c) => c.json({ ok: false, error: 'Anfrage zu groß.' }, 413),
+    }),
+  );
 
   app.get('/api/health', (c) => {
     const env = getEnv();

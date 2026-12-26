@@ -23,6 +23,7 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - The Docker build uses `--legacy-peer-deps`, because `npm ci` fails otherwise with npm 10.
 - GitHub Actions publishes a Docker image; `docker-compose.proxy.yml` runs it behind a reverse proxy.
 - Settings have an "Update" tab instead of "Live SoC": it shows the changes since the running version and installs the newest one. The battery level always comes from `POST /api/telemetry/push`; Home Assistant and EVCC can no longer be chosen in the web app.
+- Home Assistant and EVCC addresses sent by the client are only used when the server allows them.
 
 ## Updating the server from the app
 
