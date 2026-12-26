@@ -19,12 +19,14 @@ export function preferencesOf(options: TripOptions | TripPreferences): TripPrefe
 }
 
 /**
- * The app plans without prices. Profiles from older versions may still ask for them, which would
- * steer the choice of chargers without the user seeing why.
+ * Options without a switch in the app stay off: it plans without prices and cannot avoid borders.
+ * Profiles from older versions may still ask for either, which would steer the route without the
+ * user seeing why.
  */
-export function withoutPrices(options: TripOptions): TripOptions {
+export function withoutHiddenOptions(options: TripOptions): TripOptions {
   return {
     ...options,
+    avoid: { ...options.avoid, borders: false },
     showCosts: false,
     routeOptimizationGoal:
       options.routeOptimizationGoal === 'cheapest' ? 'fastest' : options.routeOptimizationGoal,
@@ -37,7 +39,7 @@ export function withPreferences(
   incoming: Partial<TripOptions> | TripPreferences | undefined,
 ): TripOptions {
   if (!incoming) return current;
-  return withoutPrices({ ...current, ...preferencesOf(incoming as TripPreferences) });
+  return withoutHiddenOptions({ ...current, ...preferencesOf(incoming as TripPreferences) });
 }
 
 /** A departure time that already passed means "now". */

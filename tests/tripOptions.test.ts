@@ -10,7 +10,7 @@ import {
   futureDepartureOrUndefined,
   preferencesOf,
   withPreferences,
-  withoutPrices,
+  withoutHiddenOptions,
 } from '../src/lib/tripOptions.js';
 
 describe('#19: trip draft is kept apart from preferences', () => {
@@ -55,12 +55,21 @@ describe('#19: trip draft is kept apart from preferences', () => {
 
   it('plans without prices even if an older profile asks for them', () => {
     const old = { ...draft, showCosts: true, routeOptimizationGoal: 'cheapest' as const };
-    for (const options of [withPreferences(draft, old), withoutPrices(old)]) {
+    for (const options of [withPreferences(draft, old), withoutHiddenOptions(old)]) {
       expect(options.showCosts).toBe(false);
       expect(options.routeOptimizationGoal).toBe('fastest');
     }
     const scenic = { ...old, routeOptimizationGoal: 'scenic' as const };
     expect(withPreferences(draft, scenic).routeOptimizationGoal).toBe('scenic');
+  });
+
+  it('switches off avoiding borders, which has no switch any more', () => {
+    const old = { ...draft, avoid: { ...draft.avoid, borders: true, tolls: true } };
+    saveTripOptions(old);
+    for (const options of [withPreferences(draft, old), loadTripOptions()]) {
+      expect(options.avoid.borders).toBe(false);
+      expect(options.avoid.tolls).toBe(true);
+    }
   });
 
   it('syncs preferences without trip fields', () => {

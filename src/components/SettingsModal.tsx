@@ -22,10 +22,7 @@ interface SettingsModalProps {
   initialTab?: 'tomtom' | 'networks' | 'update';
   tomtomKey: string;
   onSaveTomTomKey: (key: string) => void;
-  ocmKey: string;
-  onSaveOcmKey: (key: string) => void;
   serverTomTomActive?: boolean;
-  serverOcmActive?: boolean;
   options: TripOptions;
   onUpdateOptions: (opts: TripOptions) => void;
   onClose: () => void;
@@ -35,10 +32,7 @@ export function SettingsModal({
   initialTab = 'tomtom',
   tomtomKey,
   onSaveTomTomKey,
-  ocmKey,
-  onSaveOcmKey,
   serverTomTomActive = false,
-  serverOcmActive = false,
   options,
   onUpdateOptions,
   onClose,
@@ -50,10 +44,6 @@ export function SettingsModal({
   const [keyDraft, setKeyDraft] = useState(tomtomKey);
   const [testingKey, setTestingKey] = useState(false);
   const [keyResult, setKeyResult] = useState<{ ok: boolean; message: string } | null>(null);
-
-  // Open Charge Map (EU holiday coverage)
-  const [ocmDraft, setOcmDraft] = useState(ocmKey);
-  const [ocmSaved, setOcmSaved] = useState(false);
 
   const testTomTom = async () => {
     setTestingKey(true);
@@ -224,7 +214,7 @@ export function SettingsModal({
               </div>
 
               <ServerAccessSection />
-              {/* 1. TomTom Section */}
+              {/* TomTom Section */}
               <div className="rounded-2xl bg-card p-4 space-y-3">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-bold text-white">
@@ -314,82 +304,6 @@ export function SettingsModal({
                   >
                     {t('TomTom Key aus Browser entfernen', 'Remove TomTom key from browser')}
                   </button>
-                )}
-              </div>
-
-              {/* 2. Open Charge Map */}
-              <div className="rounded-2xl bg-card p-4 space-y-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
-                    <span>
-                      {t(
-                        'Open Charge Map API (EU-Abdeckung: IT / HR / SI / DE)',
-                        'Open Charge Map API (EU Coverage: IT / HR / SI / DE)',
-                      )}
-                    </span>
-                    {serverOcmActive ? (
-                      <span className="rounded-full bg-brand-fill/15 px-2 py-0.5 text-[10px] font-bold text-brand">
-                        {t('Server-Secret aktiv', 'Server secret active')}
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                        {t('Optional / Gratis', 'Optional / Free')}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-slate-400">
-                    {t(
-                      'Ergänzt TomTom/OSM im EU-Ausland mit echten Stall-Zahlen & Community-Infos (',
-                      'Augments TomTom/OSM across Europe with stall counts & community data (',
-                    )}
-                    <a
-                      href="https://openchargemap.org/site/develop/api"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sky-400 underline"
-                    >
-                      openchargemap.org
-                    </a>
-                    ).
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    placeholder={
-                      serverOcmActive
-                        ? t(
-                            'Server-Secret aktiv (optional überschreiben)...',
-                            'Server secret active (optional override)...',
-                          )
-                        : t(
-                            'Open Charge Map API-Key (optional)...',
-                            'Open Charge Map API key (optional)...',
-                          )
-                    }
-                    value={ocmDraft}
-                    onChange={(e) => {
-                      setOcmDraft(e.target.value);
-                      setOcmSaved(false);
-                    }}
-                    className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-field px-3 text-sm text-slate-100 outline-none focus:border-brand"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSaveOcmKey(ocmDraft);
-                      setOcmSaved(true);
-                    }}
-                    className="flex h-10 items-center gap-1.5 rounded-xl bg-inverse px-4 font-bold text-on-inverse hover:bg-inverse-hover cursor-pointer"
-                  >
-                    {t('Speichern', 'Save')}
-                  </button>
-                </div>
-                {ocmSaved && (
-                  <div className="text-[11px] font-semibold text-emerald-300">
-                    ✓ {t('Open Charge Map Key gespeichert.', 'Open Charge Map key saved.')}
-                  </div>
                 )}
               </div>
             </div>

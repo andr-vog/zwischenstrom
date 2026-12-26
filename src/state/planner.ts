@@ -19,7 +19,6 @@ import {
   loadFavorites,
   loadHomePlace,
   loadLiveSocConfig,
-  loadOcmKey,
   loadProfileDeletions,
   loadRecentPlaces,
   loadSavedPlans,
@@ -44,7 +43,6 @@ export interface PlannerState {
   options: TripOptions;
   tomtomKey: string;
   econtrolKey: string;
-  ocmKey: string;
   liveSocConfig: LiveSocConfig;
   homePlace: SavedPlace | null;
   workPlace: SavedPlace | null;
@@ -82,7 +80,6 @@ export interface PlannerState {
   fetchingSoc: boolean;
   serverTomTomActive: boolean;
   serverEControlActive: boolean;
-  serverOcmActive: boolean;
 }
 type Update<T> = T | ((current: T) => T);
 type Actions = {
@@ -99,7 +96,6 @@ export function initialState(): PlannerState {
     options: loadTripOptions(),
     tomtomKey: loadTomTomKey(),
     econtrolKey: loadEControlKey(),
-    ocmKey: loadOcmKey(),
     liveSocConfig: loadLiveSocConfig(),
     homePlace: homePlace,
     workPlace: loadWorkPlace(),
@@ -140,7 +136,6 @@ export function initialState(): PlannerState {
     fetchingSoc: false,
     serverTomTomActive: false,
     serverEControlActive: false,
-    serverOcmActive: false,
   };
 }
 
@@ -164,7 +159,6 @@ export function createPlannerStore(initial = initialState()) {
       setOptions: setter('options'),
       setTomtomKey: setter('tomtomKey'),
       setEcontrolKey: setter('econtrolKey'),
-      setOcmKey: setter('ocmKey'),
       setLiveSocConfig: setter('liveSocConfig'),
       setHomePlace: setter('homePlace'),
       setWorkPlace: setter('workPlace'),
@@ -199,7 +193,6 @@ export function createPlannerStore(initial = initialState()) {
       setFetchingSoc: setter('fetchingSoc'),
       setServerTomTomActive: setter('serverTomTomActive'),
       setServerEControlActive: setter('serverEControlActive'),
-      setServerOcmActive: setter('serverOcmActive'),
     };
   });
 }

@@ -178,7 +178,7 @@ export async function saveSyncedProfileApi(
     if (!res.ok || !data || data.ok === false) {
       return {
         status: 'error',
-        error: data?.error || `KV-Speicherung fehlgeschlagen (HTTP ${res.status}).`,
+        error: data?.error || `Speichern auf dem Server fehlgeschlagen (HTTP ${res.status}).`,
       };
     }
     if (data.persistedToKv === true) {
@@ -197,7 +197,7 @@ export async function saveSyncedProfileApi(
     }
     return {
       status: 'error',
-      error: data.error || 'Cloudflare KV Schreibvorgang wurde nicht bestätigt.',
+      error: data.error || 'Der Server hat das Speichern nicht bestätigt.',
     };
   } catch (err) {
     return {
@@ -267,7 +267,7 @@ export async function sendActiveRouteApi(
     }
     return {
       status: 'error',
-      error: data.error || 'Cloudflare KV Speicherung für Android Auto nicht bestätigt.',
+      error: data.error || 'Der Server hat die Übergabe an Android Auto nicht bestätigt.',
     };
   } catch (err) {
     return {

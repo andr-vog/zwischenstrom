@@ -9,7 +9,7 @@ import {
   DEFAULT_NETWORK_PRICES_EUR,
 } from '../../shared/networks';
 import { DEFAULT_CHARGING_CARDS } from '../../shared/pricing';
-import { withoutPrices } from './tripOptions';
+import { withoutHiddenOptions } from './tripOptions';
 import type { TripLog } from '../../shared/tripLog';
 import type {
   CalibrationEntry,
@@ -31,7 +31,6 @@ const KEYS = {
   OPTIONS: 'sbrp_trip_options_v1',
   TOMTOM_KEY: 'sbrp_tomtom_key_v1',
   ECONTROL_KEY: 'sbrp_econtrol_key_v1',
-  OCM_KEY: 'sbrp_ocm_key_v1',
   LIVE_SOC: 'sbrp_live_soc_v1',
   MAP_THEME: 'sbrp_map_theme_v1',
   FAVORITES: 'sbrp_favorites_v1',
@@ -180,7 +179,7 @@ export function loadTripOptions(): TripOptions {
     chargeTargets: _chargeTargets,
     ...saved
   } = safeRead<Partial<TripOptions>>(KEYS.OPTIONS, {});
-  return withoutPrices({
+  return withoutHiddenOptions({
     ...DEFAULT_TRIP_OPTIONS,
     ...saved,
     avoid: {
@@ -233,14 +232,6 @@ export function loadEControlKey(): string {
 
 export function saveEControlKey(key: string): void {
   safeWrite(KEYS.ECONTROL_KEY, key.trim());
-}
-
-export function loadOcmKey(): string {
-  return localStorage.getItem(KEYS.OCM_KEY) || '';
-}
-
-export function saveOcmKey(key: string): void {
-  safeWrite(KEYS.OCM_KEY, key.trim());
 }
 
 export function loadCalibrationHistory(): CalibrationEntry[] {

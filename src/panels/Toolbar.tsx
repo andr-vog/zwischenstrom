@@ -69,7 +69,7 @@ export function Toolbar({
             aria-label="Synchronisierung fehlgeschlagen, erneut versuchen"
             className="pointer-events-auto flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-rose-500/45 bg-rose-950/85 px-3 text-[11px] font-semibold text-rose-200 shadow-xl backdrop-blur-xl hover:bg-rose-900/80 transition cursor-pointer"
             title={
-              cloudSyncError || 'Cloudflare KV Sync fehlgeschlagen — klicken für erneuten Versuch'
+              cloudSyncError || 'Synchronisierung fehlgeschlagen — klicken für erneuten Versuch'
             }
           >
             <CloudOff className="h-3.5 w-3.5 text-rose-400" />
@@ -80,12 +80,12 @@ export function Toolbar({
             className="pointer-events-auto hidden md:flex h-10 items-center gap-1.5 rounded-full border border-white/10 bg-surface/90 px-3 text-[11px] font-semibold text-slate-300 shadow-xl backdrop-blur-xl"
             title={
               cloudSyncStatus === 'synced'
-                ? 'In Cloudflare KV bestätigt gespeichert (PC ↔ Handy)'
+                ? 'Auf dem Server gespeichert (PC ↔ Handy)'
                 : cloudSyncStatus === 'saving'
-                  ? 'Änderungen werden in Cloudflare KV geschrieben...'
+                  ? 'Änderungen werden auf dem Server gespeichert...'
                   : cloudSyncStatus === 'pending'
-                    ? 'Lokale Änderungen vorgemerkt — Cloud-Sync startet gleich'
-                    : 'Nur lokal im Browser gespeichert (kein aktives Cloudflare KV)'
+                    ? 'Lokale Änderungen vorgemerkt — Synchronisierung startet gleich'
+                    : 'Nur lokal im Browser gespeichert (keine Verbindung zum Server)'
             }
           >
             <Cloud
@@ -99,7 +99,7 @@ export function Toolbar({
             />
             <span>
               {cloudSyncStatus === 'synced'
-                ? 'KV Sync'
+                ? 'Sync'
                 : cloudSyncStatus === 'saving'
                   ? 'Sync...'
                   : cloudSyncStatus === 'pending'

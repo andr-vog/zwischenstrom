@@ -38,7 +38,6 @@ export interface PlanRequestInput {
   excludedChargerIds: string[];
   tomtomKey?: string;
   econtrolKey?: string;
-  ocmKey?: string;
 }
 
 /**
@@ -114,7 +113,6 @@ export function buildEffectivePlanRequest(input: PlanRequestInput): {
     options,
     tomtomApiKey: input.tomtomKey || undefined,
     econtrolApiKey: input.econtrolKey || undefined,
-    ocmApiKey: input.ocmKey || undefined,
     includeAlternatives,
     lockedChargerIds,
     excludedChargerIds,

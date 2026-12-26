@@ -3,7 +3,7 @@ import { planningReading } from '../../shared/tracking';
 import { PlanOptionsModal } from '../components/PlanOptionsModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { VehicleModal } from '../components/VehicleModal';
-import { saveActiveVehicleId, saveOcmKey, saveTomTomKey } from '../lib/storage';
+import { saveActiveVehicleId, saveTomTomKey } from '../lib/storage';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
 
@@ -29,8 +29,6 @@ export function Dialogs({
     setOptions,
     tomtomKey,
     setTomtomKey,
-    ocmKey,
-    setOcmKey,
     origin,
     destination,
     cardView,
@@ -49,7 +47,6 @@ export function Dialogs({
     setShowPlanOptionsModal,
     planOptionsSection,
     serverTomTomActive,
-    serverOcmActive,
   } = useFields(
     'vehicles',
     'setActiveVehicleId',
@@ -57,8 +54,6 @@ export function Dialogs({
     'setOptions',
     'tomtomKey',
     'setTomtomKey',
-    'ocmKey',
-    'setOcmKey',
     'origin',
     'destination',
     'cardView',
@@ -77,7 +72,6 @@ export function Dialogs({
     'setShowPlanOptionsModal',
     'planOptionsSection',
     'serverTomTomActive',
-    'serverOcmActive',
   );
   const {
     activeVehicle,
@@ -155,13 +149,7 @@ export function Dialogs({
             setTomtomKey(k);
             saveTomTomKey(k);
           }}
-          ocmKey={ocmKey}
-          onSaveOcmKey={(k) => {
-            setOcmKey(k);
-            saveOcmKey(k);
-          }}
           serverTomTomActive={serverTomTomActive}
-          serverOcmActive={serverOcmActive}
           options={options}
           onUpdateOptions={setOptions}
           onClose={() => setShowSettingsModal(false)}

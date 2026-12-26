@@ -480,7 +480,7 @@ export function DestinationsPanel({
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            {t('Scenic', 'Scenic')}
+            {t('Landschaft', 'Scenic')}
           </button>
         </div>
       </div>
