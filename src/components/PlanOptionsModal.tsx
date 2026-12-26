@@ -334,7 +334,7 @@ export function PlanOptionsModal({
                 <div className="flex min-h-[54px] items-center justify-between gap-3 py-2">
                   <span className="flex items-center gap-3 text-sm font-medium text-slate-100">
                     <TrafficCone className="h-5 w-5 text-slate-300" />
-                    {t('Live-Verkehr (TomTom)', 'Live traffic (TomTom)')}
+                    {t('Live-Verkehr', 'Live traffic')}
                   </span>
                   <Switch
                     checked={draft.useLiveTraffic}

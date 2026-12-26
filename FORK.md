@@ -14,6 +14,7 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - The self-hosted server records the status of favourite chargers every 15 minutes and shows how busy they usually are at the time of arrival. This does not run on Cloudflare Workers.
 - The blood glucose and insulin features of the original are removed, in the web app and in the Android app.
 - The battery level of the parked car is taken over when the app is opened. Any automation can push it to `POST /api/telemetry/push`, for example n8n with the official MyŠkoda API. `updatedAt` says when the level was valid; it is used for planning for 45 minutes. A level set by hand, a planned route and a departure more than an hour away stay as they are.
+- Route, travel time and traffic can come from Google Maps, see below.
 - On motorways the plan uses the preferred speed wherever the limit allows it. The original used lower speeds from the routing service, so consumption came out too low.
 - Travel times use the typical traffic at the chosen departure (needs a TomTom key). Instead of a departure, a latest arrival can be given; the plan then says when to leave. On a round trip that is the arrival at the turning point.
 - Stays: a waypoint, or the turning point of a round trip, can have a duration and a socket or wallbox to charge at. Traffic and weather behind it are those of the later time.
@@ -25,6 +26,16 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - GitHub Actions publishes a Docker image; `docker-compose.proxy.yml` runs it behind a reverse proxy.
 - Settings have an "Update" tab instead of "Live SoC": it shows the changes since the running version and installs the newest one. The battery level always comes from `POST /api/telemetry/push`; Home Assistant and EVCC can no longer be chosen in the web app.
 - Home Assistant and EVCC addresses sent by the client are only used when the server allows them.
+
+## Google Maps routing
+
+With `GOOGLE_MAPS_API_KEY` in the `.env` of the server, route, travel time and traffic come from the Google Routes API. Without it, or when Google does not answer, TomTom and OSRM stand in and the plan says so.
+
+- Google Cloud: a project with billing, the "Routes API" enabled, and an API key restricted to that API.
+- Cost: requests with traffic are billed as "Compute Routes Pro", 5,000 free a month, then 10 USD per 1,000. The server sends at most 150 a day (`GOOGLE_ROUTES_DAILY_LIMIT`).
+- The map stays OpenStreetMap. The EEA terms of Google Maps Platform allow that for billing accounts in the EEA, except for the route description and steps, which are not requested. Outside the EEA the terms forbid it.
+- Google gives no speed limits, so they are looked up in OSRM along the line of Google's route.
+- The compose file passes the key on. A server set up before this needs the new `docker-compose.proxy.yml`.
 
 ## Updating the server from the app
 

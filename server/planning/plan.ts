@@ -124,7 +124,7 @@ async function planForDeparture(
   const scenic = req.options.routeOptimizationGoal === 'scenic';
   const wantAlternatives = req.includeAlternatives !== false && baseRoutePoints.length === 2;
 
-  // 1. Base route + up to 1 alternative (TomTom with Live Traffic or OSRM fallback)
+  // 1. Base route + up to 1 alternative (Google or TomTom with live traffic, OSRM as fallback)
   // Keeping at most 1 alternative evaluated after the primary route prevents QPS bursts
   // and keeps total Cloudflare Workers fetch subrequests well under the 50-request cap.
   const context = {
@@ -147,6 +147,7 @@ async function planForDeparture(
         wantAlternatives ? 1 : 0,
         scenic,
         departAtParam(departureMs),
+        config.google,
       );
 
   if (!rawRoutes.length) throw new NoRouteError('Keine befahrbare Route gefunden.');

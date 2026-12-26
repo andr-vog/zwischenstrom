@@ -2,6 +2,8 @@ import type { LatLng, RoutePlanRequest, StayOptions } from '../../shared/types.j
 import { enrichStopsWithNearbyAmenities } from '../services/amenities.js';
 import { enrichStopsWithTomTomAvailability, findCorridorChargers } from '../services/chargers.js';
 import { enrichChargersWithEControl } from '../services/econtrol.js';
+import { DEFAULT_DAILY_LIMIT, takeGoogleRequest } from '../services/googleBudget.js';
+import type { GoogleRouting } from '../services/googleRouting.js';
 import { loadLiveStatus } from '../services/liveStatus.js';
 import { calculateRawRoute, calculateRouteAlternatives } from '../services/routing.js';
 import { enrichRouteWithElevationAndWeather } from '../services/weatherElevation.js';
@@ -32,7 +34,22 @@ export function providerConfig(req: RoutePlanRequest, env: AppEnv) {
   const ocmApiKey = (req.ocmApiKey || env.OCM_API_KEY || '').trim() || undefined;
   const econtrolReferer = (env.ECONTROL_REFERER || '').trim() || undefined;
 
-  return { tomtomApiKey, ocmApiKey, econtrolApiKey, econtrolReferer };
+  return {
+    tomtomApiKey,
+    ocmApiKey,
+    econtrolApiKey,
+    econtrolReferer,
+    google: googleRouting(env),
+  };
+}
+
+/** Only the server's own key: a key from a browser would have no daily limit. */
+function googleRouting(env: AppEnv): GoogleRouting | undefined {
+  const apiKey = env.GOOGLE_MAPS_API_KEY?.trim();
+  if (!apiKey) return undefined;
+  const set = Number(env.GOOGLE_ROUTES_DAILY_LIMIT?.trim() || DEFAULT_DAILY_LIMIT);
+  const limit = Number.isFinite(set) ? set : DEFAULT_DAILY_LIMIT;
+  return { apiKey, takeRequest: () => takeGoogleRequest(env.TELEMETRY_KV, limit) };
 }
 export type PlanningContext = ReturnType<typeof providerConfig> & {
   req: RoutePlanRequest;
