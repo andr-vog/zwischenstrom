@@ -32,7 +32,7 @@ import type {
   TripOptions,
   VehicleProfile,
 } from '../../shared/types';
-import { buildGoogleMapsUrl } from '../lib/exportRoute';
+import { buildGoogleMapsUrl, fitsGoogleMaps } from '../lib/exportRoute';
 import { apiFetch, readJson } from '../lib/apiClient';
 import { useI18n } from '../lib/i18n';
 
@@ -713,7 +713,7 @@ export function LiveDriveOverlay({
             ? t('Live-SoC aktualisieren', 'Refresh Live SoC')
             : t('Live-SoC einrichten', 'Set up Live SoC')}
         </button>
-        {visits.length <= 9 && gpsPos && (
+        {fitsGoogleMaps(visits.length) && gpsPos && (
           <a
             href={buildGoogleMapsUrl(remaining)}
             target="_blank"

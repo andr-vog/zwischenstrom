@@ -13,6 +13,8 @@ import {
   buildGpx,
   buildGoogleMapsUrl,
   buildShareRouteUrl,
+  fitsGoogleMaps,
+  GOOGLE_MAPS_MAX_WAYPOINTS,
   parseSharedRouteFromUrl,
 } from '../src/lib/exportRoute';
 import { keepChosenRoute, LatestRequest, sameJourney, selectRoute } from '../src/lib/planning';
@@ -187,6 +189,11 @@ describe('Round trips', () => {
     expect(new URL(buildGoogleMapsUrl(trip)).searchParams.get('waypoints')).toContain(
       '47.000000,15.050000',
     );
+  });
+  it('knows how many stops a Google Maps link takes', () => {
+    expect(fitsGoogleMaps(0)).toBe(true);
+    expect(fitsGoogleMaps(GOOGLE_MAPS_MAX_WAYPOINTS)).toBe(true);
+    expect(fitsGoogleMaps(GOOGLE_MAPS_MAX_WAYPOINTS + 1)).toBe(false);
   });
   it('retains stops in links without exporting private settings', () => {
     vi.stubGlobal('window', { location: { origin: 'https://example.org', pathname: '/' } });
@@ -409,5 +416,10 @@ describe('Navigation actions in rendered results', () => {
     expect(html).toContain('Fahrt starten');
     expect(html).toContain('An Maps');
     expect(html).toContain('maps/dir');
+  });
+  it('says why the Maps button is missing on routes with many stops', () => {
+    const html = render('ready', false, { ...journey(30), waypoints: Array(11).fill(via) });
+    expect(html).toContain('Google Maps nimmt höchstens 9 Zwischenstopps, diese Route hat 11.');
+    expect(html).not.toContain('maps/dir');
   });
 });
