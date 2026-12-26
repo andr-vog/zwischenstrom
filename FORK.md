@@ -10,6 +10,7 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - IONITY, EnBW and Aral pulse are preferred by default. Other networks can be preferred or avoided, and further operators can be added by name.
 - Tailored to Germany: German networks, place search, tunnel tolls and quick starts. Notes for Austria and Switzerland no longer appear for trips in southern Germany.
 - Live status of the planned stops from [MobiData BW](https://www.mobidata-bw.de/) (OCPDB, licence dl-de/by-2-0), no key needed. Sites that are out of order are replaced, full ones only when they come up soon. Delayed data is marked, TomTom fills in if a key is set.
+- When TomTom does not answer (or no key is set), fast chargers along the route come from MobiData BW first, which covers Germany. OpenStreetMap is asked when that returns nothing or leaves a long stretch empty. When the service is slow, a long route can be incomplete at first; the app says so, and planning again loads the rest.
 - The self-hosted server records the status of favourite chargers every 15 minutes and shows how busy they usually are at the time of arrival. This does not run on Cloudflare Workers.
 - The blood glucose and insulin features of the original are removed, in the web app and in the Android app.
 - The battery level of the parked car is taken over when the app is opened. Any automation can push it to `POST /api/telemetry/push`, for example n8n with the official MyŠkoda API. `updatedAt` says when the level was valid; it is used for planning for 45 minutes. A level set by hand, a planned route and a departure more than an hour away stay as they are.
@@ -43,7 +44,7 @@ This installs the newest version and from then on waits for the button in the ap
 ## Planned
 
 - Watch a planned route and notify when traffic, weather or battery level change it
-- Charging stations and ad-hoc prices from MobiData BW
+- Ad-hoc prices from MobiData BW
 
 ## Rules for changes
 

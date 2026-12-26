@@ -65,7 +65,8 @@ export async function loadCorridor(
       if (ecRes.warning) ecWarnings.push(ecRes.warning);
     }
     const bundled = { ...fresh, econtrolWarnings: ecWarnings };
-    if (fresh.chargers.length > 0) {
+    // A partial search is not kept, so planning again can complete it.
+    if (fresh.chargers.length > 0 && !fresh.partial) {
       await providers.cache?.put(chargerCacheKey, bundled, 300, env.TELEMETRY_KV);
     }
     return bundled;

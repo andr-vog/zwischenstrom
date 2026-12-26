@@ -12,7 +12,9 @@ afterEach(() => {
 const road = syntheticSamples(556);
 const tags = { 'socket:type2_combo': '4', 'socket:type2_combo:output': '150 kW' };
 it('keeps stations late on a 556 km corridor including OSM areas', async () => {
-  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+  const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+    // MobiData BW is asked first and has nothing outside Germany.
+    if (url.includes('mobidata')) return Response.json({ items: [], total_count: 0 });
     const query = new URLSearchParams(String(init.body)).get('data')!;
     const noise = Array.from({ length: 250 }, (_, id) => ({ id, lat: 47.2, lon: 15, tags }));
     const elements = [
@@ -28,7 +30,8 @@ it('keeps stations late on a 556 km corridor including OSM areas', async () => {
   const result = await findCorridorChargers(road, 50);
   expect(result.chargers.map((s) => s.id)).toEqual(['osm-333', 'osm-way-333']);
   expect(result.chargers[1].routeKm).toBeGreaterThan(500);
-  expect(decodeURIComponent(String(fetchMock.mock.calls[0][1].body))).toContain('out body center;');
+  const overpass = fetchMock.mock.calls.find(([url]) => url.includes('overpass'))!;
+  expect(decodeURIComponent(String(overpass[1].body))).toContain('out body center;');
 });
 it('distinguishes provider timeouts from a valid empty result', async () => {
   vi.stubGlobal('fetch', async () =>
