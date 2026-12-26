@@ -50,7 +50,9 @@ import {
   buildGoogleMapsUrl,
   buildShareRouteUrl,
   downloadGpxFile,
+  fitsGoogleMaps,
   formatDuration,
+  GOOGLE_MAPS_MAX_WAYPOINTS,
   googleMapsVisits,
 } from '../lib/exportRoute';
 import { ElevationSocChart } from './ElevationSocChart';
@@ -332,7 +334,7 @@ export function TripSummary({
                   >
                     <MapPin className="h-4 w-4" />
                   </a>
-                  {!outdated && chargerLinkStops <= 9 && (
+                  {!outdated && fitsGoogleMaps(chargerLinkStops) && (
                     <a
                       href={buildGoogleMapsUrl(plan, knownPlaces, {
                         label: ch.name,
@@ -568,7 +570,7 @@ export function TripSummary({
                   {t('Fahrt starten', 'Start drive')}
                 </button>
               )}
-              {visits.length <= 9 && (
+              {fitsGoogleMaps(visits.length) ? (
                 <a
                   href={buildGoogleMapsUrl(plan, knownPlaces)}
                   target="_blank"
@@ -582,6 +584,13 @@ export function TripSummary({
                   <Navigation className="h-4 w-4" />
                   {t('An Maps', 'To Maps')}
                 </a>
+              ) : (
+                <p className="min-w-0 flex-1 text-xs text-slate-400">
+                  {t(
+                    `Google Maps nimmt höchstens ${GOOGLE_MAPS_MAX_WAYPOINTS} Zwischenstopps, diese Route hat ${visits.length}.`,
+                    `Google Maps takes at most ${GOOGLE_MAPS_MAX_WAYPOINTS} stops, this route has ${visits.length}.`,
+                  )}
+                </p>
               )}
             </div>
             <details>
@@ -589,11 +598,6 @@ export function TripSummary({
                 {t('Teilen, GPX & Apple Maps', 'Share, GPX & Apple Maps')}
               </summary>
               <div className="flex items-center gap-2">
-                {visits.length > 9 && (
-                  <span className="text-xs text-amber-200">
-                    Zu viele Stopps für Google Maps. GPX verwenden.
-                  </span>
-                )}
                 <a
                   href={buildAppleMapsUrl(plan)}
                   target="_blank"

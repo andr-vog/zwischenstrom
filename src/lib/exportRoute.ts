@@ -7,6 +7,13 @@ function buildSortedIntermediateCoords(visits: ReturnType<typeof itinerary>): st
   return visits.map(({ place }) => place.lat.toFixed(6) + ',' + place.lng.toFixed(6));
 }
 
+/** A Google Maps directions link takes no more stops on the way. */
+export const GOOGLE_MAPS_MAX_WAYPOINTS = 9;
+
+export function fitsGoogleMaps(count: number): boolean {
+  return count <= GOOGLE_MAPS_MAX_WAYPOINTS;
+}
+
 /**
  * The stops on the way of a Google Maps link. With an end of its own, a round trip stops short of
  * the turning point: that end takes its place and the way back is left out.
