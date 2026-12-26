@@ -2,6 +2,10 @@ import { type TelemetryKVLike } from './services/liveSoc.js';
 import { type Updater } from './services/updater.js';
 export interface AppEnv {
   TOMTOM_API_KEY?: string;
+  /** Google Routes API: route, travel time and traffic. TomTom and OSRM stand in without it. */
+  GOOGLE_MAPS_API_KEY?: string;
+  /** Most Google requests per day, so that the free monthly amount is not exceeded. */
+  GOOGLE_ROUTES_DAILY_LIMIT?: string;
   ECONTROL_API_KEY?: string;
   ECONTROL_REFERER?: string;
   OCM_API_KEY?: string;

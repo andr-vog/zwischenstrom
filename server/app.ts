@@ -74,6 +74,7 @@ export function createApiApp(getEnv: () => AppEnv, overrides: Partial<PlanningPr
       status: 'ok',
       service: 'Zwischenstrom',
       serverTomTomConfigured: Boolean(env.TOMTOM_API_KEY),
+      serverGoogleConfigured: Boolean(env.GOOGLE_MAPS_API_KEY),
       serverEControlConfigured: Boolean(env.ECONTROL_API_KEY),
       serverOcmConfigured: Boolean(env.OCM_API_KEY),
       serverHaConfigured: Boolean(env.HA_URL && env.HA_TOKEN),

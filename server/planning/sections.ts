@@ -15,13 +15,19 @@ export function departAtParam(departureMs: number, now = Date.now()): string | u
     : undefined;
 }
 
+const BY_QUALITY = ['osrm', 'tomtom', 'google'] as const;
+
+function weakest(a: RawRouteResult['provider'], b: RawRouteResult['provider']) {
+  return BY_QUALITY[Math.min(BY_QUALITY.indexOf(a), BY_QUALITY.indexOf(b))];
+}
+
 function joinSections(sections: RawRouteResult[]): RawRouteResult {
   const [first, ...rest] = sections;
   return rest.reduce<RawRouteResult>((joined, next) => {
     const offset = joined.sampledPoints.at(-1)?.distanceKm ?? 0;
     return {
-      // Without TomTom in one section the route is only as good as OSRM.
-      provider: joined.provider === next.provider ? joined.provider : 'osrm',
+      // The route is only as good as its weakest section.
+      provider: weakest(joined.provider, next.provider),
       geometry: [...joined.geometry, ...next.geometry.slice(1)],
       sampledPoints: [
         ...joined.sampledPoints,
@@ -44,11 +50,11 @@ export async function routeWithBreaks(
   breaks: SectionBreak[],
   context: Pick<
     PlanningContext,
-    'req' | 'providers' | 'tomtomApiKey' | 'useLiveTraffic' | 'departureMs'
+    'req' | 'providers' | 'tomtomApiKey' | 'google' | 'useLiveTraffic' | 'departureMs'
   >,
   chargingMin: number[] = [],
 ): Promise<RawRouteResult> {
-  const { req, providers, tomtomApiKey, useLiveTraffic } = context;
+  const { req, providers, tomtomApiKey, google, useLiveTraffic } = context;
   const ends = [...breaks.map((b) => b.pointIndex), points.length - 1];
   const sections: RawRouteResult[] = [];
   let departureMs = context.departureMs;
@@ -61,6 +67,7 @@ export async function routeWithBreaks(
       useLiveTraffic,
       req.options.routeOptimizationGoal === 'scenic',
       departAtParam(departureMs),
+      google,
     );
     sections.push(section);
     departureMs +=

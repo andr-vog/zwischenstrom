@@ -110,6 +110,12 @@ function socBadgeClass(soc: number): string {
   return 'bg-rose-500/15 text-rose-300 border-rose-500/35';
 }
 
+const ROUTING_NAMES = {
+  google: 'Google Maps',
+  tomtom: 'TomTom Live-Traffic',
+  osrm: 'OSRM',
+} as const;
+
 export function TripSummary({
   status,
   outdated,
@@ -1320,7 +1326,7 @@ export function TripSummary({
           {/* Data Sources Footer */}
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span className="rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 text-slate-300">
-              Routing: {plan.routingProvider === 'tomtom' ? 'TomTom Live-Traffic' : 'OSRM'}
+              Routing: {ROUTING_NAMES[plan.routingProvider]}
             </span>
             <span className="rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 text-slate-300">
               {t('Lader:', 'Chargers:')}{' '}

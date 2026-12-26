@@ -519,7 +519,7 @@ export type RouteAlternativeOption = Omit<RoutePlanResponse, 'alternatives'> & {
 };
 
 export interface RoutePlanResponse {
-  routingProvider: 'tomtom' | 'osrm';
+  routingProvider: 'google' | 'tomtom' | 'osrm';
   chargerProvider: 'tomtom' | 'mobidata' | 'overpass' | 'ocm' | 'mixed' | 'none';
   origin: LatLng & { label: string };
   destination: VisitedPlace;

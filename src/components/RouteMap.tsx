@@ -857,6 +857,16 @@ export function RouteMap({
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
 
+      {/* Google's terms: its data on another map has to name it. */}
+      {plan?.routingProvider === 'google' && (
+        <div
+          translate="no"
+          className="pointer-events-none absolute left-3 top-[56px] z-[5] rounded bg-white/85 px-1.5 py-0.5 text-[12px] text-[#5e5e5e] sm:top-20 lg:left-auto lg:right-4"
+        >
+          Route: Google Maps
+        </div>
+      )}
+
       {offline && (
         <button
           type="button"

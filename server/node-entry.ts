@@ -13,6 +13,8 @@ const updater = dataDir ? createFileUpdater(path.resolve(dataDir)) : undefined;
 
 const app = createApiApp(() => ({
   TOMTOM_API_KEY: process.env.TOMTOM_API_KEY,
+  GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY,
+  GOOGLE_ROUTES_DAILY_LIMIT: process.env.GOOGLE_ROUTES_DAILY_LIMIT,
   ECONTROL_API_KEY: process.env.ECONTROL_API_KEY,
   ECONTROL_REFERER: process.env.ECONTROL_REFERER,
   OCM_API_KEY: process.env.OCM_API_KEY,
