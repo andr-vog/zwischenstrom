@@ -6,7 +6,6 @@ import { DEFAULT_DAILY_LIMIT, takeGoogleRequest } from '../services/googleBudget
 import type { GoogleRouting } from '../services/googleRouting.js';
 import { loadLiveStatus } from '../services/liveStatus.js';
 import { searchMobidataAtPlaces } from '../services/mobidataChargers.js';
-import { loadSerwaysSites } from '../services/serways.js';
 import { calculateRawRoute, calculateRouteAlternatives } from '../services/routing.js';
 import { enrichRouteWithElevationAndWeather } from '../services/weatherElevation.js';
 import type { AppEnv } from '../environment.js';
@@ -18,7 +17,6 @@ export function defaultProviders() {
     calculateRawRoute,
     calculateRouteAlternatives,
     findCorridorChargers,
-    loadSerwaysSites,
     searchMobidataAtPlaces,
     loadLiveStatus,
     enrichStopsWithTomTomAvailability,
@@ -28,10 +26,9 @@ export function defaultProviders() {
   };
 }
 type Defaults = ReturnType<typeof defaultProviders>;
-type Optional = 'cache' | 'loadLiveStatus' | 'loadSerwaysSites' | 'searchMobidataAtPlaces';
+type Optional = 'cache' | 'loadLiveStatus' | 'searchMobidataAtPlaces';
 export type PlanningProviders = Omit<Defaults, Optional> & {
   cache?: Defaults['cache'];
-  loadSerwaysSites?: Defaults['loadSerwaysSites'];
   searchMobidataAtPlaces?: Defaults['searchMobidataAtPlaces'];
   loadLiveStatus?: Defaults['loadLiveStatus'];
 };

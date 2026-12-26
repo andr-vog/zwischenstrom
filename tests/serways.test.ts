@@ -1,8 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dropOppositeSerways, loadSerwaysSites, markSerways } from '../server/services/serways';
+import { describe, expect, it } from 'vitest';
+import { dropOppositeSerways, markSerways, serwaysSites } from '../server/services/serways';
 import { optimizeChargingStops } from '../shared/optimizer';
 import { VEHICLE_CATALOG } from '../shared/vehicleCatalog';
-import { resetProviderBreakers } from '../server/lib/http';
 import { DEFAULT_TRIP_OPTIONS } from '../src/lib/storage';
 import type { ChargerStation } from '../shared/types';
 
@@ -21,11 +20,6 @@ const charger = (id: string, routeKm: number, over: Partial<ChargerStation> = {}
     source: 'mobidata',
     ...over,
   }) as ChargerStation;
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  resetProviderBreakers();
-});
 
 describe('Serways service areas', () => {
   it('marks chargers by where they stand, whoever runs them', () => {
@@ -90,11 +84,11 @@ describe('Serways service areas', () => {
     expect(ids(chargers)[0]).toBe('other-100');
   });
 
-  it('keeps nothing from a failed or partial OpenStreetMap answer', async () => {
-    let body: unknown = { elements: [], remark: 'timeout' };
-    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body)));
-    expect(await loadSerwaysSites()).toBeNull();
-    body = { elements: [{ center: { lat: 51, lon: 10 }, tags: { name: 'Serways Beispiel' } }] };
-    expect(await loadSerwaysSites()).toEqual([{ name: 'Serways Beispiel', lat: 51, lng: 10 }]);
+  it('knows the service areas, each in Germany and once', () => {
+    expect(serwaysSites.length).toBeGreaterThan(230);
+    expect(new Set(serwaysSites.map((s) => s.name)).size).toBe(serwaysSites.length);
+    for (const s of serwaysSites) {
+      expect(s.lat > 47.2 && s.lat < 55.1 && s.lng > 5.8 && s.lng < 15.1).toBe(true);
+    }
   });
 });
