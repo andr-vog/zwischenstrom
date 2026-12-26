@@ -1,6 +1,7 @@
 import {
   optimizeChargingStops,
   replanStopsOnRoute,
+  type OptimizationOutput,
   type StayVisit,
 } from '../../shared/optimizer.js';
 import { visitDistances, roundTripCandidates } from '../../shared/journey.js';
@@ -87,23 +88,26 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       favoriteIds,
       stays,
     );
-  let opt = optimize(candidates, excludedIds);
-  const liveWarnings: string[] = [];
-  if (providers.loadLiveStatus && opt.chargingStops.length > 0) {
-    const checked = await avoidUnusableStops({
-      initial: opt,
+  // Every plan that may be shown goes through this: the first choice and a later replacement.
+  const checkLiveStatus = async (initial: OptimizationOutput, excluded: string[]) => {
+    const { loadLiveStatus } = providers;
+    if (!loadLiveStatus || initial.chargingStops.length === 0)
+      return { opt: initial, chargers: candidates, excludedIds: excluded, warnings: [] };
+    return avoidUnusableStops({
+      initial,
       chargers: candidates,
       options: req.options,
       lockedIds,
-      excludedIds,
-      loadStatus: providers.loadLiveStatus,
+      excludedIds: excluded,
+      loadStatus: loadLiveStatus,
       optimize,
     });
-    opt = checked.opt;
-    candidates = checked.chargers;
-    excludedIds = checked.excludedIds;
-    liveWarnings.push(...checked.warnings);
-  }
+  };
+  const first = await checkLiveStatus(optimize(candidates, excludedIds), excludedIds);
+  let opt = first.opt;
+  candidates = first.chargers;
+  excludedIds = first.excludedIds;
+  const liveWarnings: string[] = [...first.warnings];
 
   let provider = rawRoute.provider;
   let finalGeometry = rawRoute.geometry;
@@ -161,16 +165,23 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
           .sort((a, b) => a.station.distanceFromRouteKm - b.station.distanceFromRouteKm)[0];
 
         if (suspect && !lockedIds.includes(suspect.station.id)) {
-          const altOpt = optimize(candidates, [...excludedIds, suspect.station.id]);
+          // The suspect stays excluded while the live check plans again, so it cannot return.
+          const altExcluded = [...excludedIds, suspect.station.id];
+          const altOpt = optimize(candidates, altExcluded);
 
           if (altOpt.chargingStops.length > 0) {
             try {
-              const altRerouted = await tryReroute(altOpt.chargingStops);
+              const alt = await checkLiveStatus(altOpt, altExcluded);
+              const altRerouted = await tryReroute(alt.opt.chargingStops);
               if (altRerouted.totalDistanceKm < rerouted.totalDistanceKm - 5) {
                 rerouteWarnings.push(
                   `Gegenfahrbahn-Schutz: „${suspect.station.name}“ hätte +${Math.round(realExtraKm)} km realen Umweg verursacht und wurde automatisch ersetzt.`,
                 );
-                opt = altOpt;
+                opt = alt.opt;
+                candidates = alt.chargers;
+                excludedIds = alt.excludedIds;
+                // A fixed stop is part of both plans and would be reported twice.
+                liveWarnings.push(...alt.warnings.filter((w) => !liveWarnings.includes(w)));
                 rerouted = altRerouted;
               }
             } catch (err) {
