@@ -15,7 +15,7 @@ import {
   buildShareRouteUrl,
   parseSharedRouteFromUrl,
 } from '../src/lib/exportRoute';
-import { LatestRequest, sameJourney, selectRoute } from '../src/lib/planning';
+import { keepChosenRoute, LatestRequest, sameJourney, selectRoute } from '../src/lib/planning';
 import { buildCorridorCacheKey } from '../server/services/kvCache';
 import type { RoutePlanResponse } from '../shared/types';
 
@@ -247,6 +247,69 @@ describe('Replanning', () => {
     const b = samples(10);
     b[3].lng += 0.1;
     expect(buildCorridorCacheKey('wx', a)).not.toBe(buildCorridorCacheKey('wx', b));
+  });
+});
+
+describe('Keeping the chosen route', () => {
+  // A line from west to east that leaves the latitude 47 by `bulge` degrees in the middle.
+  const road = (bulge: number, points = 101, shift = 0): Array<[number, number]> =>
+    Array.from({ length: points }, (_, i) => [
+      15 + (6 * i) / (points - 1),
+      47 + shift + bulge * Math.sin((Math.PI * i) / (points - 1)),
+    ]);
+  const route = (bulge: number, points?: number, shift?: number) => ({
+    ...journey(),
+    geometry: road(bulge, points, shift),
+  });
+  const response = (main: number, ...others: number[]): RoutePlanResponse => ({
+    ...route(main),
+    alternatives: others.map((bulge, i) => ({
+      ...route(bulge, 37),
+      id: `alt-${i + 1}`,
+      label: `Alternative ${i + 1}`,
+    })),
+  });
+  const chosen = (bulge: number) => ({ ...route(bulge, 101, 0.002), driverChosen: true });
+
+  it('shows the chosen road again and keeps the server route as an alternative', () => {
+    const next = response(0, 0.5, -0.5);
+    const shown = keepChosenRoute(chosen(-0.5), next);
+    expect(shown.geometry).toEqual(next.alternatives![1].geometry);
+    expect(shown.driverChosen).toBe(true);
+    expect(shown.alternatives!.map((a) => a.geometry)).toContainEqual(next.geometry);
+  });
+  it('finds a road that differs on a part of the way only', () => {
+    const partly = road(0).map(([lng, lat]): [number, number] =>
+      lng > 17 && lng < 18 ? [lng, lat + 0.1] : [lng, lat],
+    );
+    const next = response(0, 0);
+    next.alternatives![0].geometry = partly;
+    const previous = { ...route(0), geometry: partly, driverChosen: true };
+    expect(keepChosenRoute(previous, next).geometry).toBe(partly);
+  });
+  it('keeps the response when no route is close to the chosen one', () => {
+    const next = response(0, 0.5);
+    expect(keepChosenRoute(chosen(-0.5), next)).toBe(next);
+  });
+  it('keeps the response without alternatives', () => {
+    const next = response(0);
+    expect(keepChosenRoute(chosen(0.5), next)).toBe(next);
+  });
+  it('keeps the server order when the main route is the chosen road, and remembers it', () => {
+    const next = response(0.5, 0);
+    const shown = keepChosenRoute(chosen(0.5), next);
+    expect(shown).toEqual({ ...next, driverChosen: true });
+  });
+  it('leaves a route alone that the driver did not choose', () => {
+    const next = response(0, 0.5);
+    expect(keepChosenRoute(route(0.5), next)).toBe(next);
+    expect(keepChosenRoute(null, next)).toBe(next);
+  });
+  it('forgets the choice on a different trip', () => {
+    const next = response(0, 0.5);
+    expect(keepChosenRoute({ ...chosen(0.5), origin: via }, next)).toBe(next);
+    expect(keepChosenRoute({ ...chosen(0.5), roundTrip: true }, next)).toBe(next);
+    expect(keepChosenRoute({ ...chosen(0.5), waypoints: [via] }, next)).toBe(next);
   });
 });
 

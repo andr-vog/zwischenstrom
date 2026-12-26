@@ -9,6 +9,7 @@ import type {
   TripOptions,
   VehicleProfile,
 } from '../../shared/types';
+import { deviationsKm } from './alternativeRoute';
 import type { SelectedPlace } from './places';
 
 export class LatestRequest {
@@ -123,7 +124,9 @@ export function buildEffectivePlanRequest(input: PlanRequestInput): {
   return { payload, fingerprint };
 }
 
-export function sameJourney(a: SavedRoutePlan, b: RoutePlanResponse) {
+type Journey = Pick<SavedRoutePlan, 'origin' | 'destination' | 'waypoints' | 'roundTrip'>;
+
+export function sameJourney(a: Journey, b: RoutePlanResponse) {
   const left = [a.origin, ...(a.waypoints ?? []), a.destination];
   const right = [b.origin, ...(b.waypoints ?? []), b.destination];
   return (
@@ -147,4 +150,30 @@ export function selectRoute(plan: RoutePlanResponse, id: string): RoutePlanRespo
       a === chosen ? { ...previous, id, label: 'Vorherige Route' } : a,
     ),
   };
+}
+
+/** Charging stops move the line a little, so the same road is not exactly the same geometry. */
+const SAME_ROAD_MAX_KM = 3;
+
+/**
+ * The server puts its preferred route first. When the driver chose a route before, a new
+ * calculation of the same trip shows the route along those roads again.
+ */
+export function keepChosenRoute(
+  previous: RoutePlanResponse | null,
+  next: RoutePlanResponse,
+): RoutePlanResponse {
+  if (!previous?.driverChosen || !sameJourney(previous, next)) return next;
+  const alternatives = next.alternatives ?? [];
+  const [main, ...others] = deviationsKm(
+    previous.geometry,
+    [next, ...alternatives].map((route) => route.geometry),
+  );
+  const best = Math.min(...others);
+  // Clearly better than the main route: routes often share most of the way.
+  if (best <= SAME_ROAD_MAX_KM && best < main / 2 && main - best > 0.2) {
+    const id = alternatives[others.indexOf(best)].id;
+    return { ...selectRoute(next, id), driverChosen: true };
+  }
+  return main <= SAME_ROAD_MAX_KM ? { ...next, driverChosen: true } : next;
 }
