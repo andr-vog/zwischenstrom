@@ -29,12 +29,16 @@ export function registerStations(app: Hono, getEnv: () => AppEnv) {
     const econtrolKey = (body.econtrolApiKey || env.ECONTROL_API_KEY || '').trim() || undefined;
     const econtrolReferer = env.ECONTROL_REFERER || new URL(c.req.url).origin;
 
-    const chargers = await findNearbyDestinationChargers(
+    const { chargers, failed } = await findNearbyDestinationChargers(
       body.lat,
       body.lng,
       body.radiusM ?? 1600,
       tomtomKey,
     );
+    if (failed) {
+      const error = 'Die Ladesäulen-Suche antwortet gerade nicht. Bitte später erneut versuchen.';
+      return c.json({ ok: false, chargers: [], error }, 503);
+    }
     if (econtrolKey && chargers.length > 0) {
       await enrichChargersWithEControl(chargers, econtrolKey, econtrolReferer);
     }

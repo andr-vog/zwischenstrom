@@ -608,8 +608,10 @@ export async function findNearbyDestinationChargers(
   lng: number,
   radiusM = 1600,
   tomtomApiKey?: string,
-): Promise<ChargerStation[]> {
+): Promise<{ chargers: ChargerStation[]; failed: boolean }> {
   const results: ChargerStation[] = [];
+  // Whether any source answered, so an empty list means "none there".
+  let answered = false;
 
   if (tomtomApiKey) {
     try {
@@ -626,6 +628,7 @@ export async function findNearbyDestinationChargers(
       );
       if (res.ok) {
         const data = (await res.json()) as { results?: TomTomSearchResult[] };
+        answered = true;
         for (const r of data.results ?? []) {
           const connectors = r.chargingPark?.connectors ?? [];
           const maxKw = connectors.reduce((acc, cn) => Math.max(acc, cn.ratedPowerKW ?? 0), 0);
@@ -686,10 +689,15 @@ out body 25;`;
               lon: number;
               tags?: Record<string, string>;
             }>;
+            remark?: string;
           };
-          return d.elements ?? [];
+          // Overpass can report a timeout with HTTP 200 and nothing in it.
+          if (!Array.isArray(d.elements) || (d.remark && !d.elements.length))
+            throw new Error('Incomplete Overpass response');
+          return d.elements;
         }),
       );
+      answered = true;
       for (const el of elements) {
         const tags = el.tags ?? {};
         const op = tags.operator || tags.brand || tags.network || tags.name || 'Ladestation';
@@ -716,10 +724,13 @@ out body 25;`;
           source: 'overpass',
         });
       }
-    } catch {
-      // Return empty
+    } catch (err) {
+      logEvent('warn', 'destination_chargers_failed', { error: errorName(err) });
     }
   }
 
-  return results.sort((a, b) => a.distanceFromRouteKm - b.distanceFromRouteKm).slice(0, 12);
+  return {
+    chargers: results.sort((a, b) => a.distanceFromRouteKm - b.distanceFromRouteKm).slice(0, 12),
+    failed: !answered,
+  };
 }

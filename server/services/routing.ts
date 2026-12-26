@@ -1,6 +1,7 @@
 import { haversineDistanceM } from '../../shared/physics.js';
 import type { LatLng, RouteAvoidOptions } from '../../shared/types.js';
 import { providerFetch } from '../lib/http.js';
+import { NoRouteError, RoutingUnavailableError } from '../lib/routingErrors.js';
 
 export interface RawRoutePoint {
   lat: number;
@@ -266,6 +267,45 @@ async function fetchTomTomRoutes(
   });
 }
 
+interface OsrmResponse {
+  code: string;
+  routes?: Array<{
+    distance: number;
+    duration: number;
+    geometry: { coordinates: Array<[number, number]> };
+    legs: Array<{
+      annotation?: {
+        distance?: number[];
+        duration?: number[];
+        speed?: number[];
+      };
+    }>;
+  }>;
+}
+
+async function requestOsrm(url: string): Promise<Response> {
+  try {
+    return await fetchWithTimeout(url, { headers: { 'User-Agent': 'Zwischenstrom/1.0' } });
+  } catch (err) {
+    throw new RoutingUnavailableError(err);
+  }
+}
+
+/** What OSRM had to leave out, as a sentence for the driver. */
+function unsupportedOptionsWarning(avoid?: RouteAvoidOptions, scenic = false): string {
+  const names = [
+    avoid?.tolls && 'Mautstraßen',
+    avoid?.highways && 'Autobahnen',
+    avoid?.ferriesAndCarTrains && 'Fähren',
+  ].filter((name): name is string => Boolean(name));
+  const list = names.join(', ').replace(/, ([^,]*)$/, ' und $1');
+  const scenicText = '„Landschaft“ nicht möglich';
+  const limit = !list
+    ? `ist die Route ${scenicText}`
+    : `kann die Route ${list} nicht vermeiden${scenic ? ` und ist ${scenicText}` : ''}`;
+  return `Hinweis: Ohne TomTom ${limit}. Geplant ist die schnellste Route.`;
+}
+
 async function fetchOsrmRoutes(
   points: LatLng[],
   avoid?: RouteAvoidOptions,
@@ -277,39 +317,38 @@ async function fetchOsrmRoutes(
   if (avoid?.tolls) excludes.push('toll');
   if (avoid?.highways || scenic) excludes.push('motorway');
   if (avoid?.ferriesAndCarTrains) excludes.push('ferry');
-  const excludeParam = excludes.length > 0 ? `&exclude=${excludes.join(',')}` : '';
   const altParam = includeAlternatives && points.length === 2 ? '&alternatives=true' : '';
-  const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&annotations=distance,duration,speed${excludeParam}${altParam}`;
+  const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&annotations=distance,duration,speed${altParam}`;
 
-  const res = await fetchWithTimeout(url, {
-    headers: { 'User-Agent': 'Zwischenstrom/1.0' },
-  });
+  const warnings: string[] = [];
+  let res = await requestOsrm(excludes.length > 0 ? `${url}&exclude=${excludes.join(',')}` : url);
+  // The public OSRM server answers 400 to `exclude`. A route with a note beats no route.
+  if (res.status === 400 && excludes.length > 0) {
+    res = await requestOsrm(url);
+    warnings.push(unsupportedOptionsWarning(avoid, scenic));
+  }
   if (!res.ok) {
-    throw new Error(`OSRM Routing HTTP ${res.status}`);
+    const body = (await res.json().catch(() => null)) as { code?: string } | null;
+    // The service answered; the points just cannot be connected by road.
+    if (body?.code === 'NoRoute' || body?.code === 'NoSegment') {
+      throw new NoRouteError('Keine befahrbare Route gefunden.');
+    }
+    throw new RoutingUnavailableError(new Error(`OSRM Routing HTTP ${res.status}`));
   }
 
-  const data = (await res.json()) as {
-    code: string;
-    routes?: Array<{
-      distance: number;
-      duration: number;
-      geometry: { coordinates: Array<[number, number]> };
-      legs: Array<{
-        annotation?: {
-          distance?: number[];
-          duration?: number[];
-          speed?: number[];
-        };
-      }>;
-    }>;
-  };
+  let data: OsrmResponse;
+  try {
+    data = (await res.json()) as OsrmResponse;
+  } catch (err) {
+    throw new RoutingUnavailableError(err);
+  }
 
   const routes = (data.routes ?? []).filter((r) => r.geometry?.coordinates?.length);
   if (routes.length === 0) {
-    throw new Error('OSRM konnte keine Route berechnen.');
+    throw new NoRouteError('Keine befahrbare Route gefunden.');
   }
 
-  return routes.slice(0, 3).map((route) => {
+  return routes.slice(0, 3).map((route, index) => {
     const coordsList = route.geometry.coordinates;
     const segSpeedsKmh: number[] = [];
     for (const leg of route.legs) {
@@ -354,7 +393,7 @@ async function fetchOsrmRoutes(
       totalDistanceKm: route.distance / 1000,
       travelTimeMin: route.duration / 60,
       trafficDelayMin: 0,
-      warnings: [],
+      warnings: index === 0 ? warnings : [],
     };
   });
 }

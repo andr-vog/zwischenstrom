@@ -290,8 +290,8 @@ export function TripSummary({
           {destChargers.length === 0 ? (
             <div className="text-[11px] text-slate-400 text-center py-1">
               {t(
-                'Keine öffentlichen Lader im 1,5-km-Radius gefunden — plane ggf. 40 % Ziel-SoC ein!',
-                'No public chargers found within 1.5 km — consider setting a higher destination SoC.',
+                'Keine öffentlichen Lader im 1,5-km-Radius gefunden.',
+                'No public chargers found within 1.5 km.',
               )}
             </div>
           ) : (
