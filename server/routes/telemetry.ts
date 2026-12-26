@@ -49,18 +49,18 @@ function isHttpUrl(url: string): boolean {
 /**
  * The server fetches live-SoC sources on the caller's behalf, so a free-form URL would let
  * anyone probe the server's network (SSRF). Client URLs are only used when they match the
- * server-configured target, the caller holds the API token, or the operator opted in.
+ * server-configured target or the operator opted in; the API token alone is not enough.
  */
 export function clientTelemetryUrlAllowed(
   clientUrl: string,
   serverUrl: string | undefined,
-  opts: { authenticated: boolean; allowClientUrls: boolean },
+  opts: { allowClientUrls: boolean },
 ): boolean {
   const target = normalizeBaseUrl(clientUrl);
   if (!target) return true;
   if (!isHttpUrl(target)) return false;
   if (target === normalizeBaseUrl(serverUrl)) return true;
-  return opts.authenticated || opts.allowClientUrls;
+  return opts.allowClientUrls;
 }
 
 /** Time given by the sender; the time of receipt if it is missing, invalid or in the future. */
@@ -71,7 +71,7 @@ function readingTime(sent: unknown): string {
 }
 
 const CLIENT_URL_REJECTED =
-  'Diese URL ist auf dem Server nicht freigegeben. HA_URL/EVCC_URL setzen, API_TOKEN verwenden oder ALLOW_CLIENT_TELEMETRY_URLS=true.';
+  'Diese URL ist auf dem Server nicht freigegeben. HA_URL/EVCC_URL setzen oder ALLOW_CLIENT_TELEMETRY_URLS=true.';
 
 export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
   app.post('/api/live-soc/fetch', async (c) => {
@@ -79,7 +79,6 @@ export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
       const cfg = (await c.req.json()) as LiveSocConfig;
       const env = getEnv();
       const urlPolicy = {
-        authenticated: hasValidApiToken(c, env),
         allowClientUrls: env.ALLOW_CLIENT_TELEMETRY_URLS === 'true',
       };
 
@@ -160,8 +159,8 @@ export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
       soc?: number;
       socPct?: number;
       SOC?: number;
-      isCharging?: boolean;
-      charging?: boolean;
+      isCharging?: unknown;
+      charging?: unknown;
       batteryTempC?: number;
       batt_temp?: number;
       hv_temp?: number;
@@ -174,8 +173,8 @@ export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
       lat?: number;
       lng?: number;
       lon?: number;
-      rangeKm?: number;
-      source?: string;
+      rangeKm?: unknown;
+      source?: unknown;
       updatedAt?: string;
     };
 
@@ -186,11 +185,15 @@ export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
 
     const rawBattTemp = body.batteryTempC ?? body.batt_temp ?? body.hv_temp ?? body.HV_BATT_TEMP;
     const rawPowerKw = body.chargingPowerKw ?? body.power_kw;
+    const rawCharging = body.isCharging ?? body.charging;
 
     const reading = {
       socPct: Math.max(0, Math.min(100, Math.round(rawSoc))),
-      isCharging: body.isCharging ?? body.charging,
-      rangeKm: body.rangeKm,
+      isCharging: typeof rawCharging === 'boolean' ? rawCharging : undefined,
+      rangeKm:
+        typeof body.rangeKm === 'number' && Number.isFinite(body.rangeKm)
+          ? body.rangeKm
+          : undefined,
       batteryTempC:
         typeof rawBattTemp === 'number' && Number.isFinite(rawBattTemp)
           ? Number(rawBattTemp.toFixed(1))
@@ -219,7 +222,8 @@ export function registerTelemetry(app: Hono, getEnv: () => AppEnv) {
             ? body.lon
             : undefined,
       updatedAt: readingTime(body.updatedAt),
-      source: body.source || 'Webhook / WiCAN OBD2',
+      source:
+        (typeof body.source === 'string' && body.source.slice(0, 60)) || 'Webhook / WiCAN OBD2',
     };
 
     await saveWebhookTelemetry(reading, env.TELEMETRY_KV);

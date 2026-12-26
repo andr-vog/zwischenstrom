@@ -32,7 +32,7 @@ services:
       - API_TOKEN=${API_TOKEN:-}
       # Optional: Comma-separated cross-origin domains allowed to call the API
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
-      # Optional: Allow live-SoC requests to client-supplied EVCC/HA URLs (default: only env URLs or with API_TOKEN)
+      # Optional: Allow live-SoC requests to any client-supplied EVCC/HA URL (default: only the env URLs above)
       - ALLOW_CLIENT_TELEMETRY_URLS=${ALLOW_CLIENT_TELEMETRY_URLS:-}
 
 volumes:

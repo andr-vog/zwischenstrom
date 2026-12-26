@@ -123,7 +123,7 @@ Alle Variablen sind in [`.env.example`](.env.example) dokumentiert. Ohne `API_TO
 | `OCM_API_KEY` | Optional: OpenChargeMap API-Key. |
 | `HA_URL`, `HA_TOKEN`, `HA_SOC_ENTITY` | Optional: Live-SoC direkt aus Home Assistant. |
 | `EVCC_URL` | Optional: Live-SoC aus lokalem EVCC. |
-| `ALLOW_CLIENT_TELEMETRY_URLS` | Nur auf `true` setzen, wenn frei im Browser eingegebene HA/EVCC-URLs ohne `API_TOKEN` erlaubt sein sollen (SSRF-Schutz). |
+| `ALLOW_CLIENT_TELEMETRY_URLS` | Vom Client gesendete HA/EVCC-URLs werden nur genutzt, wenn sie `HA_URL`/`EVCC_URL` entsprechen. Nur auf `true` setzen, wenn auch andere Adressen erlaubt sein sollen (SSRF-Risiko); `API_TOKEN` allein genügt dafür nicht. |
 
 ---
 

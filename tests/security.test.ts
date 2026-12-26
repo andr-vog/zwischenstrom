@@ -160,17 +160,14 @@ describe('#11: live-SoC requests cannot be pointed at arbitrary hosts', () => {
     expect(res.status).toBe(403);
   });
 
-  it('rejects non-http schemes even for authenticated callers', async () => {
+  it('rejects non-http schemes even when client URLs are allowed', () => {
     expect(
-      clientTelemetryUrlAllowed('file:///etc/passwd', undefined, {
-        authenticated: true,
-        allowClientUrls: true,
-      }),
+      clientTelemetryUrlAllowed('file:///etc/passwd', undefined, { allowClientUrls: true }),
     ).toBe(false);
   });
 
-  it('allows the configured server URL and authenticated or opted-in callers', () => {
-    const base = { authenticated: false, allowClientUrls: false };
+  it('allows the configured server URL or opted-in client URLs', () => {
+    const base = { allowClientUrls: false };
     expect(
       clientTelemetryUrlAllowed('http://evcc.local:7070/', 'http://evcc.local:7070', base),
     ).toBe(true);
@@ -178,11 +175,21 @@ describe('#11: live-SoC requests cannot be pointed at arbitrary hosts', () => {
       false,
     );
     expect(
-      clientTelemetryUrlAllowed('http://other:7070', undefined, { ...base, authenticated: true }),
+      clientTelemetryUrlAllowed('http://other:7070', undefined, { allowClientUrls: true }),
     ).toBe(true);
-    expect(
-      clientTelemetryUrlAllowed('http://other:7070', undefined, { ...base, allowClientUrls: true }),
-    ).toBe(true);
+  });
+
+  it('does not accept a client URL just because the caller holds the API token', async () => {
+    const app = createApiApp(() => ({ API_TOKEN: 'top-secret' }));
+    const auth = { Authorization: 'Bearer top-secret' };
+    const evcc = await post(app, { provider: 'evcc', evccUrl: 'http://192.168.1.1' }, auth);
+    expect(evcc.status).toBe(403);
+    const ha = await post(
+      app,
+      { provider: 'homeassistant', haUrl: 'http://192.168.1.1', haToken: 'mine' },
+      auth,
+    );
+    expect(ha.status).toBe(403);
   });
 
   it('does not leak network error details', async () => {
@@ -209,5 +216,75 @@ describe('login redirect for auth proxies', () => {
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe('/');
     expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+});
+
+describe('response security headers', () => {
+  it('are set on API responses, including errors', async () => {
+    const app = createApiApp(() => ({ API_TOKEN: 'top-secret' }));
+    for (const path of ['/api/health', '/api/profile']) {
+      const { headers } = await app.request(path);
+      const csp = headers.get('content-security-policy') ?? '';
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain("script-src 'self';");
+      expect(csp).toContain("object-src 'none'");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(headers.get('strict-transport-security')).toBe('max-age=15552000');
+      expect(headers.get('x-frame-options')).toBe('DENY');
+      expect(headers.get('x-content-type-options')).toBe('nosniff');
+      expect(headers.get('referrer-policy')).toBe('no-referrer');
+    }
+  });
+});
+
+describe('request size limits', () => {
+  /** A streamed body carries no Content-Length, like a chunked upload. */
+  const streamed = (bytes: number): RequestInit & { duplex: 'half' } => ({
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`"${'x'.repeat(bytes)}"`));
+        controller.close();
+      },
+    }),
+    duplex: 'half',
+  });
+
+  it('rejects an oversized trip log that does not announce its length', async () => {
+    const app = createApiApp(() => ({}));
+    const res = await app.request('/api/trips/log', streamed(1_600_000));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ ok: false, error: 'Aufzeichnung zu groß.' });
+  });
+
+  it('caps every API request body', async () => {
+    const app = createApiApp(() => ({}));
+    const res = await app.request('/api/profile', streamed(11 * 1024 * 1024));
+    expect(res.status).toBe(413);
+  });
+});
+
+describe('telemetry push field types', () => {
+  const push = async (body: unknown) => {
+    const app = createApiApp(() => ({}));
+    const res = await app.request('/api/telemetry/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return ((await res.json()) as { reading: Record<string, unknown> }).reading;
+  };
+
+  it('keeps well-typed values and cuts a long source', async () => {
+    const reading = await push({ soc: 50, charging: true, rangeKm: 210, source: 'a'.repeat(100) });
+    expect(reading).toMatchObject({ isCharging: true, rangeKm: 210, source: 'a'.repeat(60) });
+  });
+
+  it('drops values of the wrong type', async () => {
+    const reading = await push({ soc: 50, isCharging: 'yes', rangeKm: '210', source: { a: 1 } });
+    expect(reading).not.toHaveProperty('isCharging');
+    expect(reading).not.toHaveProperty('rangeKm');
+    expect(reading.source).toBe('Webhook / WiCAN OBD2');
   });
 });
