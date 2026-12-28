@@ -26,8 +26,22 @@ export interface StayOptions {
   chargeToSocPct: number;
 }
 
-/** A visited place; `stay` counts for waypoints and for the turning point of a round trip. */
-export type VisitedPlace = LatLng & { label: string; stay?: StayOptions };
+/** A fast charge wanted right at a waypoint. */
+export interface FastChargeWish {
+  /** Network id; empty = whichever suits best. */
+  network: string;
+  toSocPct: number;
+}
+
+/**
+ * A visited place. `stay` counts for waypoints and for the turning point of a round trip,
+ * `fastCharge` for waypoints only.
+ */
+export type VisitedPlace = LatLng & {
+  label: string;
+  stay?: StayOptions;
+  fastCharge?: FastChargeWish;
+};
 
 export interface VehicleProfile {
   id: string;
@@ -375,7 +389,7 @@ export type TripPreferences = Omit<TripOptions, TripDraftField> &
 export interface RoutePlanRequest {
   origin: LatLng & { label?: string };
   destination: LatLng & { label?: string; stay?: StayOptions };
-  waypoints?: Array<LatLng & { label?: string; stay?: StayOptions }>;
+  waypoints?: Array<LatLng & { label?: string; stay?: StayOptions; fastCharge?: FastChargeWish }>;
   vehicle: VehicleProfile;
   options: TripOptions;
   tomtomApiKey?: string;
@@ -420,6 +434,8 @@ export interface ChargerStation {
   networkId: string | null;
   /** Name of the Serways service area the charger stands on; only set when filtering by it. */
   serways?: string;
+  /** Label of the waypoint this charger was chosen for. */
+  atWaypoint?: string;
   lat: number;
   lng: number;
   address?: string;

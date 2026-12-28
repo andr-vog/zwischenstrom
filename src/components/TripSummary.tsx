@@ -817,6 +817,11 @@ export function TripSummary({
                             {net.name}
                           </span>
                         )}
+                        {stop.station.atWaypoint && (
+                          <span className="rounded-md bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-200">
+                            {t('am Zwischenziel', 'at the waypoint')}
+                          </span>
+                        )}
                         {stop.station.serways && (
                           <span className="rounded-md bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
                             Serways
@@ -918,11 +923,13 @@ export function TripSummary({
                       }
                     >
                       <option value="">
-                        {standardChargeTarget &&
-                        stop !== plan.chargingStops.at(-1) &&
-                        stop.departureSocPct <= standardChargeTarget + 0.5
-                          ? `Standard (${standardChargeTarget} %)`
-                          : t('Nach Bedarf', 'As needed')}
+                        {stop.station.atWaypoint
+                          ? `${t('Wie am Zwischenziel', 'As at the waypoint')} (${Math.round(stop.departureSocPct)} %)`
+                          : standardChargeTarget &&
+                              stop !== plan.chargingStops.at(-1) &&
+                              stop.departureSocPct <= standardChargeTarget + 0.5
+                            ? `Standard (${standardChargeTarget} %)`
+                            : t('Nach Bedarf', 'As needed')}
                       </option>
                       {CHARGE_TARGET_CHOICES.map((pct) => (
                         <option key={pct} value={pct}>

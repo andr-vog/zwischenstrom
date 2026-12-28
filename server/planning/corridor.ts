@@ -98,9 +98,25 @@ export async function loadCorridor(
     };
   };
 
+  /** Chargers at waypoints to charge at are searched for themselves, too. */
+  const addAtWaypoints = async (bundle: Awaited<ReturnType<typeof loadChargers>>) => {
+    const places = (req.waypoints ?? []).filter((w) => w.fastCharge);
+    if (!places.length) return bundle;
+    const found = await providers.searchMobidataAtPlaces?.(
+      places,
+      rawRoute.sampledPoints,
+      env.TELEMETRY_KV,
+      0.011,
+    );
+    const added = (found?.stations ?? []).filter(
+      (s) => !bundle.chargers.some((c) => sameStation(c, s)),
+    );
+    return { ...bundle, chargers: [...bundle.chargers, ...added] };
+  };
+
   const [baseEnriched, chargerBundle] = await Promise.all([
     loadWeather(),
-    loadChargers().then(addSerways),
+    loadChargers().then(addAtWaypoints).then(addSerways),
   ]);
   const chargerRes = chargerBundle;
   const econtrolWarnings = chargerBundle.econtrolWarnings;

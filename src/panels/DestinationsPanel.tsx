@@ -248,8 +248,21 @@ export function DestinationsPanel({
               <StayEditor
                 place={wp.label}
                 stay={wp.stay}
+                // A fast charge and a stay at the same place would count the time twice.
                 onChange={(stay) =>
-                  setWaypoints(waypoints.map((w, i) => (i === idx ? { ...wp, stay } : w)))
+                  setWaypoints(
+                    waypoints.map((w, i) =>
+                      i === idx ? { ...wp, stay, fastCharge: undefined } : w,
+                    ),
+                  )
+                }
+                fastCharge={wp.fastCharge}
+                onFastCharge={(fastCharge) =>
+                  setWaypoints(
+                    waypoints.map((w, i) =>
+                      i === idx ? { ...wp, fastCharge, stay: undefined } : w,
+                    ),
+                  )
                 }
               />
             )}

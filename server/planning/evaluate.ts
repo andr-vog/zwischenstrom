@@ -18,6 +18,7 @@ import { routeWithBreaks } from './sections.js';
 import { avoidUnusableStops, dropDefectiveBackups } from './liveStops.js';
 import { errorName, logEvent } from '../lib/log.js';
 import { dropOppositeSerways } from '../services/serways.js';
+import { chargeAtWaypoints } from './waypointCharging.js';
 /**
  * Merges user waypoints and chosen charging stops in true driving order along the base route.
  */
@@ -47,6 +48,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
     lng: w.lng,
     label: w.label || `Zwischenstopp ${idx + 1}`,
     ...(w.stay ? { stay: w.stay } : {}),
+    ...(w.fastCharge ? { fastCharge: w.fastCharge } : {}),
   }));
   const visitKms = visitDistances(baseRoutePoints.slice(1, -1), rawRoute.sampledPoints);
   const stays = context.stays.map(
@@ -63,7 +65,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
 
   const { baseEnriched, chargerRes, econtrolWarnings, loadWeather, weatherKeyExtra } =
     await loadCorridor(rawRoute, context, breaksOf(stays));
-  const lockedIds = req.lockedChargerIds ?? [];
+  let lockedIds = req.lockedChargerIds ?? [];
   let excludedIds = [...(req.excludedChargerIds ?? [])];
   const favoriteIds = req.favoriteChargerIds ?? [];
 
@@ -85,7 +87,18 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       lockedIds,
     );
   }
-  const options = { ...req.options, serwaysOnly };
+  const atWaypoints = chargeAtWaypoints(
+    candidates,
+    userWaypoints.flatMap((w, i) =>
+      w.fastCharge ? [{ ...w, wish: w.fastCharge, routeKm: visitKms[i] }] : [],
+    ),
+    { ...req.options, serwaysOnly },
+    lockedIds,
+    excludedIds,
+  );
+  candidates = atWaypoints.chargers;
+  lockedIds = atWaypoints.lockedIds;
+  const { options, waypointIds } = atWaypoints;
 
   // 3. Initial EV Physics & Charging Stop Optimization
   let enriched = baseEnriched;
@@ -99,6 +112,8 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
       excluded,
       favoriteIds,
       stays,
+      false,
+      waypointIds,
     );
   // Every plan that may be shown goes through this: the first choice and a later replacement.
   const checkLiveStatus = async (initial: OptimizationOutput, excluded: string[]) => {
@@ -119,7 +134,7 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
   let opt = first.opt;
   candidates = first.chargers;
   excludedIds = first.excludedIds;
-  const liveWarnings: string[] = [...first.warnings];
+  const liveWarnings: string[] = [...atWaypoints.warnings, ...first.warnings];
 
   let provider = rawRoute.provider;
   let finalGeometry = rawRoute.geometry;

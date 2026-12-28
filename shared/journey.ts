@@ -40,7 +40,7 @@ export function itinerary(plan: RoutePlanResponse) {
         ...waypoints,
         plan.destination,
         // The stay belongs to the way out.
-        ...[...waypoints].reverse().map(({ stay: _stay, ...place }) => place),
+        ...[...waypoints].reverse().map(({ stay: _stay, fastCharge: _charge, ...place }) => place),
       ]
     : waypoints;
   const km = visitDistances(

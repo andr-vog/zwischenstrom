@@ -353,9 +353,13 @@ export async function searchMobidataAtPlaces(
   places: Array<{ lat: number; lng: number }>,
   routePoints: RawRoutePoint[],
   kv?: TelemetryKVLike,
+  /** Half the height of the box around each place (degrees of latitude). */
+  reach = 0.004,
 ): Promise<{ stations: ChargerStation[]; partial: boolean }> {
   const boxes = places.map((p) =>
-    [p.lat - 0.004, p.lat + 0.004, p.lng - 0.006, p.lng + 0.006].map((v) => v.toFixed(3)).join(','),
+    [p.lat - reach, p.lat + reach, p.lng - reach * 1.5, p.lng + reach * 1.5]
+      .map((v) => v.toFixed(3))
+      .join(','),
   );
   const { sites, partial } = await loadBoxes([...new Set(boxes)], kv);
   return { stations: mergeSites(sites).map((s) => toStation(s, routePoints)), partial };
