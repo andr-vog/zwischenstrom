@@ -29,6 +29,21 @@ function isStay(place: unknown): boolean {
   );
 }
 
+function isFastCharge(place: unknown): boolean {
+  const wish = (place as { fastCharge?: { network?: unknown; toSocPct?: unknown } }).fastCharge;
+  if (wish === undefined) return true;
+  if (!wish || typeof wish !== 'object') return false;
+  const level = wish.toSocPct;
+  return (
+    typeof wish.network === 'string' &&
+    wish.network.length <= 40 &&
+    isFiniteNumber(level) &&
+    Number.isInteger(level) &&
+    level >= 10 &&
+    level <= 100
+  );
+}
+
 function isStringList(v: unknown): boolean {
   return (
     v === undefined ||
@@ -70,6 +85,9 @@ export function validateRoutePlanRequest(body: unknown): string | null {
 
   if (![req.destination, ...(req.waypoints ?? [])].every(isStay)) {
     return 'Ungültiger Aufenthalt.';
+  }
+  if (!(req.waypoints ?? []).every(isFastCharge)) {
+    return 'Ungültiges Laden am Zwischenziel.';
   }
 
   const usable = req.vehicle.batteryUsableKwh;

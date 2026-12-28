@@ -1,4 +1,4 @@
-import type { StayOptions } from '../../shared/types';
+import type { FastChargeWish, StayOptions } from '../../shared/types';
 
 export interface SelectedPlace {
   label: string;
@@ -6,6 +6,7 @@ export interface SelectedPlace {
   lng: number;
   /** Break at this place; used for waypoints and the turning point of a round trip. */
   stay?: StayOptions;
+  fastCharge?: FastChargeWish;
 }
 export interface LocalPlaceOption extends SelectedPlace {
   id: string;

@@ -445,6 +445,8 @@ function solveChargingStopsDp(params: {
   staysById: Map<string, StayVisit>;
   /** Second attempt when the chosen levels allow no plan: they become lower bounds. */
   chargeTargetsAreMinimum?: boolean;
+  /** Fixed chargers at waypoints; the stop before them may charge only what reaching them needs. */
+  waypointSet?: Set<string>;
   /** The standard level is a lower bound, to find a plan with fewer stops. */
   aboveStandard?: boolean;
 }): DpChoice[] | null {
@@ -463,6 +465,7 @@ function solveChargingStopsDp(params: {
     staysById,
     chargeTargetsAreMinimum = false,
     aboveStandard = false,
+    waypointSet = new Set<string>(),
   } = params;
 
   const N = candidates.length;
@@ -568,11 +571,28 @@ function solveChargingStopsDp(params: {
     if (stayAt(i)) restedAtMin = sample.cumDurationSec / 60;
   }
 
+  const isWaypointCharger = (idx: number): boolean =>
+    idx > 0 && idx < DEST && waypointSet.has(candidates[idx - 1].id);
+
   /** Levels to leave node `v` with: enough for the next stay, and enough to finish the trip. */
   const levelsWithoutFurtherStop = (v: number): number[] => {
     const next = lockedIndices.find((i) => i > v) ?? DEST;
     const stay = stayAt(next);
-    if (next !== DEST && !stay) return []; // a fixed charger comes first
+    if (next !== DEST && !stay) {
+      if (!isWaypointCharger(next)) return []; // a fixed charger comes first
+      const preconditioning = estimatePreconditioning(
+        vehicle,
+        nodeTempC[next],
+        options.batteryPreconditioning,
+        nodeDriveMin[next],
+        true,
+      ).energyKwh;
+      const kwh = nodeDetourKwh(v) + nodeDetourKwh(next) + preconditioning;
+      const end = legEndKwh[v * stride + next] + kwh;
+      const peak = Math.max(end, legPeakKwh[v * stride + next] + kwh);
+      const need = floorSoc + (Math.max(end, peak) / usableKwh) * 100;
+      return [Math.ceil(need + 0.5)];
+    }
     const end = legEndKwh[v * stride + next] + nodeDetourKwh(v);
     const peak = Math.max(end, legPeakKwh[v * stride + next] + nodeDetourKwh(v));
     const needPeak = minSafeMidwaySoc + (peak / usableKwh) * 100;
@@ -619,7 +639,13 @@ function solveChargingStopsDp(params: {
         const stayV = stayAt(v);
         if (u > 0 && v < DEST && kmV - kmU < 8 && !stayV && !stayAt(u)) continue;
         // Charging less than the standard level is meant for the last stop only.
-        if (u > 0 && v < DEST && depSocU < standardFloorAt(u) && !(stayV && finishes)) continue;
+        if (
+          u > 0 &&
+          v < DEST &&
+          depSocU < standardFloorAt(u) &&
+          !((stayV || isWaypointCharger(v)) && finishes)
+        )
+          continue;
 
         const entryDetourV = nodeDetourKwh(v);
         const precondKwhV =
@@ -1323,7 +1349,8 @@ export function optimizeChargingStops(
   ...args: Parameters<typeof planChargingStops>
 ): OptimizationOutput {
   const plan = planChargingStops(...args);
-  const [samples, chargers, vehicle, options, locked, excluded, favorites, stays] = args;
+  const [samples, chargers, vehicle, options, locked, excluded, favorites, stays, , waypoints] =
+    args;
   const standard = options.standardChargeTargetSocPct;
   const strategy = options.chargeStopStrategy ?? 'optimal';
   if (strategy === 'optimal' || !standard || plan.chargingStops.length < 2) return plan;
@@ -1338,6 +1365,7 @@ export function optimizeChargingStops(
     favorites,
     stays,
     true,
+    waypoints,
   );
   const saved = plan.chargingStops.length - fewer.chargingStops.length;
   if (fewer.chargingStops.length === 0 || saved <= 0) return plan;
@@ -1372,6 +1400,7 @@ function planChargingStops(
   stays: StayVisit[] = [],
   /** Only plans that keep every reserve, with the standard level as a lower bound. */
   aboveStandard = false,
+  waypointChargerIds: string[] = [],
 ): OptimizationOutput {
   const warnings: string[] = [];
   let effectiveOptions = options;
@@ -1559,6 +1588,7 @@ function planChargingStops(
         staysById,
         chargeTargetsAreMinimum,
         aboveStandard,
+        waypointSet: new Set(waypointChargerIds),
       });
       // An empty solution is valid: with this stage's floor the destination is reachable
       // without a stop. Only null means "no feasible plan".
