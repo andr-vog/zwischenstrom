@@ -83,6 +83,26 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
 }
 
 /**
+ * Sends a request a second time when the first got no answer at all. A long route plan can
+ * lose its connection on a phone. The server finishes it anyway and keeps what it looked up,
+ * so the second request is much quicker.
+ */
+export async function retryUnreachable(
+  request: () => Promise<Response>,
+  signal: AbortSignal,
+  delayMs = 2000,
+): Promise<Response> {
+  try {
+    return await request();
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.message !== UNREACHABLE_MESSAGE) throw err;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (signal.aborted) throw err;
+    return request();
+  }
+}
+
+/**
  * Parses a JSON API response. Non-2xx answers become an ApiError with the server's
  * `error` text when there is one, so an HTML error page (502 from a proxy) never
  * surfaces as "Unexpected token <".

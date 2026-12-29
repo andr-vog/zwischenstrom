@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoutePlanRequest, RoutePlanResponse } from '../../shared/types';
 import { keepChosenRoute, LatestRequest } from './planning';
-import { apiFetch, readJson } from './apiClient';
+import { apiFetch, readJson, retryUnreachable } from './apiClient';
 import type { TripSession } from './tripSession';
 
 export function useRoutePlanner(restored: TripSession | null = null) {
@@ -26,14 +26,18 @@ export function useRoutePlanner(restored: TripSession | null = null) {
     const signal = requests.current.start();
     setPlanning(true);
     setError(null);
-    const timeout = AbortSignal.timeout(90000);
-    try {
-      const response = await apiFetch('/api/route/plan', {
+    let timeout = AbortSignal.timeout(90000);
+    const request = () => {
+      timeout = AbortSignal.timeout(90000);
+      return apiFetch('/api/route/plan', {
         signal: AbortSignal.any([signal, timeout]),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+    };
+    try {
+      const response = await retryUnreachable(request, signal);
       const data = await readJson<RoutePlanResponse & { error?: string }>(response);
       if (signal.aborted) return;
       if (data.error) throw new Error(data.error);
