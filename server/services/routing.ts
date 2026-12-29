@@ -8,7 +8,7 @@ import {
   OSRM_FAST_ROAD_KMH,
   OSRM_SPEED_FACTOR,
   resampleRoutePoints,
-  thinPolyline,
+  simplifyPolyline,
   UNLIMITED_KMH,
   type RawRoutePoint,
   type RawRouteResult,
@@ -188,7 +188,7 @@ async function fetchTomTomRoutes(
       });
     }
 
-    const thinGeometry = thinPolyline(geometry, 1200);
+    const thinGeometry = simplifyPolyline(geometry);
     const sampledPoints = resampleRoutePoints(dense, Math.max(2.5, cumKm / 78));
 
     return {
@@ -319,7 +319,7 @@ async function fetchOsrmRoutes(
       });
     }
 
-    const thinGeometry = thinPolyline(coordsList, 1200);
+    const thinGeometry = simplifyPolyline(coordsList);
     const sampledPoints = resampleRoutePoints(dense, Math.max(2.5, cumKm / 78));
 
     return {

@@ -75,20 +75,46 @@ export function resampleRoutePoints(dense: RawRoutePoint[], targetStepKm: number
   return out;
 }
 
-export function thinPolyline(
+/** How far the line drawn on the map may leave the line of the routing service. */
+const LINE_TOLERANCE_M = 3;
+
+/**
+ * Drops points of a route line that the map does not need (Douglas-Peucker): straight stretches
+ * keep few points, bends and junctions keep theirs, however long the route is.
+ */
+export function simplifyPolyline(
   coords: Array<[number, number]>,
-  maxPoints: number,
+  toleranceM = LINE_TOLERANCE_M,
 ): Array<[number, number]> {
-  if (coords.length <= maxPoints) return coords;
-  const stride = Math.ceil(coords.length / maxPoints);
-  const out: Array<[number, number]> = [];
-  for (let i = 0; i < coords.length; i += stride) {
-    out.push(coords[i]);
+  if (coords.length <= 2) return coords;
+  const mPerLat = 111_320;
+  const keep = new Uint8Array(coords.length);
+  keep[0] = keep[coords.length - 1] = 1;
+  // A list of open stretches instead of recursion: long routes have very many points.
+  const open: Array<[number, number]> = [[0, coords.length - 1]];
+  while (open.length > 0) {
+    const [from, to] = open.pop()!;
+    const [fromLng, fromLat] = coords[from];
+    const mPerLng = mPerLat * Math.cos((fromLat * Math.PI) / 180);
+    const dx = (coords[to][0] - fromLng) * mPerLng;
+    const dy = (coords[to][1] - fromLat) * mPerLat;
+    const squared = dx * dx + dy * dy;
+    let farthest = toleranceM;
+    let at = -1;
+    for (let i = from + 1; i < to; i++) {
+      const x = (coords[i][0] - fromLng) * mPerLng;
+      const y = (coords[i][1] - fromLat) * mPerLat;
+      const t = squared > 0 ? Math.max(0, Math.min(1, (x * dx + y * dy) / squared)) : 0;
+      const distance = Math.hypot(x - t * dx, y - t * dy);
+      if (distance > farthest) {
+        farthest = distance;
+        at = i;
+      }
+    }
+    if (at >= 0) {
+      keep[at] = 1;
+      open.push([from, at], [at, to]);
+    }
   }
-  const last = coords[coords.length - 1];
-  const outLast = out[out.length - 1];
-  if (outLast[0] !== last[0] || outLast[1] !== last[1]) {
-    out.push(last);
-  }
-  return out;
+  return coords.filter((_, i) => keep[i]);
 }
