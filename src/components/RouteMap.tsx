@@ -14,9 +14,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { RoutePlanResponse } from '../../shared/types';
+import type { ChargerStation, RoutePlanResponse } from '../../shared/types';
 import { apiFetch, readJson } from '../lib/apiClient';
 import { escapeHtml } from '../lib/html';
+import { useAreaChargers } from '../lib/useAreaChargers';
+import { pinnedChargerId } from '../../shared/pinnedCharger';
 import { useI18n } from '../lib/i18n';
 import { expectedSoc, roadPoints } from '../../shared/tracking';
 import { haversineDistanceM } from '../../shared/physics';
@@ -98,6 +100,41 @@ function buildSocColoredGeoJson(plan: RoutePlanResponse) {
   return { type: 'FeatureCollection' as const, features };
 }
 
+/** The small pin of a charger that is not a stop yet, with the button to make it one. */
+function chargerMarker(ch: ChargerStation, where: string, en: boolean, onPick?: () => void) {
+  // MapLibre moves markers with `transform` on this element; a CSS transition here makes
+  // pins slide around whenever the map pans (e.g. when a popup opens). Effects go inside.
+  const el = markerElement(
+    'w-3 h-3 rounded-full bg-slate-800/95 border-2 border-emerald-400/80 hover:scale-150 transition cursor-pointer shadow',
+  );
+  el.title = `${ch.name} (${ch.maxPowerKw} kW)`;
+
+  const availHtml = ch.availability
+    ? `<div class="mt-1 text-[11px] font-medium ${ch.availability.available > 0 ? 'text-emerald-400' : 'text-rose-400'}">Live: ${escapeHtml(ch.availability.available)}/${escapeHtml(ch.availability.total)} frei${ch.availability.stale ? ' (ältere Daten)' : ''}</div>`
+    : '';
+
+  const popupEl = document.createElement('div');
+  popupEl.className = 'text-xs min-w-[190px]';
+  popupEl.innerHTML = `
+    <div class="font-semibold text-slate-100">${escapeHtml(ch.name)}</div>
+    <div class="text-slate-300 mt-0.5">${escapeHtml(ch.operator)} • ${escapeHtml(ch.maxPowerKw)} kW CCS</div>
+    <div class="text-slate-400">${escapeHtml(where)}</div>
+    ${availHtml}
+  `;
+
+  if (onPick) {
+    const btn = document.createElement('button');
+    btn.className =
+      'mt-2.5 w-full rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-semibold cursor-pointer';
+    btn.textContent = en ? 'Plan as charging stop' : 'Als Ladestopp einplanen';
+    btn.onclick = onPick;
+    popupEl.appendChild(btn);
+  }
+
+  const popup = new maplibregl.Popup({ offset: 10 }).setDOMContent(popupEl);
+  return new maplibregl.Marker({ element: el }).setLngLat([ch.lng, ch.lat]).setPopup(popup);
+}
+
 export function RouteMap({
   plan,
   theme,
@@ -128,6 +165,11 @@ export function RouteMap({
   const [styleVersion, setStyleVersion] = useState(0);
   const [droppedPin, setDroppedPin] = useState<DroppedPinState | null>(null);
   const [draggingRoute, setDraggingRoute] = useState(false);
+
+  const areaChargers = useAreaChargers(
+    mapRef,
+    Boolean(plan && onLockCharger && showCorridorChargers),
+  );
 
   const fitRouteBounds = (targetPlan: RoutePlanResponse | null) => {
     const map = mapRef.current;
@@ -523,41 +565,14 @@ export function RouteMap({
     if (showCorridorChargers) {
       for (const ch of plan.corridorChargers) {
         if (plannedIds.has(ch.id)) continue;
-        // MapLibre moves markers with `transform` on this element; a CSS transition here makes
-        // pins slide around whenever the map pans (e.g. when a popup opens). Effects go inside.
-        const el = markerElement(
-          'w-3 h-3 rounded-full bg-slate-800/95 border-2 border-emerald-400/80 hover:scale-150 transition cursor-pointer shadow',
+        markersRef.current.push(
+          chargerMarker(
+            ch,
+            `km ${Math.round(ch.routeKm)} • ${ch.distanceFromRouteKm.toFixed(1)} km abseits`,
+            latest.current.lang === 'en',
+            latest.current.onLockCharger && (() => latest.current.onLockCharger?.(ch.id)),
+          ).addTo(map),
         );
-        el.title = `${ch.name} (${ch.maxPowerKw} kW)`;
-
-        const availHtml = ch.availability
-          ? `<div class="mt-1 text-[11px] font-medium ${ch.availability.available > 0 ? 'text-emerald-400' : 'text-rose-400'}">Live: ${escapeHtml(ch.availability.available)}/${escapeHtml(ch.availability.total)} frei${ch.availability.stale ? ' (ältere Daten)' : ''}</div>`
-          : '';
-
-        const popupEl = document.createElement('div');
-        popupEl.className = 'text-xs min-w-[190px]';
-        popupEl.innerHTML = `
-          <div class="font-semibold text-slate-100">${escapeHtml(ch.name)}</div>
-          <div class="text-slate-300 mt-0.5">${escapeHtml(ch.operator)} • ${escapeHtml(ch.maxPowerKw)} kW CCS</div>
-          <div class="text-slate-400">km ${Math.round(ch.routeKm)} • ${ch.distanceFromRouteKm.toFixed(1)} km abseits</div>
-          ${availHtml}
-        `;
-
-        if (latest.current.onLockCharger) {
-          const btn = document.createElement('button');
-          btn.className =
-            'mt-2.5 w-full rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-semibold cursor-pointer';
-          btn.textContent = en ? 'Plan as charging stop' : 'Als Ladestopp einplanen';
-          btn.onclick = () => latest.current.onLockCharger?.(ch.id);
-          popupEl.appendChild(btn);
-        }
-
-        const popup = new maplibregl.Popup({ offset: 10 }).setDOMContent(popupEl);
-        const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([ch.lng, ch.lat])
-          .setPopup(popup)
-          .addTo(map);
-        markersRef.current.push(marker);
       }
     }
 
@@ -801,6 +816,24 @@ export function RouteMap({
       cleanups.forEach((fn) => fn());
     };
   }, [plan, showCorridorChargers, styleVersion, driving, lang]);
+
+  // Zoomed in, every other fast charger in view can be picked as well: the route search only
+  // shows a few per stretch.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !plan) return;
+    const shown = [...plan.corridorChargers, ...plan.chargingStops.map((s) => s.station)];
+    const markers = areaChargers
+      .filter(
+        (ch) => !shown.some((s) => s.operator === ch.operator && haversineDistanceM(s, ch) < 250),
+      )
+      .map((ch) =>
+        chargerMarker(ch, ch.address ?? '', latest.current.lang === 'en', () =>
+          latest.current.onLockCharger?.(pinnedChargerId(ch)),
+        ).addTo(map),
+      );
+    return () => markers.forEach((m) => m.remove());
+  }, [areaChargers, plan, lang]);
 
   // Clear dropped pin when entering drive mode
   useEffect(() => {

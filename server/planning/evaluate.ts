@@ -1,3 +1,4 @@
+import { parsePinnedChargerId } from '../../shared/pinnedCharger.js';
 import {
   optimizeChargingStops,
   replanStopsOnRoute,
@@ -66,7 +67,11 @@ export async function evaluateRoute(rawRoute: RawRouteResult, context: PlanningC
   const { baseEnriched, chargerRes, econtrolWarnings, loadWeather, weatherKeyExtra } =
     await loadCorridor(rawRoute, context, breaksOf(stays));
   let lockedIds = req.lockedChargerIds ?? [];
-  let excludedIds = [...(req.excludedChargerIds ?? [])];
+  // A picked charger that is excluded again must not come back under its search id.
+  let excludedIds = (req.excludedChargerIds ?? []).flatMap((id) => {
+    const pin = parsePinnedChargerId(id);
+    return pin ? [id, pin.stationId] : [id];
+  });
   const favoriteIds = req.favoriteChargerIds ?? [];
 
   let candidates = isRoundTrip

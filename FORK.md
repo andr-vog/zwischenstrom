@@ -19,6 +19,7 @@ Zwischenstrom is a fork of [Ortinga Drive](https://github.com/punkueberfall/orti
 - Travel times use the typical traffic at the chosen departure (needs a TomTom key). Instead of a departure, a latest arrival can be given; the plan then says when to leave. On a round trip that is the arrival at the turning point.
 - Stays: a waypoint, or the turning point of a round trip, can have a duration and a socket or wallbox to charge at. Traffic and weather behind it are those of the later time.
 - Fast charge at a waypoint: choose the network and the level before planning. The charger there becomes a fixed stop, and a stop before it only charges what reaching it needs.
+- Pick a charger on the map: zoomed in, every fast charger in view (MobiData BW) can be planned as a stop, not only the few the route search shows.
 - Every charging stop names a backup charger that can still be reached with the battery level at that stop. Chargers out of reach are no longer offered.
 - Prices and charging cards are hidden by default and then do not influence the choice of chargers. One switch in the options brings them back.
 - Škoda Elroq 85 (77 kWh) in the vehicle catalog and as the first vehicle. Its charging curve is taken from the Enyaq 85.

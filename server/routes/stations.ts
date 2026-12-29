@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { fetchTomTomAvailability, findNearbyDestinationChargers } from '../services/chargers.js';
 import { enrichChargersWithEControl, testEControlKey } from '../services/econtrol.js';
+import { searchMobidataAtPlaces } from '../services/mobidataChargers.js';
 import { geocodePlaces, reverseGeocode } from '../services/geocoding.js';
 import { readChargerHistory } from '../services/chargerHistory.js';
 import { loadLiveStatus, type LiveStation } from '../services/liveStatus.js';
@@ -43,6 +44,24 @@ export function registerStations(app: Hono, getEnv: () => AppEnv) {
       await enrichChargersWithEControl(chargers, econtrolKey, econtrolReferer);
     }
     return c.json({ ok: true, chargers });
+  });
+
+  // All fast chargers in the part of the map the driver looks at, to pick one from.
+  app.get('/api/chargers/area', async (c) => {
+    const lat = Number(c.req.query('lat') || NaN);
+    const lng = Number(c.req.query('lng') || NaN);
+    if (!(Math.abs(lat) <= 85 && Math.abs(lng) <= 180)) {
+      return c.json({ ok: false, chargers: [], error: 'Koordinaten erforderlich.' }, 400);
+    }
+    // Snapped to a grid, so moving the map a little is answered from the cache.
+    const snap = (v: number) => Math.round(v / 0.02) * 0.02;
+    const { stations, partial } = await searchMobidataAtPlaces(
+      [{ lat: snap(lat), lng: snap(lng) }],
+      [],
+      getEnv().TELEMETRY_KV,
+      0.03,
+    );
+    return c.json({ ok: !partial, chargers: stations });
   });
 
   // Live Charger Stall Availability refresh (used in Live Drive Mode)
