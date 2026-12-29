@@ -222,9 +222,13 @@ export const VEHICLE_CATALOG: CatalogVehicle[] = [
       { soc: 50, powerKw: 121 },
       { soc: 60, powerKw: 113 },
       { soc: 70, powerKw: 104 },
-      { soc: 80, powerKw: 80 },
-      { soc: 90, powerKw: 42 },
-      { soc: 100, powerKw: 14 },
+      { soc: 80, powerKw: 75 },
+      // Above 80 % as measured on two DC sessions of this car.
+      { soc: 83, powerKw: 60 },
+      { soc: 87, powerKw: 40 },
+      { soc: 90, powerKw: 30 },
+      { soc: 92, powerKw: 28 },
+      { soc: 100, powerKw: 12 },
     ],
   },
   // Fits the ADAC measurement: 10 to 37, 57 and 76 % after 10, 20 and 30 min, 80 % after 33 min.
@@ -1216,8 +1220,13 @@ export function toVehicleProfile(entry: CatalogVehicle): VehicleProfile {
   };
 }
 
-/** Charging data the Elroq 85 had here before; it matched neither version of the car. */
-const OLD_ELROQ_CURVE = '0:160,10:175,30:165,50:132,70:90,80:68,90:40,100:14';
+/** Charging data the Elroq 85 had here before, by the peak power stored with it. */
+const OLD_ELROQ_CURVES: Record<number, string> = {
+  // Matched neither version of the car.
+  175: '0:160,10:175,30:165,50:132,70:90,80:68,90:40,100:14',
+  // Charged faster above 80 % than the car does.
+  135: '0:115,10:134,40:132,50:121,60:113,70:104,80:80,90:42,100:14',
+};
 
 /**
  * Saved vehicles are copies of the catalog. Replaces the wrong charging data of the Elroq 85 in
@@ -1227,8 +1236,7 @@ export function withCorrectedChargingData(vehicles: VehicleProfile[]): VehiclePr
   const current = VEHICLE_CATALOG.find((v) => v.id === 'skoda-elroq-85-77-nmc')!;
   return vehicles.map((v) =>
     v.id === current.id &&
-    v.maxDcPowerKw === 175 &&
-    v.chargingCurve?.map((p) => `${p.soc}:${p.powerKw}`).join() === OLD_ELROQ_CURVE
+    v.chargingCurve?.map((p) => `${p.soc}:${p.powerKw}`).join() === OLD_ELROQ_CURVES[v.maxDcPowerKw]
       ? {
           ...v,
           maxDcPowerKw: current.maxDcPowerKw,

@@ -93,6 +93,28 @@ describe('Open-source EV vehicle catalog', () => {
     expect(withCorrectedChargingData([own])[0]).toBe(own);
   });
 
+  it('charges the Elroq 85 above 80 % as measured in the car', () => {
+    const id = 'skoda-elroq-85-77-nmc';
+    // 29.12.2026: 13 to 80 % took about 27 min and 13 to 92 % took 42 min.
+    expect(Math.abs(minutes(id, 13, 80) - 27)).toBeLessThan(2);
+    expect(Math.abs(minutes(id, 13, 92) - 42)).toBeLessThan(2);
+  });
+
+  it('corrects the faster curve above 80 % in a saved Elroq 85', () => {
+    const current = toVehicleProfile(
+      VEHICLE_CATALOG.find((v) => v.id === 'skoda-elroq-85-77-nmc')!,
+    );
+    const powers = [115, 134, 132, 121, 113, 104, 80, 42, 14];
+    const saved = {
+      ...current,
+      chargingCurve: [0, 10, 40, 50, 60, 70, 80, 90, 100].map((soc, i) => ({
+        soc,
+        powerKw: powers[i],
+      })),
+    };
+    expect(withCorrectedChargingData([saved])[0]).toEqual(current);
+  });
+
   it('matches the published 28 min for 10-80 % on the Škoda Elroq 85', () => {
     const elroq = VEHICLE_CATALOG.find((v) => v.id === 'skoda-elroq-85-77-nmc');
     expect(elroq?.batteryUsableKwh).toBe(77);
