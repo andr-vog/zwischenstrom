@@ -6,6 +6,7 @@ import type { PlanningContext } from './providers.js';
 import type { RawRouteResult } from '../services/routing.js';
 import type { RouteBreak } from '../services/weatherElevation.js';
 import { sameStation } from '../services/mobidataChargers.js';
+import { addPinnedChargers, pinnedPlaces } from './pinnedChargers.js';
 import { projectOntoRoute } from '../services/routeGeometry.js';
 import { markSerways, serwaysSites } from '../services/serways.js';
 export async function loadCorridor(
@@ -114,9 +115,29 @@ export async function loadCorridor(
     return { ...bundle, chargers: [...bundle.chargers, ...added] };
   };
 
+  /** Chargers picked on the map are searched for where they were picked. */
+  const addPinned = async (bundle: Awaited<ReturnType<typeof loadChargers>>) => {
+    const locked = req.lockedChargerIds ?? [];
+    const places = pinnedPlaces(locked);
+    if (!places.length) return bundle;
+    const found = await providers.searchMobidataAtPlaces?.(
+      places,
+      rawRoute.sampledPoints,
+      env.TELEMETRY_KV,
+    );
+    const { chargers, missing } = addPinnedChargers(bundle.chargers, found?.stations ?? [], locked);
+    return {
+      ...bundle,
+      chargers,
+      warnings: missing
+        ? [...bundle.warnings, 'Ein auf der Karte gewählter Lader war nicht abrufbar.']
+        : bundle.warnings,
+    };
+  };
+
   const [baseEnriched, chargerBundle] = await Promise.all([
     loadWeather(),
-    loadChargers().then(addAtWaypoints).then(addSerways),
+    loadChargers().then(addAtWaypoints).then(addSerways).then(addPinned),
   ]);
   const chargerRes = chargerBundle;
   const econtrolWarnings = chargerBundle.econtrolWarnings;
