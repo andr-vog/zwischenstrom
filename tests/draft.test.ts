@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadDraft, saveDraft } from '../src/lib/draft';
 import { createPlannerStore } from '../src/state/planner';
 
-const marl = { label: 'Marl', lat: 51.65, lng: 7.09 };
+const cologne = { label: 'Köln', lat: 50.94, lng: 6.96 };
 const home = { id: 'h', label: 'Zuhause', lat: 48.7, lng: 9.2, tag: 'home' };
 
 beforeEach(() => {
@@ -22,15 +22,15 @@ it('does not start at home without a remembered input', () => {
 });
 
 it('restores the input, including round trip and a half-finished one', () => {
-  saveDraft({ origin: marl, destination: null, waypoints: [null], roundTrip: true });
+  saveDraft({ origin: cologne, destination: null, waypoints: [null], roundTrip: true });
   const state = createPlannerStore().getState();
-  expect(state.origin).toEqual(marl);
+  expect(state.origin).toEqual(cologne);
   expect(state.waypoints).toEqual([null]);
   expect(state.options.roundTrip).toBe(true);
 });
 
 it('locates a start at the device position anew', () => {
   const here = { label: 'Mein Standort', lat: 50, lng: 8 };
-  saveDraft({ origin: here, destination: marl, waypoints: [], roundTrip: false });
-  expect(loadDraft()).toMatchObject({ origin: null, destination: marl });
+  saveDraft({ origin: here, destination: cologne, waypoints: [], roundTrip: false });
+  expect(loadDraft()).toMatchObject({ origin: null, destination: cologne });
 });
