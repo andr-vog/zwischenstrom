@@ -10,7 +10,7 @@ import { providerFetch } from '../lib/http.js';
 import {
   MAX_ABOVE_AVERAGE,
   resampleRoutePoints,
-  thinPolyline,
+  simplifyPolyline,
   UNLIMITED_KMH,
   type RawRoutePoint,
   type RawRouteResult,
@@ -105,7 +105,7 @@ async function toRawRoute(route: GoogleRoute, warnings: string[]): Promise<RawRo
 
   return {
     provider: 'google',
-    geometry: thinPolyline(coords, 1200),
+    geometry: simplifyPolyline(coords),
     sampledPoints: resampleRoutePoints(dense, Math.max(2.5, cumKm / 78)),
     totalDistanceKm: totalKm,
     travelTimeMin: totalSec / 60,
