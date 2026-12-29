@@ -16,7 +16,8 @@ import {
 } from 'lucide-react';
 import { saveRecentPlaces } from '../lib/storage';
 import { useI18n } from '../lib/i18n';
-import { toSelectedPlace, QUICK_ROUTES } from '../lib/places';
+import { QUICK_ROUTES } from '../lib/places';
+import { RememberedTrips } from '../components/RememberedTrips';
 import { useFields } from '../state/planner';
 import { type Planner } from '../features/usePlanner';
 import { SocSource } from '../components/SocSource';
@@ -46,14 +47,9 @@ export function HomePanel({
     recentPlaces,
     setRecentPlaces,
     savedPlans,
-    setOrigin,
-    setDestination,
-    setWaypoints,
     setCardView,
     setFocusDestInput,
     setPlaceEditor,
-    setLockedChargerIds,
-    setExcludedChargerIds,
     setPanelOpen,
   } = useFields(
     'options',
@@ -64,14 +60,9 @@ export function HomePanel({
     'recentPlaces',
     'setRecentPlaces',
     'savedPlans',
-    'setOrigin',
-    'setDestination',
-    'setWaypoints',
     'setCardView',
     'setFocusDestInput',
     'setPlaceEditor',
-    'setLockedChargerIds',
-    'setExcludedChargerIds',
     'setPanelOpen',
   );
   const {
@@ -127,6 +118,8 @@ export function HomePanel({
           <ChevronLeft className="h-4 w-4" />
         </button>
       </div>
+
+      <RememberedTrips runPlan={runPlan} />
 
       {/* Quick Access Row: Zuhause | Arbeit | Favoriten */}
       <div className="grid grid-cols-3 gap-2">
@@ -310,34 +303,17 @@ export function HomePanel({
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {QUICK_ROUTES.map((qr) => {
-              const useOrigin = homePlace ? toSelectedPlace(homePlace) : qr.origin;
-              const label = homePlace ? `Zuhause → ${qr.destination.label}` : qr.label;
-              return (
-                <button
-                  key={qr.label}
-                  type="button"
-                  onClick={() => {
-                    setOrigin(useOrigin);
-                    setDestination(qr.destination);
-                    setWaypoints([]);
-                    setLockedChargerIds([]);
-                    setExcludedChargerIds([]);
-                    runPlan({
-                      origin: useOrigin,
-                      destination: qr.destination,
-                      waypoints: [],
-                      locked: [],
-                      excluded: [],
-                    });
-                  }}
-                  className="flex h-10 items-center justify-between rounded-2xl bg-field px-3 text-xs font-semibold text-slate-200 hover:bg-card transition cursor-pointer"
-                >
-                  <span className="truncate">{label}</span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                </button>
-              );
-            })}
+            {QUICK_ROUTES.map((qr) => (
+              <button
+                key={qr.label}
+                type="button"
+                onClick={() => routeDirectlyTo(qr.destination)}
+                className="flex h-10 items-center justify-between rounded-2xl bg-field px-3 text-xs font-semibold text-slate-200 hover:bg-card transition cursor-pointer"
+              >
+                <span className="truncate">{qr.destination.label}</span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              </button>
+            ))}
           </div>
         </div>
       )}

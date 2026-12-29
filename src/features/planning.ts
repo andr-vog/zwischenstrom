@@ -7,8 +7,10 @@ import { clearTripSession, loadTripSession, saveTripSession } from '../lib/tripS
 import type { TripOptions, VehicleProfile } from '../../shared/types';
 import { DEFAULT_VEHICLES } from '../../shared/vehicles';
 import { pushRecentPlace } from '../lib/storage';
+import { isDevicePosition, saveDraft, saveLastPlanned } from '../lib/draft';
+import { locateDevice } from '../lib/devicePosition';
 import { type SelectedPlace, isSameCoords } from '../lib/places';
-import { useFields } from '../state/planner';
+import { getPlannerStore, useFields } from '../state/planner';
 
 export function usePlanning(sheet: ReturnType<typeof useSheet>) {
   const {
@@ -89,6 +91,28 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once with the restored session
   }, []);
+  // Without a remembered start the trip begins where the device is. That position is
+  // read again whenever the app comes back to the front.
+  useEffect(() => {
+    let active = true;
+    const locate = async () => {
+      const { origin: before, cardView: view } = getPlannerStore().getState();
+      if (document.visibilityState !== 'visible' || view === 'result' || view === 'drive') return;
+      if (before && !isDevicePosition(before)) return;
+      const here = await locateDevice();
+      // Not if the driver has chosen something else in the meantime.
+      if (active && here && getPlannerStore().getState().origin === before) setOrigin(here);
+    };
+    void locate();
+    document.addEventListener('visibilitychange', locate);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', locate);
+    };
+  }, [setOrigin]);
+  useEffect(() => {
+    saveDraft({ origin, destination, waypoints, roundTrip: Boolean(options.roundTrip) });
+  }, [origin, destination, waypoints, options.roundTrip]);
   useEffect(() => {
     // Only an open result or a running drive is worth restoring.
     if (!plan || (cardView !== 'result' && cardView !== 'drive')) {
@@ -174,6 +198,12 @@ export function usePlanning(sheet: ReturnType<typeof useSheet>) {
     sheet.body.current?.scrollTo(0, 0);
     if (result) {
       setReviewTrip(false);
+      saveLastPlanned({
+        origin: useOrigin,
+        destination: useDest,
+        waypoints: rawWaypoints,
+        roundTrip: Boolean(useOptions.roundTrip),
+      });
       const matchedKnown =
         (homePlace && isSameCoords(homePlace, useDest) ? homePlace : null) ??
         (workPlace && isSameCoords(workPlace, useDest) ? workPlace : null) ??

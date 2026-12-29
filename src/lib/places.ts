@@ -14,22 +14,12 @@ export interface LocalPlaceOption extends SelectedPlace {
   kind: 'home' | 'work' | 'favorite' | 'recent';
 }
 export type PlaceEditorMode = 'home' | 'work' | 'favorite';
-const FRANKFURT: SelectedPlace = { label: 'Frankfurt am Main', lat: 50.1109, lng: 8.6821 };
-
-export const QUICK_ROUTES: Array<{
-  label: string;
-  origin: SelectedPlace;
-  destination: SelectedPlace;
-}> = [
+export const QUICK_ROUTES: Array<{ label: string; destination: SelectedPlace }> = [
   { label: 'Berlin', lat: 52.52, lng: 13.405 },
   { label: 'Hamburg', lat: 53.5511, lng: 9.9937 },
   { label: 'Köln', lat: 50.9375, lng: 6.9603 },
   { label: 'München', lat: 48.1351, lng: 11.582 },
-].map((destination) => ({
-  label: `Frankfurt → ${destination.label}`,
-  origin: FRANKFURT,
-  destination,
-}));
+].map((destination) => ({ label: destination.label, destination }));
 
 export type CardView = 'home' | 'destinations' | 'places' | 'saved' | 'result' | 'drive';
 
