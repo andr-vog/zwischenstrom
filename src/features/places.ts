@@ -1,4 +1,5 @@
 import type { SavedPlace } from '../../shared/types';
+import { locateDevice } from '../lib/devicePosition';
 import { recordProfileDeletion, saveFavorites, saveHomePlace, saveWorkPlace } from '../lib/storage';
 import {
   type SelectedPlace,
@@ -10,10 +11,7 @@ import {
 import { useFields } from '../state/planner';
 import type { usePlanning } from './planning';
 
-export function usePlaces({
-  plan,
-  runPlan,
-}: Pick<ReturnType<typeof usePlanning>, 'plan' | 'runPlan'>) {
+export function usePlaces({ runPlan }: Pick<ReturnType<typeof usePlanning>, 'runPlan'>) {
   const {
     recentPlaces,
     homePlace,
@@ -82,7 +80,8 @@ export function usePlaces({
       const prevHome = homePlace;
       setHomePlace(saved);
       saveHomePlace(saved);
-      if (!plan || !origin || isSameCoords(origin, prevHome)) {
+      // A start at home follows the new address; any other start stays.
+      if (isSameCoords(origin, prevHome)) {
         setOrigin(toSelectedPlace(saved));
       }
     } else if (saved.tag === 'work') {
@@ -138,18 +137,17 @@ export function usePlaces({
     }
   };
 
-  const routeDirectlyTo = (place: {
+  const routeDirectlyTo = async (place: {
     label: string;
     address?: string;
     lat: number;
     lng: number;
   }) => {
     const target = toSelectedPlace(place);
-    const defaultOrigin = homePlace ? toSelectedPlace(homePlace) : null;
-    const candidateOrigin = origin && !isSameCoords(origin, target) ? origin : defaultOrigin;
+    const candidateOrigin = origin && !isSameCoords(origin, target) ? origin : await locateDevice();
 
-    // If user clicked e.g. "Zuhause" while origin is also Zuhause, let them pick/GPS Start in Destinations view
-    if (isSameCoords(candidateOrigin, target)) {
+    // No position, or already there: let the driver pick the start.
+    if (!candidateOrigin || isSameCoords(candidateOrigin, target)) {
       setOrigin(null);
       setDestination(target);
       setWaypoints([]);

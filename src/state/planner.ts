@@ -28,12 +28,8 @@ import {
   loadVehicles,
   loadWorkPlace,
 } from '../lib/storage';
-import {
-  type SelectedPlace,
-  type PlaceEditorMode,
-  type CardView,
-  toSelectedPlace,
-} from '../lib/places';
+import { loadDraft } from '../lib/draft';
+import { type SelectedPlace, type PlaceEditorMode, type CardView } from '../lib/places';
 import { createStore, useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -88,16 +84,17 @@ type Actions = {
 export type PlannerStore = PlannerState & Actions;
 
 export function initialState(): PlannerState {
-  const homePlace = loadHomePlace();
+  const draft = loadDraft();
+  const options = loadTripOptions();
   return {
     // profile
     vehicles: loadVehicles(),
     activeVehicleId: loadActiveVehicleId(),
-    options: loadTripOptions(),
+    options: draft?.roundTrip ? { ...options, roundTrip: true } : options,
     tomtomKey: loadTomTomKey(),
     econtrolKey: loadEControlKey(),
     liveSocConfig: loadLiveSocConfig(),
-    homePlace: homePlace,
+    homePlace: loadHomePlace(),
     workPlace: loadWorkPlace(),
     favorites: loadFavorites(),
     recentPlaces: loadRecentPlaces(),
@@ -111,9 +108,9 @@ export function initialState(): PlannerState {
     cloudSyncStatus: 'local',
     cloudSyncError: null,
     // journey
-    origin: homePlace ? toSelectedPlace(homePlace) : null,
-    destination: null,
-    waypoints: [],
+    origin: draft?.origin ?? null,
+    destination: draft?.destination ?? null,
+    waypoints: draft?.waypoints ?? [],
     // view
     cardView: 'home',
     focusDestInput: false,

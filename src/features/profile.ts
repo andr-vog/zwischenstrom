@@ -31,7 +31,6 @@ import {
   saveVehicles,
   saveWorkPlace,
 } from '../lib/storage';
-import { toSelectedPlace } from '../lib/places';
 import { getPlannerStore, useFields } from '../state/planner';
 import type { usePlanning } from './planning';
 
@@ -121,7 +120,7 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
   );
 
   const applyRemoteProfile = useCallback(
-    (remote: SyncedUserProfile, allowOriginUpdate: boolean) => {
+    (remote: SyncedUserProfile) => {
       skipNextUploadRef.current = true;
       const remoteVehicles = withCorrectedChargingData(remote.vehicles);
       setVehicles(remoteVehicles);
@@ -137,9 +136,6 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
       if (remote.homePlace !== undefined) {
         setHomePlace(remote.homePlace);
         saveHomePlace(remote.homePlace);
-        if (remote.homePlace && allowOriginUpdate) {
-          setOrigin(toSelectedPlace(remote.homePlace));
-        }
       }
       if (remote.workPlace !== undefined) {
         setWorkPlace(remote.workPlace);
@@ -189,7 +185,6 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
       setFavorites,
       setHomePlace,
       setOptions,
-      setOrigin,
       setProfileDeletions,
       setRecentPlaces,
       setSavedPlans,
@@ -235,7 +230,7 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
             // them with the remote state and the merged result is applied afterwards.
             pendingStartupUploadRef.current = true;
           } else {
-            applyRemoteProfile(remote, !parseSharedRouteFromUrl(window.location.search));
+            applyRemoteProfile(remote);
           }
           setCloudSyncError(null);
           setCloudSyncStatus(res.kvEnabled ? 'synced' : 'local');
@@ -309,7 +304,7 @@ export function useProfileSync(runPlan: ReturnType<typeof usePlanning>['runPlan'
       const mergedOthers = (res.profile.revision ?? 0) > baseRevision + 1;
       if (mergedOthers && unchangedSince(payload)) {
         // Another device wrote in between: take over the merged state (items, deletions).
-        applyRemoteProfile(res.profile, false);
+        applyRemoteProfile(res.profile);
       } else {
         saveProfileUpdatedAt(res.savedAt);
         saveProfileRevision(res.profile.revision);
